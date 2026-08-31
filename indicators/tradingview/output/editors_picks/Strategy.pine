@@ -1,0 +1,245 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © TradingView
+
+//@version=5
+
+// @description This library contains strategy helper functions that assist in various positional calculations such as PnL, percent, ticks, price, or currency.
+
+library("Strategy", true)
+
+
+
+// ———————————————————— Library functions {
+
+
+// @function        Converts a percentage of the average entry price to ticks.
+// @param percent   (series int/float) The percentage of `strategy.position_avg_price` to convert to ticks. 50 is 50% of the entry price.
+// @returns         (float) A value in ticks.
+export percentToTicks(series float percent) =>
+    strategy.position_size != 0 ? percent / 100 * strategy.position_avg_price / syminfo.mintick : float(na)
+
+
+// @function        Converts a percentage of the average entry price to a price.
+// @param percent   (series int/float) The percentage of `strategy.position_avg_price` to convert to price. 50 is 50% of the entry price.
+// @returns         (float) A value in the symbol's quote currency (USD for BTCUSD).
+export percentToPrice(series float percent) =>
+    strategy.position_size != 0 ? (1 + percent / 100) * strategy.position_avg_price : float(na)    
+
+
+// @function        Converts the percentage of a price to money.
+// @param price     (series int/float) The symbol's price.
+// @param percent   (series int/float) The percentage of `price` to calculate.
+// @returns         (float) A value in the symbol's currency.
+export percentToCurrency(series float price, series float percent) =>
+    price * percent / 100 * syminfo.pointvalue
+
+
+// @function        Calculates the profit (as a percentage of the position's `strategy.position_avg_price` entry price) if the trade is closed at `exitPrice`.
+// @param exitPrice (series int/float) The potential price to close the position. 
+// @returns         (float) Percentage profit for the current position if closed at the `exitPrice`.
+export percentProfit(series float exitPrice) =>
+    if strategy.position_size != 0
+        (exitPrice - strategy.position_avg_price) / strategy.position_avg_price * math.sign(strategy.position_size) * 100
+    else
+        float(na)
+
+
+// @function        Converts a price to ticks.
+// @param price     (series int/float) Price to convert to ticks.
+// @returns         (float) A quantity of ticks.
+export priceToTicks(series float price) =>
+    price / syminfo.mintick
+
+
+// @function        Converts ticks to a price offset from the average entry price.
+// @param price     (series int/float) Ticks to convert to a price.
+// @returns         (float) A price level that has a distance from the entry price equal to the specified number of ticks.
+export ticksToPrice(series float ticks) =>
+    float offset = ticks * syminfo.mintick 
+    strategy.position_size != 0 ? strategy.position_avg_price + offset : float(na)
+    
+
+// @function        Converts ticks to money.
+// @param ticks     (series int/float) Number of ticks.
+// @returns         (float) Money amount in the symbol's currency.
+export ticksToCurrency(series float ticks) =>
+    ticks * syminfo.mintick * syminfo.pointvalue
+
+
+// @function        Calculates a stop loss level using a distance in ticks from the current `strategy.position_avg_price` entry price. This value can be plotted on the chart, or used as an argument to the `stop` parameter of a `strategy.exit()` call. NOTE: The stop level automatically flips based on whether the position is long or short.
+// @param ticks     (series int/float) The distance in ticks from the entry price to the stop loss level.
+// @returns         (float) A stop loss level for the current position.
+export ticksToStopLevel(series float ticks) =>
+    ticksToPrice(-ticks * math.sign(strategy.position_size)) 
+
+
+// @function        Calculates a take profit level using a distance in ticks from the current `strategy.position_avg_price` entry price.  This value can be plotted on the chart, or used as an argument to the `limit` parameter of a `strategy.exit()` call. NOTE: The take profit level automatically flips based on whether the position is long or short.
+// @param ticks     (series int/float) The distance in ticks from the entry price to the take profit level.
+// @returns         (float) A take profit level for the current position.
+export ticksToTpLevel(series float ticks) =>
+    ticksToPrice(ticks * math.sign(strategy.position_size))
+
+
+// @function            Calculates the position size needed to implement a given stop loss (in ticks) corresponding to `riskPercent` of equity.
+// @param stopLossTicks (series int) The stop loss (in ticks) that will be used to protect the position.
+// @param riskPercent   (series int/float) The maximum risk level as a percent of current equity (`strategy.equity`).
+// @returns             (int) A quantity of contracts.
+export calcPositionSizeByStopLossTicks(series int stopLossTicks, series float riskPercent) =>
+    float risk = strategy.equity * riskPercent / 100
+    math.floor(risk / ticksToCurrency(stopLossTicks))
+
+
+// @function                Calculates the position size needed to implement a given stop loss (%) corresponding to `riskPercent` of equity.
+// @param stopLossPercent   (series int/float) The stop loss in percent that will be used to protect the position.
+// @param riskPercent       (series int/float) The maximum risk level as a percent of current equity (`strategy.equity`).
+// @param entryPrice        (series int/float) The entry price of the position. 
+// @returns                 (int) A quantity of contracts.
+export calcPositionSizeByStopLossPercent(series float stopLossPercent, series float riskPercent, series float entryPrice = close) =>
+    float risk = strategy.equity * riskPercent / 100
+    math.floor(risk / percentToCurrency(entryPrice, stopLossPercent))
+
+
+round(v) => na(v) ? v : math.round(v)
+
+// @function             A wrapper of the `strategy.exit()` built-in which adds the possibility to specify loss & profit in as a value in percent. NOTE: this function may work incorrectly with pyramiding turned on due to the use of `strategy.position_avg_price` in its calculations of stop loss and take profit offsets.
+// @param id             (series string)    The order identifier of the `strategy.exit()` call. 
+// @param lossPercent    (series int/float) Stop loss as a percent of the entry price. 
+// @param profitPercent  (series int/float) Take profit as a percent of the entry price. 
+// @param qty            (series int/float) Number of contracts/shares/lots/units to exit a trade with. The default value is `na`. 
+// @param qtyPercent     (series int/float) The percent of the position's size to exit a trade with.  If `qty` is `na`, the default value of `qty_percent` is 100.
+// @param comment        (series string)    Optional. Additional notes on the order.
+// @param when           (series bool)      Condition of the order. The order is placed if it is true. 
+// @param alertMessage   (series string)    An optional parameter which replaces the {{strategy.order.alert_message}} placeholder when it is used in the "Create Alert" dialog box's "Message" field.
+export exitPercent  (series string id               = "Exit", 
+                     series float  lossPercent              , 
+                     series float  profitPercent            , 
+                     series float  qty              = na    , 
+                     series float  qtyPercent       = na    , 
+                     series string comment          = ""    , 
+                     series bool   when             = true  , 
+                     series string alertMessage     = ""    ) =>
+    strategy.exit(id, qty = qty, qty_percent = qtyPercent, loss = math.ceil(percentToTicks(lossPercent)), profit = round(percentToTicks(profitPercent)), comment = comment, when = when, alert_message = alertMessage)
+
+// }
+
+
+
+// ————————————————————
+// ————————————————————
+//     Example code
+// ————————————————————
+// ————————————————————
+
+
+// ———————————————————— Inputs {
+
+// Inputs for stop and limit orders in percent 
+
+float percentStop = input.float(1.0, "Percent Stop",  minval = 0.0, step = 0.25, group = "Exit Orders")
+float percentTP   = input.float(2.0, "Percent Limit", minval = 0.0, step = 0.25, group = "Exit Orders")
+
+// }
+
+
+
+// ———————————————————— Calculations {
+
+// Using the input stop/ limit percent, we can convert to ticks and use the ticks to level functions 
+// This can be used to calculate the take profit and stop levels
+
+float sl = ticksToStopLevel (percentToTicks (percentStop))
+float tp = ticksToTpLevel   (percentToTicks (percentTP))  
+
+// Conditions used to reference position and determine trade bias
+
+bool long  = strategy.position_size > 0
+bool short = strategy.position_size < 0
+
+bool enterLong  = long  and not long [1]
+bool enterShort = short and not short[1]
+bool enter      = enterLong or enterShort
+
+bool exit       = strategy.position_size == 0 and not (strategy.position_size == 0)[1]
+
+// Condition to flip labels based on trade bias 
+
+string stopStyle  = short ? label.style_label_up : label.style_label_down
+string limitStyle = long  ? label.style_label_up : label.style_label_down
+
+// Used to determine the exit price to draw an arrow for stop and limit exits
+// and determine a color for the arrow (fuchsia for stop exits, lime for limits)
+// We can use the trade bias as a multiplier to invert the condition for short trades
+
+exitPrice = strategy.closedtrades.exit_price(strategy.closedtrades-1)
+bias      = math.sign(strategy.position_size)
+avg       = strategy.position_avg_price
+
+plotCol = exitPrice * bias[1] < avg[1] * bias[1]  ? color.fuchsia : color.lime
+
+// }
+
+// ———————————————————— Strategy_Calls {
+
+// Calculate two moving averages 
+
+float maFast = ta.sma(close, 10)
+float maSlow = ta.sma(close, 30)
+
+// Create cross conditions for the averages 
+
+bool  longCondition  = ta.crossover(maFast, maSlow)
+bool  shortCondition = ta.crossunder(maFast, maSlow)
+
+// Create entries based on the cross conditions for both trades biases 
+
+if longCondition
+    strategy.entry("My Long Entry Id", strategy.long)
+if shortCondition
+    strategy.entry("My Short Entry Id", strategy.short)
+
+// Create a hard exit level for a take profit and stop loss  
+// Using the `strategy.exit` wrapper function, we can simply specify the percent stop and limit using the input variables 
+
+exitPercent("exit", percentStop, percentTP)
+
+
+// Another option is to use the "ticksToLevel" functions with the percent to ticks functions to convert percent directly to the stop or limit level:
+
+// strategy.exit("exit", stop = ticksToStopLevel (percentToTicks (percentStop)), limit = ticksToTpLevel (percentToTicks (percentTP)), comment = "exit")
+
+
+// }
+
+
+
+// ———————————————————— Plots {
+
+// Plot the entry level
+
+plot(strategy.position_avg_price, "strategy.position_avg_price", not enter ? color.new(color.orange, 60) : na, 2, plot.style_linebr)
+
+// Plot the exit levels 
+
+plot(sl, "Stop2", not enter ? color.new(color.fuchsia, 60) : na, 6, plot.style_linebr)
+plot(tp, "TP2"  , not enter ? color.new(color.green,   60) : na, 6, plot.style_linebr)
+
+// Plot an entry tag for both directions
+
+plotshape(enterLong,  "longCondition",  shape.arrowup,   location.belowbar, color.new(color.green,   30), text = "Long")
+plotshape(enterShort, "shortCondition", shape.arrowdown, location.abovebar, color.new(color.fuchsia, 30), text = "Short")
+
+// Plot and arrow for stop or limit exits at the trade exit price. We use the price and the color from above.  
+
+plotchar(exit ? exitPrice : na, "Exit Arrow", "◄", location.absolute, color.new(plotCol, 20))
+
+// Plot labels using the percentProfit() functions to display the distance from entry to the level for the current trade
+
+label labLimit = label.new(bar_index, sl, str.tostring(percentProfit(sl), format.percent), color = color.new(color.red,   70), style = limitStyle, textcolor = color.white)
+label labStop  = label.new(bar_index, tp, str.tostring(percentProfit(tp), format.percent), color = color.new(color.green, 70), style = stopStyle,  textcolor = color.white)
+
+// We delete the labels drawn one bar ago, or we end up with many labels drawn 
+
+label.delete(labLimit[1])
+label.delete(labStop [1])
+
+// }

@@ -1,0 +1,99 @@
+//@version=4
+study("ZigZag Plus [xdecow]", overlay=true)
+
+useclose = input(true, title="Use close to confirm", type=input.bool)
+
+var bool uptrend = na
+
+var float tophigh = na(uptrend[1]) ? high : na
+var float toplow = na(uptrend[1]) ? low : na
+
+var float bothigh = na(uptrend[1]) ? high : na
+var float botlow = na(uptrend[1]) ? low : na
+
+newtop = na(uptrend[1])
+newbot = na(uptrend[1])
+changed = na(uptrend[1])
+
+
+if na(uptrend[1])
+    uptrend := close > close[1]
+else
+    
+    if uptrend[1]
+        if na(tophigh[1]) or high > tophigh[1]
+            tophigh := high
+            toplow := low
+            newtop := true
+            
+        if na(toplow[1]) or ((close < toplow[1] and useclose) or (low < toplow[1] and not useclose))
+            bothigh := high
+            botlow := low
+            newbot := true
+            changed := true
+            uptrend := false
+    else
+        if na(botlow[1]) or low < botlow[1] 
+            bothigh := high
+            botlow := low
+            newbot := true
+            
+        if na(bothigh[1]) or ((close > bothigh[1] and useclose) or (high > bothigh[1] and not useclose))
+            tophigh := high
+            toplow := low
+            changed := true
+            newtop := true
+            uptrend := true
+            
+cup1 = #67E300
+cup2 = #439400
+cup3 = #A9F16C
+
+cdown1 = #E7003E
+cdown2 = #AD2B4E
+cdown3 = #F36D91
+            
+// bar color
+barcolor(changed ? uptrend ? cup1 : cdown1 : na, title="Barcolor Top/Bottom confirmation")
+barcolor(newtop and not changed ? cup2 : newbot and not changed ? cdown2 : na, title="Barcolor Candle Breakout confirmation")
+barcolor(uptrend and not newtop and not changed ? cup3 : not uptrend and not newbot and not changed ? cdown3 : na, title="Barcolor Inside bar confirmation")
+
+// shapes
+plotshape(uptrend and changed, style=shape.triangleup, color=cup1, location=location.belowbar, title="Bottom confirmation")
+plotshape(not uptrend and changed, style=shape.triangledown, color=cdown1, location=location.abovebar, title="Top confirmation")
+
+plotshape(newtop and not changed, style=shape.circle, color=cup2, location=location.belowbar, title="Uptrend candle breakout")
+plotshape(newbot and not changed, style=shape.circle, color=cdown2, location=location.abovebar, title="Downtrend candle breakout")
+
+plotshape(uptrend and not newtop and not changed, style=shape.square, color=cup3, location=location.belowbar, title="Uptrend inside bar")
+plotshape(not uptrend and not newbot and not changed, style=shape.square, color=cdown3, location=location.abovebar, title="Downtrend inside bar")
+
+
+// zig zag
+getBot() =>
+    int index = na
+    x = not uptrend ? 1 : 0
+    for i = x to 100
+        if newbot[i]
+            index := i
+            break
+    index
+    
+getTop() =>
+    int index = na
+    x = uptrend ? 1 : 0
+    for i = x to 100
+        if newtop[i]
+            index := i
+            break
+    index
+    
+ziglow = getBot()
+zighigh = getTop()
+
+if changed
+    if uptrend
+        l = line.new(bar_index[ziglow], low[ziglow], bar_index[zighigh], high[zighigh], width=2, color=color.yellow)
+    else
+        l = line.new(bar_index[ziglow], low[ziglow], bar_index[zighigh], high[zighigh], width=2, color=color.yellow)
+        

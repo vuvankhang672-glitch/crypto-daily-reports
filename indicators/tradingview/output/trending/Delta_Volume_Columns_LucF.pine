@@ -1,0 +1,249 @@
+//@version=4
+//@author=LucF
+
+// Delta Volume Columns [LucF]
+//  v1.1, 2019.08.26 05:45 — LucF
+
+// This indicator calculates delta volume derived from intrabar information.
+// It can show:
+//  - Stacked volume columns divided in neutral, buy and sell sections
+//  - Volume balance as determined by the delta betwee the mas of buy/sell volume
+//  - Divergences between price movement and instant buy/sell volume balance
+//  - Markers on price/volume balance divergences and other volume conditions
+//  - Alerts configurable on any of the markers
+
+// Part of this code is borrowed from a comment by Kuan to a Backtest Rookies presentation of 
+// an intrabar delta volume indicator here: https://backtest-rookies.com/2019/02/15/tradingview-volume-profile-with-lower-time-frame-data/
+
+study("Delta Volume Columns [LucF]", "Delta Volume Columns", precision = 0)
+
+
+// ———————————————————— Colors
+myGreenRaw = color.new(#00FF00,0),          myGreenMedium = color.new(#00FF00,30),          myGreenSemiDark = color.new(#00FF00,50),        myGreenDark = color.new(#00FF00,70),        myGreenDarkDark = color.new(#00FF00,80),    myGreenDarkDarkDark = color.new(#00FF00,88)
+myRedRaw = color.new(#FF0000,0),            myRedMedium = color.new(#FF0000,25),            myRedSemiDark = color.new(#FF0000,50),          myRedDark = color.new(#FF0000,60),          myRedDarkDark = color.new(#FF0000,75),      myRedDarkDarkDark = color.new(#FF0000,85)
+myOrangeRaw = color.new(#FF9800,0),         myOrangeMedium = color.new(#FF9800,30),         myOrangeSemiDark = color.new(#FF9800,50),       myOrangeDark = color.new(#FF9800,65),       myOrangeDarkDark = color.new(#FF9800,80)
+myYellowRaw = color.new(color.yellow,0),    myYellowMedium = color.new(color.yellow,25),    myYellowSemiDark = color.new(color.yellow,50),  myYellowDark = color.new(color.yellow,70)
+myFuchsiaRaw = color.new(color.fuchsia,0),  myFuchsiaMedium = color.new(color.fuchsia,30),  myFuchsiaSemiDark = color.new(color.fuchsia,45),myFuchsiaDark = color.new(color.fuchsia,60)
+myBlueRaw = color.new(#4985E7,0),           myBlueMedium = color.new(#4985E7,20),           myBlueDark = color.new(#4985E7,55)
+myPurpleRaw = color.new(#6123db, 0),        myPurpleMedium = color.new(#6123db,30),         myPurpleDark = color.new(#6123db,65)
+myGrayRaw = color.new(color.gray, 0),       myGrayMedium = color.new(color.gray, 35),       myGrayDark = color.new(color.gray, 70)
+myGreenBackGround = color.new(#00FF00,91),  myRedBackGround = color.new(#FF0000,90),        invisible = color.new(color.white, 100)
+
+
+// ———————————————————— Inputs
+DP1 = "1. Volume Columns and Volume Balance MA Delta", DP2 = "2. Volume Columns Only", DP3 = "3. Volume Balance MA Delta only", DP4 = "4. None"
+VD1 = "1. On Volume Columns and Chart Bars", VD2 = "2. On Volume Columns", VD3 = "3. On Chart Bars only", VD4 = "4. None"
+_2 = input(false, "═════════════ Display ═════════════")
+colorTheme          = input("For Dark Chart", "Color Theme:", options=["For Dark Chart", "For Light Chart"])
+colorThemeDark      = colorTheme == "For Dark Chart"
+displayMode         = input(DP1, "Main Display:", options = [DP1, DP2, DP3, DP4])
+displayColumns      = displayMode == DP1 or displayMode == DP2
+displayBalance      = displayMode == DP1 or displayMode == DP3
+balanceMaLength     = input(30, "... Buy/Sell Volume Balance MA Lengths")
+displayDivMode      = input(VD1, "Price/Instant Volume Balance Divergences:", options = [VD1, VD2, VD3, VD4])
+displayDivColumns   = displayDivMode == VD1 or displayDivMode == VD2
+displayDivBars      = displayDivMode == VD1 or displayDivMode == VD3
+colorThemeDiv       = input("Orange", "...Divergences Coloring:", options=["Green/Red with Up/Down Price Bar", "Orange"])
+colorDiv            = colorThemeDiv != "Orange"
+showBalanceInstant  = input(false, "Display Instant Volume Balance")
+showTotalVolumeMA   = input(false, "Display Total Volume MA")
+totalVolMaLength    = input(20, "... Total Volume MA Length")
+lowerRes            = input("5", "Lower Timeframe Volume Resolution", type = input.resolution)
+_4 = input(false, "═════════════ Markers ═════════════")
+markerDirection     = input("Both", "Trade Direction", options=["Longs", "Shorts", "Both"])
+longsOnly           = markerDirection == "Longs"
+shortsOnly          = markerDirection == "Shorts"
+showMarker1         = input(false, "Marker 1: Double Bumps")
+showMarker2         = input(false, "Marker 2: Divergence Confirmations")
+showMarker3         = input(false, "Marker 3: Volume Balance Shifts")
+
+// ————— Vary column colors with theme.
+myColumnRedBright   = colorThemeDark ? #4D0010FF : myRedMedium
+myColumnRedDark     = colorThemeDark ? #34000BFF : myRedDark
+myColumnRedDivB     = colorThemeDark ? #CD0202FF : #CD0202FF
+myColumnRedDivD     = colorThemeDark ? #990000FF : #CD0202FF
+myColumnGreenBright = colorThemeDark ? #0B3500FF : #199919FF
+myColumnGreenDark   = colorThemeDark ? #061C00FF : #008000FF
+myColumnGreenDivB   = colorThemeDark ? #199919FF : myGreenMedium
+myColumnGreenDivD   = colorThemeDark ? #006600FF : myGreenMedium
+
+
+// ———————————————————— Intrabar volume totalling.
+// This is the part of code that is borrowed from Kuan.
+// Even though each function is called only once per current chart bar,
+// once it is transported to the lower TF by the "security()" function,
+// it actually is executed once per intrabar, starting from the earliest one
+// in the current TF bar and moving right towards the last one.
+// It's as if the security function puts the function inside a loop
+// similar to a normal script's runtime environment, but only for the number
+// of intrabars in the current TF, which may be irregular (at 60min on chart,
+// there will not always be 12 5min intrabars).
+// Thx to @theheirophant for working with me in figuring out how this works.
+
+f_getVolNeutral(_tf) =>
+    // Add intrabar volume when open == close.
+    var float _vol = na
+    if change(time(_tf))
+        // First intrabar detected: init volume.
+        _vol := open == close ? volume : 0
+    else
+        // On all other intrabars than the first, add volume conditionally.
+        _vol := _vol + (open == close ? volume : 0)
+    _vol
+
+f_getVolBuy(_tf) =>
+    // Add intrabar volume when open < close.
+    var float _vol = na
+    if change(time(_tf))
+        // First intrabar detected: init volume.
+        _vol := open < close ? volume : 0
+    else
+        // On all other intrabars than the first, add volume conditionally.
+        _vol := _vol + (open < close ? volume : 0)
+    _vol
+
+f_getVolSell(_tf) =>
+    // Add intrabar volume when open > close.
+    var float _vol = na
+    if change(time(_tf))
+        // First intrabar detected: init volume.
+        _vol := open > close ? volume : 0
+    else
+        // On all other intrabars than the first, add volume conditionally.
+        _vol := _vol + (open > close ? volume : 0)
+    _vol
+
+f_nv(_curRes) => security(syminfo.tickerid, lowerRes, f_getVolNeutral(_curRes))
+f_bv(_curRes) => security(syminfo.tickerid, lowerRes, f_getVolBuy(_curRes))
+f_sv(_curRes) => security(syminfo.tickerid, lowerRes, f_getVolSell(_curRes))
+
+volNeutral = 
+  timeframe.period == "M"     ? f_nv("M"     ) :
+  timeframe.period == "W"     ? f_nv("W"     ) :
+  timeframe.period == "D"     ? f_nv("D"     ) :
+  timeframe.period == "720"   ? f_nv("720"   ) :
+  timeframe.period == "360"   ? f_nv("360"   ) :
+  timeframe.period == "240"   ? f_nv("240"   ) :
+  timeframe.period == "120"   ? f_nv("120"   ) :
+  timeframe.period == "60"    ? f_nv("60"    ) :
+  timeframe.period == "30"    ? f_nv("30"    ) :
+  timeframe.period == "15"    ? f_nv("15"    ) :
+  timeframe.period == "10"    ? f_nv("10"    ) :
+  timeframe.period == "5"     ? f_nv("5"     ) : 0
+
+volBuy = 
+  timeframe.period == "M"     ? f_bv("M"     ) :
+  timeframe.period == "W"     ? f_bv("W"     ) :
+  timeframe.period == "D"     ? f_bv("D"     ) :
+  timeframe.period == "720"   ? f_bv("720"   ) :
+  timeframe.period == "360"   ? f_bv("360"   ) :
+  timeframe.period == "240"   ? f_bv("240"   ) :
+  timeframe.period == "120"   ? f_bv("120"   ) :
+  timeframe.period == "60"    ? f_bv("60"    ) :
+  timeframe.period == "30"    ? f_bv("30"    ) :
+  timeframe.period == "15"    ? f_bv("15"    ) :
+  timeframe.period == "10"    ? f_bv("10"    ) :
+  timeframe.period == "5"     ? f_bv("5"     ) : 0
+
+volSell = 
+  timeframe.period == "M"     ? f_sv("M"     ) :
+  timeframe.period == "W"     ? f_sv("W"     ) :
+  timeframe.period == "D"     ? f_sv("D"     ) :
+  timeframe.period == "720"   ? f_sv("720"   ) :
+  timeframe.period == "360"   ? f_sv("360"   ) :
+  timeframe.period == "240"   ? f_sv("240"   ) :
+  timeframe.period == "120"   ? f_sv("120"   ) :
+  timeframe.period == "60"    ? f_sv("60"    ) :
+  timeframe.period == "30"    ? f_sv("30"    ) :
+  timeframe.period == "15"    ? f_sv("15"    ) :
+  timeframe.period == "10"    ? f_sv("10"    ) :
+  timeframe.period == "5"     ? f_sv("5"     ) : 0
+
+
+// ———————————————————— Volume information assembly.
+// ————— Fudge volume values for stacked column plotting.
+// Total Volume will give us the gray neutral volume column top when Buying and Selling sections are printed over it.
+volTotal        = volNeutral + volBuy + volSell
+// The red selling volume section of the column goes on top of the green Buying one, so add lower filler which will get covered by Buying volume.
+fakeSell        = volBuy + volSell
+
+// ————— Buy/Sell Volume MAs used to determine Volume Balance MAs Delta.
+volTotalMa      = ema(volTotal, totalVolMaLength)
+volBuyMa        = ema(volBuy, balanceMaLength)
+volSellMa       = ema(volSell, balanceMaLength)
+deltaVolMa      = volBuyMa - volSellMa
+
+// ————— States.
+volOverMa       = volTotal > volTotalMa
+buyingVol       = volBuy > volSell
+sellingVol      = volBuy <= volSell
+bumpUp          = buyingVol and volOverMa
+bumpDn          = sellingVol and volOverMa
+priceVolDivUp   = sellingVol and close > open
+priceVolDivDn   = buyingVol and close < open
+priceVolDiv     = priceVolDivUp or priceVolDivDn
+tooBigVolDiff   = abs(volTotal - volume) > volume * 0.999
+
+
+// ———————————————————— Plots
+// ————— Print real (as opposed to composite values for column plotting) volume numbers in Data Window and indicator's values.
+// The "location.top" in these "plotchar()" calls is there to prevent the price scale to come in to play in the indicator's scale.
+// This is necessary, even if nothing is actually printed in the indicator's pane.
+plotchar(barstate.isconfirmed ? volTotal : volume,  "Total Volume",     "", location.top, tooBigVolDiff ? myOrangeRaw : myGreenRaw)
+plotchar(barstate.isconfirmed ? volNeutral : na,    "Neutral Volume",   "", location.top, myGrayMedium)
+plotchar(barstate.isconfirmed ? volSell : na,       "Sell Volume",      "", location.top, myRedRaw)
+plotchar(barstate.isconfirmed ? volBuy : na,        "Buy Volume",       "", location.top, myGreenRaw)
+plotchar(0, "═════════════", "", location.top, myGrayMedium)
+
+// ————— Plot columns with adjustments to show relative proportions when they will be stacked.
+vnColor = displayDivColumns and priceVolDivUp ? colorDiv ? myColumnGreenDivD : myOrangeDarkDark : displayDivColumns and priceVolDivDn ? colorDiv ? myColumnRedDivD : myOrangeDarkDark : myGrayMedium
+vsColor = displayDivColumns and priceVolDivUp ? colorDiv ? myColumnGreenDivD : myOrangeDark : displayDivColumns and priceVolDivDn ? colorDiv ? myColumnRedDivD : myOrangeDark : volBuy <= volSell ? myColumnRedBright : myColumnRedDark
+vbColor = displayColumns ? not barstate.isconfirmed ? close > open ? myColumnGreenBright : myColumnRedBright : 
+  displayDivColumns and priceVolDivUp ? colorDiv ? myColumnGreenDivB : myOrangeSemiDark : displayDivColumns and priceVolDivDn ? colorDiv ? myColumnRedDivB : myOrangeSemiDark : volBuy > volSell ? myColumnGreenBright : myColumnGreenDark : na
+plot(displayColumns and barstate.isconfirmed ? volTotal : na, "Tallest section (Neutral)", vnColor, style = plot.style_columns)
+plot(displayColumns and barstate.isconfirmed ? fakeSell : na, "Second highest section (Sell)", vsColor, style = plot.style_columns, transp = 0)
+plot(displayColumns ? barstate.isconfirmed ? volBuy : volume : na, "Lowest section (Buy)", vbColor, style = plot.style_columns, transp = 0)
+
+// ————— Volume Balance MAs deltas.
+vbMaColor = deltaVolMa > 0 ? displayColumns ? myGreenRaw : rising(deltaVolMa, 1) ? myGreenDarkDark : myGreenDarkDarkDark : displayColumns ? myRedRaw : falling(deltaVolMa, 1) ? myRedDarkDark : myRedDarkDarkDark
+plot(displayBalance and barstate.isconfirmed ? deltaVolMa : na, "Volume Balance MAs Delta", vbMaColor, style = plot.style_area)
+
+// ————— Total Volume MA and fill.
+volMaPlot = plot(showTotalVolumeMA and displayColumns ? volTotalMa : na, "Total Volume MA", myOrangeSemiDark)
+zeroPlot = plot(showTotalVolumeMA and displayColumns ? 0 : na, "Zero Line for MA Fill", invisible)
+fill(volMaPlot, zeroPlot, myOrangeDarkDark)
+
+// ————— Instant Volume Balance.
+plotshape(showBalanceInstant and barstate.isconfirmed, "Instant Volume Balance", shape.square, location.top, buyingVol ? volOverMa ? myGreenSemiDark : myGreenDarkDark : sellingVol ? volOverMa ? myRedSemiDark : myRedDarkDark : na, size = size.tiny)
+
+// ————— Color bars on price/volume balance divergences. 
+barcolor(displayDivBars and barstate.isconfirmed ? priceVolDivUp ? colorDiv ? myColumnGreenDivB : myOrangeRaw : priceVolDivDn ? colorDiv ? myColumnRedDivB : myOrangeRaw : na : na)
+
+
+// ———————————————————— Markers
+// ————— Conditions.
+C1U = bumpUp[1] and bumpUp[2]
+C1D = bumpDn[1] and bumpDn[2]
+C2U = priceVolDiv[2] and close[1] > open[1] and not priceVolDiv[1] and close[1] > close[2] and high[1] > high[2] 
+C2D = priceVolDiv[2] and close[1] < open[1] and not priceVolDiv[1] and close[1] < close[2] and low[1] < low[2] 
+C3U = crossover(deltaVolMa, 0)[1]
+C3D = crossunder(deltaVolMa, 0)[1]
+
+// ————— Assembly.
+A1U = showMarker1 and not shortsOnly and C1U
+A1D = showMarker1 and not longsOnly  and C1D
+A2U = showMarker2 and not shortsOnly and C2U
+A2D = showMarker2 and not longsOnly  and C2D
+A3U = showMarker3 and not shortsOnly and C3U
+A3D = showMarker3 and not longsOnly  and C3D
+
+// ————— Plotting.
+plotchar(A1U, "Marker 1 Up", "⮝", location.top, myGreenSemiDark, size = size.tiny)
+plotchar(A1D, "Marker 1 Dn", "⮟", location.top, myRedSemiDark, size = size.tiny)
+plotchar(A2U, "Marker 2 Up", "⮙", location.top, myGreenRaw, size = size.tiny)
+plotchar(A2D, "Marker 2 Dn", "⮛", location.top, myRedRaw, size = size.tiny)
+plotchar(A3U, "Marker 3 Up", "↑", location.top, myGreenSemiDark, size = size.small)
+plotchar(A3D, "Marker 3 Dn", "↓", location.top, myRedSemiDark, size = size.small)
+
+// ———————————————————— Alert
+alertcondition(A1U or A1D or A2U or A2D or A3U or A3D, "Delta Volume Columns: Configured Markers", "Delta Volume Marker")

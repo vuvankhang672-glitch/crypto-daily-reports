@@ -1,0 +1,120 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © HeWhoMustNotBeNamed
+//                                       ░▒             
+//                                  ▒▒▒   ▒▒      
+//                              ▒▒▒▒▒     ▒▒      
+//                      ▒▒▒▒▒▒▒░     ▒     ▒▒          
+//                  ▒▒▒▒▒▒           ▒     ▒▒          
+//             ▓▒▒▒       ▒        ▒▒▒▒▒▒▒▒▒▒▒  
+//   ▒▒▒▒▒▒▒▒▒▒▒ ▒        ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒         
+//   ▒  ▒       ░▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒░        
+//   ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒░▒▒▒▒▒▒▒▒         
+//   ▓▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒ ▒▒                       
+//    ▒▒▒▒▒         ▒▒▒▒▒▒▒                            
+//                 ▒▒▒▒▒▒▒▒▒                           
+//                ▒▒▒▒▒ ▒▒▒▒▒                          
+//               ░▒▒▒▒   ▒▒▒▒▓      ████████╗██████╗ ███████╗███╗   ██╗██████╗  ██████╗ ███████╗ ██████╗ ██████╗ ██████╗ ███████╗
+//              ▓▒▒▒▒     ▒▒▒▒      ╚══██╔══╝██╔══██╗██╔════╝████╗  ██║██╔══██╗██╔═══██╗██╔════╝██╔════╝██╔═══██╗██╔══██╗██╔════╝
+//              ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒        ██║   ██████╔╝█████╗  ██╔██╗ ██║██║  ██║██║   ██║███████╗██║     ██║   ██║██████╔╝█████╗ 
+//             ▒▒▒▒▒       ▒▒▒▒▒       ██║   ██╔══██╗██╔══╝  ██║╚██╗██║██║  ██║██║   ██║╚════██║██║     ██║   ██║██╔═══╝ ██╔══╝  
+//            ▒▒▒▒▒         ▒▒▒▒▒      ██║   ██║  ██║███████╗██║ ╚████║██████╔╝╚██████╔╝███████║╚██████╗╚██████╔╝██║     ███████╗
+//             ▒▒             ▒                        
+//@version=5
+import HeWhoMustNotBeNamed/LineWrapper/1 as LineWrapper
+
+// import HeWhoMustNotBeNamed/Logger/2 as l
+// l.Logger logger = l.Logger.new(minimumLevel = 'DEBUG')
+// logger.init()
+
+indicator("Angled Volume Profile [Trendoscope]", "AVP[Trendoscope]", overlay=true, max_lines_count = 500, max_bars_back = 5000)
+startX = input.time(0, 'StartX', inline='Start', group='Coordinates', confirm=true)
+startY = input.price(0, "StartY", inline='Start', group='Coordinates', confirm=true)
+
+endY = input.price(0, "EndY", inline='End', group='Coordinates', confirm=true)
+
+precision = input.int(1000, 'Step Multiplier', minval=100, step=100, group='Properties', tooltip='Multiplier for min tick to define step between profile lines')
+lineColor = input.color(color.yellow, '', inline='l', group='Display')
+lineStyle = input.string(line.style_dotted, '', [line.style_dotted, line.style_dashed, line.style_solid], inline='l', group='Display', tooltip = 'Volume profile line color and style')
+
+type VolumeProfileLine
+    LineWrapper.Line profileLine
+    float profileVolume
+
+type Map
+    array<float> keys
+    array<VolumeProfileLine> values
+
+method set(Map this, float key, VolumeProfileLine value)=>
+    if this.keys.indexof(key) >= 0
+        this.values.set(this.keys.indexof(key), value)
+    else
+        this.keys.push(key)
+        this.values.push(value)
+
+method get(Map this, float key)=>
+    (this.keys.indexof(key) >=0)?this.values.get(this.keys.indexof(key)):na
+
+var startXBar = 0
+
+var Map volumeProfiles = Map.new(array.new<float>(), array.new<VolumeProfileLine>())
+
+var label startLbl = label.new(startX, startY, "", xloc = xloc.bar_time, style = label.style_circle, size = size.tiny, color = color.maroon, tooltip='Starting Point - Time+Price. Move this to change starting point')
+var label endLbl = label.new(last_bar_time, endY, "", xloc = xloc.bar_time, style = label.style_circle, size = size.tiny, color = color.maroon, tooltip = 'Ending Point - Only price can be changed. Ending bar is always the last bar')
+
+var float diff = endY - startY
+var float step = syminfo.mintick*precision
+if(time == startX)
+    startXBar := bar_index
+    end = diff + close
+    vLine = LineWrapper.Line.new(startXBar, close, last_bar_index, end, color=lineColor, style = lineStyle)
+    volumeProfiles.set(close, VolumeProfileLine.new(vLine, 0.0))
+
+if(time >= startX and not na(step))
+    float maxVolume = na
+
+    currentHigh = high
+    currentLow = low
+
+    highest = volumeProfiles.keys.max()
+    lowest = volumeProfiles.keys.min()
+
+    highestLine = volumeProfiles.get(highest).profileLine.get_price(bar_index)
+    lowestLine = volumeProfiles.get(lowest).profileLine.get_price(bar_index)
+
+    startHigh = highest + step
+    startLow = lowest - step
+    currentLineHigh = highestLine+step
+    currentLineLow = lowestLine-step
+
+    while(currentHigh >= currentLineHigh)
+        end = startHigh + diff
+        vLine = LineWrapper.Line.new(startXBar, startHigh, last_bar_index, end, color=lineColor, style = lineStyle)
+        startHigh += step
+        currentLineHigh += step
+        volumeProfiles.set(startHigh, VolumeProfileLine.new(vLine, 0.0))
+        
+    while(currentLow <= currentLineLow)
+        end = startLow + diff
+        vLine = LineWrapper.Line.new(startXBar, startLow, last_bar_index, end, color=lineColor, style = lineStyle)
+        startLow -= step
+        currentLineLow -= step
+        volumeProfiles.set(startLow, VolumeProfileLine.new(vLine, 0.0))
+
+    for volumeProfile in volumeProfiles.values
+        vPrice = volumeProfile.profileLine.get_price(bar_index)
+        vMultiplier = (vPrice >= math.min(open, close) and vPrice <= math.max(open, close)) ? 1 : 
+                     (vPrice >= low and vPrice <= high) ? 0.5 : 0
+        volumeProfile.profileVolume += (nz(volume, 1) * vMultiplier/(high - low))
+        maxVolume := math.max(nz(maxVolume, volumeProfile.profileVolume), volumeProfile.profileVolume)
+
+    var bool draw = true
+    if(barstate.islast and draw)
+        draw := false
+        for volumeProfile in volumeProfiles.values
+            percent = volumeProfile.profileVolume*100/maxVolume
+            newEndX = startXBar + math.floor((last_bar_index-startXBar)*percent/100)
+            newEndY = volumeProfile.profileLine.get_price(newEndX)
+            newStartY = volumeProfile.profileLine.get_y1()
+            // logger.debug(str.tostring(array.from(percent, startXBar, newEndX, last_bar_index, newStartY, newEndY)))
+            volumeProfile.profileLine.set_xy2(newEndX, newEndY, false, false)
+            volumeProfile.profileLine.draw()

@@ -1,0 +1,31 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © jwammo12
+
+//@version=4
+study(title="Moving Average Entanglement", shorttitle="MAEntangle", overlay=false)
+
+fastMALength = input(3)
+slowMALength = input(14)
+ATRDeadZoneLength = input(10)
+volatilityPeriod = input(10)
+DeadZonePercentage = input(40)
+
+
+StandardDeviationMode = input(false)
+DeviationMultiplier = input(2.5)
+
+MAType = input(defval = "SMA",title = "MA Type", type = input.string,  options = ["EMA", "SMA"])
+
+fastMA = (MAType == "SMA" ? sma(close,fastMALength) : ema(close,fastMALength))
+slowMA = (MAType == "SMA" ? sma(close,slowMALength) : ema(close,slowMALength))
+
+Gapping = abs(fastMA-slowMA)
+atrDeadZone = atr(ATRDeadZoneLength)*DeadZonePercentage*.01
+
+bufferMA = (MAType == "SMA" ? sma(Gapping,volatilityPeriod) : ema(Gapping,volatilityPeriod))
+stdDeviationBuffer = stdev(Gapping,volatilityPeriod) * DeviationMultiplier
+
+plot(Gapping, style=plot.style_columns, color=color.yellow)
+plot(atrDeadZone, color=color.red,linewidth=2)
+plot(bufferMA, color= bar_index %2==0 ? color.fuchsia : #00000000, linewidth=2)
+plot(stdDeviationBuffer, color=StandardDeviationMode ? color.blue : #00000000, linewidth=2)

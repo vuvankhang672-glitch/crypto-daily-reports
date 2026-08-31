@@ -1,0 +1,26 @@
+//@version=3
+study("sell line")
+
+Factor10=input(20, minval=1,maxval = 1110, title="Factor10(height). 40 or 20")
+Factor=Factor10/10
+Pd=input(4, minval=1,maxval = 111, title="Period(length) 13 or 4")
+lowPd = input(1, minval=1, maxval=1111, title="BlueLine. 5 or 1")
+
+//low1=low*0.97
+low1=lowest(Pd)
+lowf=low1
+lowf:= hlc3>lowf[1]? max(low1,lowf[1]) : low1
+
+plot(lowf,color=black, offset=1)
+
+low2=close*0.98
+low2f = low2
+low2f:= hlc3>low2f[1]? max(low2,low2f[1]) : low2
+plot(low2f, color=red, offset=1)
+
+ll = lowest(low[1], Pd*lowPd)
+myl = sma(hlc3,Pd)*0.5+ll*0.5
+low3 = myl - Factor*atr(3)
+low3f=low3
+low3f:= hlc3>low3f[1]? max(low3,low3f[1]) : low3
+plot(low3f, color=blue, offset=1)

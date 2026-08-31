@@ -1,0 +1,262 @@
+// A Poulation Sampled linear regression model that provides additional detail about the distribution moments (skew, kurtosis, variance and mean) as well as providing indicators that track when a pivot has enough momentum to trade on as well as expected ranges of future price action based on Std Devs.
+// For the momentum lines -- red indicates that there has been a reducing pivot with momentum, this continues as a grey line for continuation, and will be cancelled when an increasing pivot with momentum is encountered.
+// Forward looking trend triangle captures the +/- stated standard deviation from the latest bar_index over 2 periods.  Movements that trace outside of this can be considered a precursor to an upcoming pivot, 
+//    and by anaylzing skewness and kurtosis, the probability of an upcoming pivot should be better understood.
+// I have really only looked at this for timescales greater than 5 minutes.  Adjust the lookback length accordingly when moving to different timescales:
+//    For example, 1 hr at 10m timescale will be a lookback length of 6 which is too low for accurate analysis, so keep the lookback length appropriate for the timescales being used.
+//    Also realize that trade volume will skew the deviations and regression if you are including data outside of regular trading hours (futures are different, but also experience volume sensitivity -- I may look into accounting for this in future versions.)
+// © TheGeeBee
+
+//@version=5
+
+indicator('Pivot and Price Discovery', overlay=false, max_bars_back=400, max_lines_count=400)
+
+src = input(defval=ohlc4, title='Source')
+len = input.int(defval=56, title='Lookback Length', minval=10)
+i_deviation = input.float(defval=2.0, title='Model Deviation', minval=0.1, step=0.1)
+extendit = input(defval=false, title='Extend Lines?')
+showfibs = input(defval=false, title='Show Fibonacci Levels')
+showbroken = input.bool(defval=true, title='Show when Channel is Broken?', inline='brk')
+brokencol = input.color(defval=color.rgb(255, 156, 102), title='', inline='brk')
+upcol = input.color(defval=color.rgb(90, 200, 90, 60), title='Up/Down Regression Trend Colors', inline='trcols')
+dncol = input.color(defval=color.rgb(255, 82, 82, 60), title='', inline='trcols')
+widt = input(defval=2, title='Line Width')
+bgcolor(color.rgb(120,120,120,70),offset=50,editable=true,display=display.all)
+
+// Global Constants
+centerline = 0
+_ZScore_S    = 1.96 //absolute ZScore for small values where length < 50 at 95% confidence
+_ZScore_L    = 3.29 //absolute Zscore for larger values where length > 50 at 95% confidence
+_Skew_RefVal     = 2.0  //skewness reference value for oversized values where length is > 300
+_Kurtosis_RefVal     = 10.0 //Excess Kurtosis reference value for oversized values where length is > 300 (The normal value for kurtosis is 7, and excess kurtosis is 10 (7 + 3))
+
+// Global Variables
+highbar = ta.highest(src,len) 
+lowbar = ta.lowest(src,len) 
+//Use Log Returns instead of Price -> The price itself usually has a lower bound of 0, and it approximately follows a lognormal distribution. Therefore it always has a significant skewness.
+//Correlation of price is always positive because today's price is calculated based on yesterday's price. Using returns our data is detrended and stationary, the moments of returns provide useful information about the shape of the distribution.
+float logReturn = (math.log(src/src[1])+src) //plus src to make the output more readable for high value tickers
+var regression_lines = array.new_line(3)
+var fib_lines = array.new_line(4)
+
+var fibo_ratios = array.new_float(0)
+var colors = array.new_color(2)
+
+if barstate.isfirst
+    array.unshift(colors, upcol)
+    array.unshift(colors, dncol)
+    array.push(fibo_ratios, 0.236)
+    array.push(fibo_ratios, 0.382)
+    array.push(fibo_ratios, 0.618)
+    array.push(fibo_ratios, 0.786)
+
+// Sampled Population Deviation and Regression Function
+get_channel(src, len) =>
+    mid = math.sum(src, len) / len
+    slope = ta.linreg(src, len, 0) - ta.linreg(src, len, 1)
+    intercept = mid - slope * math.floor(len / 2) + (1 - len % 2) / 2 * slope
+    endy = intercept + slope * (len - 1)
+    dev = 0.0
+    for x = 0 to len - 1 by 1
+        dev += math.pow(src[x] - (slope * (len - x) + intercept), 2)
+        dev
+    dev := math.sqrt(dev / len)
+    [intercept, endy, dev, slope]
+
+[_y_low, _y_high, dev, slope] = get_channel(src, len)
+
+n_out_of_Deviation_channel = slope > 0 and close < _y_high - dev * i_deviation ? 0 : slope < 0 and close > _y_high + dev * i_deviation ? 2 : -1
+
+for x = 0 to 2 by 1
+    if not showbroken or n_out_of_Deviation_channel != x or nz(n_out_of_Deviation_channel[1], -1) != -1
+        line.delete(array.get(regression_lines, x))
+    else
+        line.set_color(array.get(regression_lines, x), color=brokencol)
+        line.set_width(array.get(regression_lines, x), width=2)
+        line.set_style(array.get(regression_lines, x), style=line.style_dotted)
+        line.set_extend(array.get(regression_lines, x), extend=extend.none)
+
+    array.set(regression_lines, x, line.new(x1=bar_index - (len - 1), y1=_y_low + dev * i_deviation * (x - 1), x2=bar_index, y2=_y_high + dev * i_deviation * (x - 1), color=array.get(colors, math.round(math.max(math.sign(slope), 0))), style=x % 2 == 1 ? line.style_solid : line.style_dashed, width=widt, extend=extendit ? extend.right : extend.none))
+//
+if showfibs
+    for x = 0 to 3 by 1
+        line.delete(array.get(fib_lines, x))
+        array.set(fib_lines, x, line.new(x1=bar_index - (len - 1), y1=_y_low - dev * i_deviation + dev * i_deviation * 2 * array.get(fibo_ratios, x), x2=bar_index, y2=_y_high - dev * i_deviation + dev * i_deviation * 2 * array.get(fibo_ratios, x), color=array.get(colors, math.round(math.max(math.sign(slope), 0))), style=line.style_dotted, width=widt, extend=extendit ? extend.right : extend.none))
+
+//Variance Function
+f_var(x, n) => 
+    mean = ta.sma(x, n)
+    s = array.new_float(0)
+    for i = 0 to n-1 
+        array.push(s,math.pow(x[i]-mean,2)) //second moment deviation from the mean to the power of 2
+    sum = array.sum(s)
+    //Divide by n - 1 instead of n for sample variance (one less degree of freedom, unbiased)
+    variance = sum/(n-1)
+
+//Kurtosis Function
+f_kurt(x,n)=>
+    //mean
+    mean = ta.sma(x,n)
+    //Sample Standard Deviation for Sample Kurtosis (need to use custom sample sd function instead of build in stdev) 
+    s1 = array.new_float(0)
+    for i = 0 to n-1 
+        array.push(s1,math.pow(x[i]-mean,2))
+    sum = array.sum(s1)
+    variance = sum/(n-1)
+    std = math.sqrt(variance)
+    //Kurtosis Calculation
+    s2 = array.new_float(0)
+    for i = 0 to n-1
+        array.push(s2,math.pow(x[i]- mean,4)) //forth moment deviation from the mean to the power of 4
+    sum2 = array.sum(s2)
+    //Unbiased Estimator For Sample Kurtosis
+    a = n*(n+1)*sum2
+    b = (n-1)*(n-2)*(n-3)*math.pow(std,4)    //Forth moment SD to the power of 4
+    theKurtosis = (a/b) - (3*math.pow((n-1),2))/ ((n-2)*(n-3))
+ 
+
+//Standard Deviation Function
+f_sd(x, n) => 
+    mean = ta.sma(x, n)
+    s = array.new_float(0)
+    for i = 0 to n-1 
+        array.push(s,math.pow(x[i]-mean,2))
+    sum = array.sum(s)
+    //Divide n - 1 instead of n for sample standard deviation (one less degree of freedom, unbiased)
+    variance = sum/(n-1)
+    sd = math.sqrt(variance) //Sqrt of variance = sd
+
+
+//Skewedness Function
+f_skew(x,n)=>
+    //Mean
+    mean = ta.sma(x,n)
+    //Sample Standard Deviation for Sample Skewness (need to use custom sample sd function instead of build in stdev) 
+    s1 = array.new_float(0)
+    for i = 0 to n-1 
+        array.push(s1,(math.pow(x[i]-mean,2)))
+    sum = array.sum(s1)
+    variance = sum/(n-1)
+    std = math.sqrt(variance)
+    //Skewness calculation
+    s2 = array.new_float(0)
+    for i = 0 to n-1
+        array.push(s2,math.pow(x[i] - mean,3)) //third moment deviation from the mean to the power of 3
+    sum2 = array.sum(s2)
+    //Unbiased Estimator For Sample Skewness
+    a = sum2*n
+    b = (n-1)*(n-2)*math.pow(std,3) //third momemnt SD to the power of 3
+    skewness = a/b
+
+rsquared(series) =>
+    varip float sum_error = 0.0
+    varip float sum_total = 0.0
+    model = ta.linreg(series, len, 0)
+
+    for i = 0 to len
+        sum_error := math.pow(sum_error[1] + (series[i] - model[i]), 2)
+        sum_total := math.pow(sum_total[1] + (series[i] - math.avg(series[i],sum_total[1])), 2)
+    1 - (sum_error / sum_total)
+
+//Standard Error of Skewness Function 
+f_standard_error_skew(n) =>
+    math.sqrt((6*n*(n-1))/((n-2)*(n+1)*(n+3)))
+
+//Standard Error of Kurtosis Function
+f_standard_error_kurt(n) =>
+    //Standard Error of Skewness
+    sesk = math.sqrt((6*n*(n-1))/((n-2)*(n+1)*(n+3)))
+    //Stanard Error of Kurtosis
+    2*sesk*math.sqrt((math.pow(n,2)-1) / ((n-3)*(n+5)))
+
+//Skewness Critical Value Function
+f_skew_crit_val() =>
+    len > 300  ? _Skew_RefVal: len > 50 ? _ZScore_L * f_standard_error_skew(len) : _ZScore_S
+ * f_standard_error_skew(len)
+
+//Kurtosis Critical Value Function 
+f_kurtisis_crit_val() =>
+    len > 300  ? _Kurtosis_RefVal: len > 50 ? _ZScore_L * f_standard_error_kurt(len) : _ZScore_S
+ * f_standard_error_kurt(len)
+
+// Ploting Variables
+float tikr_skew = f_skew(src,len)
+float tikr_mean = ta.swma(close)
+float tikr_var = ta.variance(src,len)
+float tikr_kurtosis = f_kurt(src,len)
+float skew_cv = f_skew_crit_val()
+float kurt_cv = f_kurtisis_crit_val()
+stdDev = f_sd(src,len)
+var label _regrssion_slope_indicator = label.new(x=bar_index - (len - 1), y=_y_low, text='S', size=size.large)
+//string critText = ("Critical Values: \nSkew: "+str.substring(str.tostring(skew_cv),0,4)+" Kurtosis: "+str.substring(str.tostring(kurt_cv),0,4))
+
+_indicator = slope > 0 ? slope > slope[1] ? '⇑' : '⇗' : slope < 0 ? slope < slope[1] ? '⇓' : '⇘' : '⇒'
+_style = slope > 0 ? slope > slope[1] ? label.style_label_up : label.style_label_upper_right : slope < 0 ? slope < slope[1] ? label.style_label_down : label.style_label_lower_right : label.style_label_right
+label.set_style(_regrssion_slope_indicator, _style)
+label.set_text(_regrssion_slope_indicator, _indicator)
+label.set_x(_regrssion_slope_indicator, bar_index - (len - 1))
+label.set_y(_regrssion_slope_indicator, slope > 0 ? _y_low - dev * i_deviation : slope < 0 ? _y_low + dev * i_deviation : _y_low)
+label.set_color(_regrssion_slope_indicator, slope > 0 ? upcol : slope < 0 ? dncol : color.blue)
+
+alertcondition(n_out_of_Deviation_channel, title='Channel Broken', message='Channel Broken')
+
+// Trends, Momentum and Direction
+_slope_is_up = math.sign(slope) != math.sign(slope[1]) and slope > 0
+_slope_is_down = math.sign(slope) != math.sign(slope[1]) and slope < 0
+alertcondition(_slope_is_up, title='Up trend', message='Up trend')
+alertcondition(_slope_is_down, title='Down trend', message='Down trend')
+ta_Williams_R = ta.wpr(len)+close+50
+
+var valuesTable = table.new(position = position.top_right, columns = 3, rows = 2, bgcolor = color.rgb(147, 138, 165, 30), border_width = 1)
+if barstate.islast
+    table.cell(table_id = valuesTable, column = 0, row = 0, text = "Skewness is " + str.substring(str.format("{0,number,#.###}",tikr_skew),0,8),bgcolor=tikr_skew >0 and tikr_skew>skew_cv?color.rgb(1, 221, 27, 11):tikr_skew <0 and tikr_skew< -skew_cv?color.rgb(255, 63, 137, 30): color.rgb(187, 187, 187, 40), text_size=size.small)
+    table.cell(table_id = valuesTable, column = 0, row = 1, text = "Crit Val is " + str.substring(str.tostring(skew_cv),0,4),bgcolor = color.rgb(150,150,150,80),text_size=size.small)
+    table.cell(table_id = valuesTable, column = 1, row = 0, text = "Ex'S Kurtosis is " + str.substring(str.format("{0,number,#.###}",tikr_kurtosis),0,8), bgcolor=tikr_kurtosis >0 and tikr_kurtosis>kurt_cv?color.rgb(255, 63, 137, 30):tikr_kurtosis <0 and tikr_kurtosis< -kurt_cv?color.rgb(4, 225, 41, 11): color.rgb(187, 187, 187, 40),text_size=size.small)
+    table.cell(table_id = valuesTable, column = 1, row = 1, text = "Crit Val is " + str.substring(str.tostring(kurt_cv),0,4),bgcolor = color.rgb(150,150,150,80),text_size=size.small)
+    table.cell(table_id = valuesTable, column = 2, row = 0, text = "Std Dev at "+str.tostring(i_deviation)+" sigma is " + str.substring(str.format("{0,number,#.###}",stdDev),0,5), bgcolor=color.rgb(150, 147, 147, 40),text_size=size.small)
+    table.cell(table_id = valuesTable, column = 2, row = 1, text = "Dev Range is " + str.format("{0,number,#.###}",close + stdDev) + " to " + str.format("{0,number,#.###}",close - stdDev) ,bgcolor = color.rgb(150,150,150,80),text_size=size.small)
+
+p_Returns = plot (logReturn,color=logReturn>close?color.rgb(194, 2, 27):logReturn<close?color.rgb(255, 252, 51):color.rgb(145, 145, 145),linewidth=1)
+p_Ticker_Close = plot (close, color=color.rgb(4,4,4),linewidth=1)
+p_Channel_Top = plot(_y_high + dev * i_deviation ,color = color.rgb(200,200,100))
+p_Channel_Bottom = plot(_y_high- (dev*i_deviation), color = color.rgb(200,100,200))
+// plot colors on the mean plot line showing if there is momentum in the price action
+p_Channel_Mean = plot(_y_high, color=ta.falling(src,3) and ohlc4 <= (ohlc4[1]+ohlc4[2])/2 ?color.red:ta.rising(src,3) and ohlc4>=(ohlc4[1]+ohlc4[2])/2 ?color.rgb(68, 109, 179):color.rgb(120,120,120,80),linewidth=2, style=plot.style_stepline_diamond)
+
+//  Experimental plots
+
+//plot(ta.cmo(hlc3, len), color=color.fuchsia,linewidth=3)
+//plot(ta.cog(hlc3, len))
+//plot(ta.correlation(logReturn, src, len))
+//p_Williams_R = plot(ta_Williams_R,color=ta.falling(src,3) and ohlc4 <= (ohlc4[1]+ohlc4[2])/2 ?color.red:ta.rising(src,3) and ohlc4>=(ohlc4[1]+ohlc4[2])/2 ?color.green:color.rgb(120,120,120,100), linewidth=2)
+
+// Plotting expected forward range based on Standard Deviation at current bar_index time
+var line l_UpperGuide = na
+var line l_LowerGuide = na
+var linefill lf_Range = na
+line.delete(l_UpperGuide[len/6])
+line.delete(l_LowerGuide[len/6])
+
+for i = 1 to 6 by 1 //Fade the history
+    linefill.set_color(lf_Range[i],color.rgb(50,200,20,75+(i*2)))
+    line.set_color(l_UpperGuide[i],color.rgb(100,100,100,80+(i*5)))
+    line.set_color(l_LowerGuide[i],color.rgb(100,100,100,80+(i*5)))
+//
+_x1_bar = bar_index
+_x2_bar = _x1_bar+2 //hardcoded to 2 intervals
+__y_lowpoint = close
+__y_highUpoint = __y_lowpoint + dev*1.65
+__y_highLpoint = __y_lowpoint - dev*1.65
+l_UpperGuide := line.new(_x1_bar,__y_lowpoint,_x2_bar,__y_highUpoint,color=color.rgb(29, 128, 90))
+l_LowerGuide := line.new(_x1_bar,__y_lowpoint,_x2_bar,__y_highLpoint,color=color.rgb(131, 73, 73))
+
+//Fill between High/Low bars
+fill(p_Returns,p_Ticker_Close,color=color.rgb(10,200,255,10)) // showing the variance between price return and log return values
+fill(p_Channel_Top,p_Channel_Bottom,color = color.rgb(105,100,200,70)) // highlighting the regression channel
+lf_Range := linefill.new(l_UpperGuide,l_LowerGuide,color = color.rgb(50,255,50,50)) // highlighting the forward looking price value range
+
+
+//ToDo:  
+// Determine if price is in momentum or if a reversion to the mean is expected by including analysis of kurtosis and skewness to prior movements.  
+// Plot historical top / bottom deviation price values against the historical price to visualize if there is separation or convergance of the price to sigma. (partially done)
+// Plot expected forward high and low values based on reversion / conversion data.  (currently using standard deviations without taking into account probable upcoming mean reversions)

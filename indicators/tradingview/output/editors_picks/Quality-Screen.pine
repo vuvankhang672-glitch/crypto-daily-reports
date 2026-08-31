@@ -1,0 +1,74 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © HeWhoMustNotBeNamed
+
+//@version=4
+study("Quality Screen", overlay=true)
+
+period = input(title="Period", defval="FY", options=["FQ", "FY", "TTM"])
+
+f_getFinancials(financial_id, period) => financial(syminfo.tickerid, financial_id, period)
+
+deq = f_getFinancials("DEBT_TO_EQUITY", period)
+dta = f_getFinancials("DEBT_TO_ASSET", period)
+ldta = f_getFinancials("LONG_TERM_DEBT_TO_ASSETS", period)
+altzscore = f_getFinancials("ALTMAN_Z_SCORE", period)
+springate = f_getFinancials("SPRINGATE_SCORE", period)
+
+currentRatio = f_getFinancials("CURRENT_RATIO", period)
+quickRatio = f_getFinancials("QUICK_RATIO", period)
+sloanRatio = f_getFinancials("SLOAN_RATIO", period)
+
+roa = f_getFinancials("RETURN_ON_ASSETS", period)
+roe = f_getFinancials("RETURN_ON_EQUITY", period)
+roc = f_getFinancials("RETURN_ON_INVESTED_CAPITAL", period)
+
+
+var financialTable = table.new(position = position.top_right, columns = 3, rows = 15, border_width = 1)
+if barstate.islast
+    deq_color = deq > 0.0 and deq <= 1.0 ? color.green : deq > 1.0 and deq <= 2.0 ? color.lime : color.orange 
+    table.cell(table_id = financialTable, column = 0, row = 0, text = "DEBT_TO_EQUITY", bgcolor=deq_color)
+    table.cell(table_id = financialTable, column = 1, row = 0, text = tostring(deq), bgcolor=deq_color)
+
+    dta_color = dta <= 0.4 ? color.lime : dta > 0.6 ? color.orange : color.silver
+    table.cell(table_id = financialTable, column = 0, row = 1, text = "DEBT_TO_ASSET", bgcolor=dta_color)
+    table.cell(table_id = financialTable, column = 1, row = 1, text = tostring(dta), bgcolor=dta_color)
+
+    ldta_color = ldta <= 0.4 ? color.lime : ldta > 0.6 ? color.orange : color.silver
+    table.cell(table_id = financialTable, column = 0, row = 2, text = "LONG_TERM_DEBT_TO_ASSETS", bgcolor=ldta_color)
+    table.cell(table_id = financialTable, column = 1, row = 2, text = tostring(dta), bgcolor=ldta_color)
+
+    altzscore_color = altzscore > 3.0 ? color.green : altzscore < 1.8 ? color.orange : color.silver
+    table.cell(table_id = financialTable, column = 0, row = 3, text = "ALTMAN_Z_SCORE", bgcolor=altzscore_color)
+    table.cell(table_id = financialTable, column = 1, row = 3, text = tostring(altzscore), bgcolor=altzscore_color)
+
+    springate_color = springate < 0.862 ? color.orange : color.lime
+    table.cell(table_id = financialTable, column = 0, row = 4, text = "SPRINGATE_SCORE", bgcolor=springate_color)
+    table.cell(table_id = financialTable, column = 1, row = 4, text = tostring(springate), bgcolor=springate_color)
+    
+    currentRatio_color = currentRatio >=1.2 and currentRatio <=2.0 ? color.green : 
+                     currentRatio >= 1.2? color.lime : currentRatio < 1.0? color.orange : color.silver
+    table.cell(table_id = financialTable, column = 0, row = 5, text = "CURRENT_RATIO", bgcolor=currentRatio_color)
+    table.cell(table_id = financialTable, column = 1, row = 5, text = tostring(currentRatio), bgcolor=currentRatio_color)
+    
+    quickRatio_color = quickRatio >=1.0 and quickRatio <=2.0 ? color.green : 
+                     quickRatio >= 1.0? color.lime : quickRatio < 0.9? color.orange : color.silver
+    table.cell(table_id = financialTable, column = 0, row = 6, text = "QUICK_RATIO", bgcolor=quickRatio_color)
+    table.cell(table_id = financialTable, column = 1, row = 6, text = tostring(quickRatio), bgcolor=quickRatio_color)
+    
+    sloanRatio_color = sloanRatio > -10.0 and sloanRatio < 10.0 ? color.green : 
+                     sloanRatio > -25.0 and sloanRatio < 25.0 ? color.lime: color.orange
+    table.cell(table_id = financialTable, column = 0, row = 7, text = "SLOAN_RATIO", bgcolor=sloanRatio_color)
+    table.cell(table_id = financialTable, column = 1, row = 7, text = tostring(sloanRatio), bgcolor=sloanRatio_color)
+    
+    roe_color = roe >= 40 ? color.green : roe >= 10 ? color.lime : roe < 0? color.orange : color.silver
+    table.cell(table_id = financialTable, column = 0, row = 8, text = "RETURN_ON_EQUITY", bgcolor=roe_color)
+    table.cell(table_id = financialTable, column = 1, row = 8, text = tostring(roe), bgcolor=roe_color)
+    
+    roa_color = roa >= 20 ? color.green: roa >=5 ? color.lime : roa < 0? color.orange : color.silver
+    table.cell(table_id = financialTable, column = 0, row = 9, text = "RETURN_ON_ASSETS", bgcolor=roa_color)
+    table.cell(table_id = financialTable, column = 1, row = 9, text = tostring(roa), bgcolor=roa_color)
+    
+    roc_color = roc >= 10? color.green : roc >= 2 ? color.lime : roc < 0? color.orange : color.silver
+    table.cell(table_id = financialTable, column = 0, row = 10, text = "RETURN_ON_INVESTED_CAPITAL", bgcolor=roc_color)
+    table.cell(table_id = financialTable, column = 1, row = 10, text = tostring(roc), bgcolor=roc_color)
+    

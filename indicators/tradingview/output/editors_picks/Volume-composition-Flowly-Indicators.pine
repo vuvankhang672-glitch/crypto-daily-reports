@@ -1,0 +1,181 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © quantifytools
+
+//@version=5
+indicator("Volume composition", overlay=false, max_boxes_count=500, max_lines_count = 500, max_labels_count=500)
+
+//                      Inputs
+
+//Volume inputs
+groupVol = "Volume settings"
+i_smoothingType = input.string("SMA", "Volume moving average", options=["SMA", "EMA", "HMA", "RMA", "WMA"], group=groupVol, inline="ma")
+i_volSmaLength = input.int(20, "", group=groupVol, inline="ma")
+i_source = input.source(close, "Source for volume direction", group=groupVol, tooltip="E.g. current close > previous close = buy volume.")
+i_volThreshold = input.int(70, "High volume threshold %", maxval=100, minval=1, group=groupVol)
+i_volDThreshold = input.int(70, "High active volume threshold %", maxval=100, minval=1, group=groupVol)
+
+//Volume source inputs
+groupSource = "Volume source"
+i_symbolBool = input.bool(false, "Override chart volume with custom symbol volume", group=groupSource)
+i_symbolVolume = input.symbol("BTCUSDT", "Symbol for volume data", group=groupSource)
+
+//Timeframe inputs
+groupTf = "Timeframe settings"
+i_tf1 = input.timeframe("1", "LTF for charts <= 30 min", group=groupTf, tooltip="Choose which timeframes are used for volume data when viewed within a given timeframe bracket. E.g. volume data is pulled from 1 minute timeframe when viewing charts at or below 30 min. The lower the chosen timeframe, the more precision you get, but with the cost of less historical data.")
+i_tf2 = input.timeframe("5", "LTF for charts > 30 min & <= 3 hours", group=groupTf)
+i_tf3 = input.timeframe("15", "LTF for charts > 3 hours & <= 8 hours", group=groupTf)
+i_tf4 = input.timeframe("60", "LTF for charts > 8 hours & <= 1D", group=groupTf)
+i_tf5 = input.timeframe("120", "LTF for charts > 1D & <= 3D", group=groupTf)
+i_tf6 = input.timeframe("240", "LTF for charts > 3D", group=groupTf)
+
+//Visual inputs
+groupVisuals = "Visual settings"
+i_displayMode = input.bool(false, "Round percentage values to single numbers", group=groupVisuals, tooltip="Helps with visual clutter when zooming out. Rounded to closest value, e.g. 54% = 5, 56% = 6.")
+i_barHighlight = input.string("None", "Highlight volume anomalies", options=["None", "Buy volume threshold exceeded", "Sell volume threshold exceeded", "Active buy volume threshold exceeded", "Active sell volume threshold exceeded", "Volume/active volume divergence"], group=groupVisuals, tooltip="Colorizes candles on your chart where selected volume anomaly has occured. Useful for gaining reference from the past to get an idea what to expect in the future. Note that context matters a lot.")
+i_totalVolCol = input.color(color.gray, "Total volume", group=groupVisuals, inline="total")
+i_volAnomalyCol = input.color(color.fuchsia, "Highlight", group=groupVisuals, inline="total")
+i_buyVolCol = input.color(color.teal, "Buy volume", group=groupVisuals, inline="buy")
+i_buyVolDCol = input.color(color.green, "Active", group=groupVisuals, inline="buy")
+i_sellVolCol = input.color(color.maroon, "Sell volume", group=groupVisuals, inline="sell")
+i_sellVolDCol = input.color(color.red, "Active", group=groupVisuals, inline="sell")
+
+
+
+//                      LTF calculations
+
+//Volume source
+volumeSource = i_symbolBool == false ? syminfo.ticker : i_symbolVolume
+
+//Convert current timeframe into minutes
+currentTimeframe = timeframe.in_seconds(timeframe.period) / 60
+
+//Dynamic timeframe logic
+dynTf = currentTimeframe <= 30 ? i_tf1 : currentTimeframe > 30 and currentTimeframe <= 180 ? i_tf2 :
+ currentTimeframe > 180 and currentTimeframe <= 480 ? i_tf3 : currentTimeframe > 480 and currentTimeframe <= 1440 ? i_tf4 :
+  currentTimeframe > 1440 and currentTimeframe <= 4320 ? i_tf5 : currentTimeframe > 4320 ? i_tf6 : na
+
+//Fetching LTF volume
+ltfStats() =>
+
+    buyVol = i_source >= i_source[1] ? volume : 0
+    sellVol = i_source < i_source[1] ? volume : 0
+    
+    buyVolDelta = i_source >= i_source[1] and volume > volume[1] ? volume : 0
+    sellVolDelta = i_source < i_source[1] and volume > volume[1] ? volume : 0
+
+    [buyVol, sellVol, i_source, volume, buyVolDelta, sellVolDelta]
+
+
+[buyVol, sellVol, ltfSrc, ltfVolume, buyVolDelta, sellVolDelta]
+ = request.security_lower_tf(volumeSource, dynTf, ltfStats())
+
+
+//                      Arrays
+
+//Sums of sell volume, buy volume and active volumes
+totalSellVol = array.sum(sellVol)
+totalBuyVol = array.sum(buyVol)
+totalVol = totalSellVol + totalBuyVol
+
+totalSellVolD = array.sum(sellVolDelta)
+totalBuyVolD = array.sum(buyVolDelta)
+totalVolD = totalSellVolD + totalBuyVolD
+
+//Volume % of total volume and delta % of total delta
+buyVolPerc = (totalBuyVol / totalVol)
+sellVolPerc = (totalSellVol / totalVol)
+buyVolPercD = (totalBuyVolD / totalVolD)
+sellVolPercD = (totalSellVolD / totalVolD)
+
+//Defining high buy/sell vol
+highBuyVol = buyVolPerc * 100 >= i_volThreshold
+highSellVol = sellVolPerc * 100 >= i_volThreshold
+
+//Defining high buy/sell delta
+highBuyVolD = buyVolPercD * 100 >= i_volDThreshold
+highSellVolD = sellVolPercD * 100 >= i_volDThreshold
+
+//Defining delta-volume divergence
+deltaVolDisagreement = (buyVolPercD > sellVolPercD and buyVolPerc < sellVolPerc) or (buyVolPercD < sellVolPercD and buyVolPerc > sellVolPerc) 
+
+//Total volume MA
+smoothedValue(source, length) =>
+    i_smoothingType == "SMA" ? ta.sma(source, length) :
+     i_smoothingType == "EMA" ? ta.ema(source, length) :
+      i_smoothingType == "HMA" ? ta.hma(source, length) :
+       i_smoothingType == "RMA" ? ta.rma(source, length) : ta.wma(source, length)
+
+volSma = smoothedValue(totalVol, i_volSmaLength)
+
+
+//                      Plot related calculations
+
+//If rounded display mode is true, round percentages to single values, else percentage values with no decimals.
+roundedBuyVol = i_displayMode == true ? math.round(10 * buyVolPerc, 0) : math.round(buyVolPerc, 2) * 100
+roundedSellVol = i_displayMode == true ? math.round(10 * sellVolPerc, 0) : math.round(sellVolPerc, 2) * 100
+roundedBuyVolD = i_displayMode == true ? math.round(10 * buyVolPercD, 0) : math.round(buyVolPercD, 2) * 100
+roundedSellVolD = i_displayMode == true  ? math.round(10 * sellVolPercD, 0) : math.round(sellVolPercD, 2) * 100
+
+//Dominant volume, dominant active volume and appropriate colors
+dominantVolPerc = totalBuyVol > totalSellVol ? roundedBuyVol : roundedSellVol 
+dominantVolDPerc = totalBuyVolD > totalSellVolD ? roundedBuyVolD : roundedSellVolD
+
+dominantVolAbsolute = totalBuyVol > totalSellVol ? totalBuyVol : totalSellVol
+dominantVolDAbsolute = totalBuyVolD > totalSellVolD ? totalBuyVolD : totalSellVolD
+
+dominantVolCol = totalBuyVol >= totalSellVol ? i_buyVolCol : i_sellVolCol
+dominantVolDCol = totalBuyVolD >= totalSellVolD ? i_buyVolDCol : i_sellVolDCol
+
+
+//                      Labels, lines, tables
+
+//If volume data is NA (holidays, weekends etc.), plot no text instead of NaN
+dataNotNa = na(totalVol) == false and totalVolD > 0 
+
+//Label text for active volume direction and () to indicate divergences
+deltaText = dominantVolDPerc == roundedBuyVolD and deltaVolDisagreement == false ? "+" : 
+ dominantVolDPerc == roundedBuyVolD and deltaVolDisagreement == true ? "(+)" :
+  dominantVolDPerc == roundedSellVolD and deltaVolDisagreement == false ? "-" :
+   dominantVolDPerc == roundedSellVolD and deltaVolDisagreement == true ? "(-)" : ""
+
+//Label text for indicating high active volume 
+deltaText2 = highBuyVolD or highSellVolD ? "▲" : ""
+
+//Constructing text for labels
+labelText1 = dataNotNa ? "" + str.tostring(dominantVolPerc) : ""
+labelText2 = dataNotNa ? deltaText + "\n" + str.tostring(dominantVolDPerc) + "\n" + deltaText2 : ""
+
+//Labels, dominant volume %, dominant active volume % and highlights (divergences, threshold exceeded) if applicable
+label.new(x=bar_index, y=0, xloc=xloc.bar_index, text=labelText1, style=label.style_label_center, color=color.new(color.white, 100), textcolor=dominantVolCol, size=size.normal)
+label.new(x=bar_index, y=0, xloc=xloc.bar_index, text=labelText2, style=label.style_label_up, color=color.new(color.white, 100), textcolor=dominantVolDCol, size=size.normal)
+
+//Line to fill gap between current bar index and next bar index, where real-time volume columns are halfway plotted. 
+line.new(bar_index, 0, bar_index+1, 0, xloc=xloc.bar_index, color=color.rgb(38, 38, 38), width=18)
+
+//Initializing table
+var settingsTable = table.new(position = position.top_right, columns = 50, rows = 50, bgcolor = color.new(#2d2d2d, 100), border_width = 1, border_color=color.new(color.black, 100))
+
+//Populating table cell
+table.cell(table_id = settingsTable, column = 1, row = 0, text = "" + str.tostring(volumeSource) + " / " + str.tostring(dynTf) , text_color=color.white) 
+
+
+//                      Plots
+
+//Plots for volume columns, SMA and 0 line
+pTotalVol = plot(totalBuyVol + totalSellVol, title="Total volume", color=i_totalVolCol, style=plot.style_columns)
+pDomVol = plot(dominantVolAbsolute, title="Dominating volume", color=dominantVolCol, style=plot.style_columns)
+pDomVolD = plot(dominantVolDAbsolute, title="Dominating active volume", color=dominantVolDCol, style=plot.style_columns)
+pSma = plot(volSma, title="Volume SMA", color=color.white, style=plot.style_line, linewidth=1)
+p0 = plot(0, title="0 line", color=color.rgb(38, 38, 38), linewidth=18)
+
+//Plots for high buy/sell volume
+plotshape(highBuyVol and barstate.isconfirmed ? totalBuyVol + totalSellVol : na, title="High buy volume threshold exceeded", style=shape.diamond, text="", color=i_buyVolCol, location=location.absolute, size=size.auto, textcolor=color.white)
+plotshape(highSellVol and barstate.isconfirmed ? totalBuyVol + totalSellVol : na, title="High buy volume threshold exceeded", style=shape.diamond, text="", color=i_sellVolCol, location=location.absolute, size=size.auto, textcolor=color.white)
+
+//Bar highlighter
+
+highlightCond = i_barHighlight == "Buy volume threshold exceeded" ? highBuyVol : i_barHighlight == "Sell volume threshold exceeded" ? highSellVol :
+ i_barHighlight == "Active buy volume threshold exceeded" ? highBuyVolD : i_barHighlight == "Active sell volume threshold exceeded" ? highSellVolD :  
+   i_barHighlight == "Volume/active volume divergence" ? deltaVolDisagreement :  na
+
+barcolor(highlightCond ? i_volAnomalyCol : na)

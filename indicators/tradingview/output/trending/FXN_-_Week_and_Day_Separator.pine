@@ -1,0 +1,59 @@
+//@version=4
+study("FXN - Week and Day Separator", overlay=true)
+
+// Get user Input
+user_week_start = input(title="Week Separator on Day", defval="Sunday", options=["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"])
+
+user_week_toggle = input(title="Show Week Separator Line", type=input.bool, defval=true)
+user_wlc = input(title="Week Line Colour", defval="default", options=["aqua", "black", "blue", "fuchsia", "gray", "green", "lime", "maroon", "navy", "olive", "orange", "purple", "red", "silver", "teal", "white", "yellow","default"])
+//user_wt = input(title="Week Separator Colour Transparency", defval="50", options=["0", "10", "20", "30", "40", "50", "60", "70", "80", "90", "100"])
+weekLineWidth = input(title="Week Line Width", defval=4, minval=0, maxval=20, step=1)
+user_week_line_style = input(title="Week Line Style", defval="dashed", options=["solid", "dashed", "dotted"])
+
+user_day_toggle = input(title="Show Day Separator Line", type=input.bool, defval=false)
+user_dlc = input(title="Day Colour", defval="default", options=["aqua", "black", "blue", "fuchsia", "gray", "green", "lime", "maroon", "navy", "olive", "orange", "purple", "red", "silver", "teal", "white", "yellow","default"])
+//user_dt = input(title="Day Colour Transparency", defval="50", options=["0", "10", "20", "30", "40", "50", "60", "70", "80", "90", "100"])
+dayLineWidth = input(title="Day Line Width", defval=1, minval=0, maxval=20, step=1)
+user_day_line_style = input(title="Day Line Style", defval="dashed", options=["solid", "dashed", "dotted"])
+dayTransparency = 20//input(title="Day Line Transparency (Any Value from 0 to 100) (0 = not transparent, 100 invisible)", defval=20, type=input.integer)
+
+// Currently Does not support taking transparency from a dynamic variable
+//weekTransparency = user_wt == "0" ? 0 : user_wt == "10" ? 10 : user_wt == "20" ? 20 : user_wt == "30" ? 30 : user_wt == "40" ? 40 : user_wt == "50" ? 50 : user_wt == "60" ? 60 : user_wt == "70" ? 70 : user_wt == "80" ? 80 : user_wt == "90" ? 90 : user_wt == "100" ? 100 : 50
+weekTransparency = 50//int(input(title="Week Line Transparency (Any Value from 0 to 100) (0 = not transparent, 100 invisible)", defval=50, type=input.integer))
+
+// End user input section
+
+// Variable Assigment
+week_line_color = user_wlc == "aqua" ? color.new(color.aqua,transp=weekTransparency) : user_wlc == "black" ? color.new(color.black,weekTransparency) : user_wlc == "blue" ? color.new(color.blue,weekTransparency) : user_wlc == "fuchsia" ? color.new(color.fuchsia,weekTransparency) : user_wlc == "gray" ? color.new(color.gray,weekTransparency) : user_wlc == "green" ? color.new(color.green,weekTransparency) : user_wlc == "lime" ? color.new(color.lime,weekTransparency) : user_wlc == "maroon" ? color.new(color.maroon,weekTransparency) : user_wlc == "navy" ? color.new(color.navy,weekTransparency) : user_wlc == "olive" ? color.new(color.olive,weekTransparency) : user_wlc == "orange" ? color.new(color.orange,weekTransparency) : user_wlc == "purple" ? color.new(color.purple,weekTransparency) : user_wlc == "red" ? color.new(color.red,weekTransparency) : user_wlc == "silver" ? color.new(color.silver,weekTransparency) : user_wlc == "teal" ? color.new(color.teal,weekTransparency) : user_wlc == "white" ? color.new(color.white,weekTransparency) : user_wlc == "yellow" ? color.new(color.yellow,weekTransparency) : user_wlc == "default" ? color.new(#F4D415,weekTransparency) : color.new(#F4D415,weekTransparency)
+day_line_color = user_dlc == "aqua" ?  color.new(color.aqua,dayTransparency) : user_dlc == "black" ?  color.new(color.black,dayTransparency) : user_dlc == "blue" ?  color.new(color.blue,dayTransparency) : user_dlc == "fuchsia" ?  color.new(color.fuchsia,dayTransparency) : user_dlc == "gray" ?  color.new(color.gray,dayTransparency) : user_dlc == "green" ?  color.new(color.green,dayTransparency) : user_dlc == "lime" ?  color.new(color.lime,dayTransparency) : user_dlc == "maroon" ?  color.new(color.maroon,dayTransparency) : user_dlc == "navy" ?  color.new(color.navy,dayTransparency) : user_dlc == "olive" ?  color.new(color.olive,dayTransparency) : user_dlc == "orange" ?  color.new(color.orange,dayTransparency) : user_dlc == "purple" ?  color.new(color.purple,dayTransparency) : user_dlc == "red" ?  color.new(color.red,dayTransparency) : user_dlc == "silver" ?  color.new(color.silver,dayTransparency) : user_dlc == "teal" ?  color.new(color.teal,dayTransparency) : user_dlc == "white" ?  color.new(color.white,dayTransparency) : user_dlc == "yellow" ?  color.new(color.yellow,dayTransparency) : user_dlc == "default" ?  color.new(#7497DF,dayTransparency) :  color.new(#7497DF,dayTransparency)
+
+week_line_style = user_week_line_style == "solid" ? line.style_solid : user_week_line_style == "dashed" ? line.style_dashed : user_week_line_style == "dotted" ? line.style_dotted : line.style_solid
+day_line_style = user_day_line_style == "solid" ? line.style_solid : user_day_line_style == "dashed" ? line.style_dashed : user_day_line_style == "dotted" ? line.style_dotted : line.style_solid
+
+week_start_day = user_week_start == "Sunday" ? dayofweek.sunday : user_week_start == "Monday" ? dayofweek.monday : user_week_start == "Tuesday" ? dayofweek.tuesday : user_week_start == "Wednesday" ? dayofweek.wednesday : user_week_start == "Thursday" ? dayofweek.thursday : user_week_start == "Friday" ? dayofweek.friday : user_week_start == "Saturday" ? dayofweek.saturday : dayofweek.sunday
+
+weekColour = week_line_color
+dayColour =  day_line_color
+// End Variable Assignment
+
+
+vline(BarIndex, Color, LineStyle, LineWidth) => // Verticle Line, 54 lines maximum allowable per indicator
+    return = line.new(BarIndex, 0, BarIndex, 1, extend=extend.right, color=Color, style=LineStyle, width=LineWidth)
+
+
+// Add the start of week line
+isNewWeek() => dayofweek == week_start_day ? 1 : 0
+isStartTime() => hour == 17 and minute == 0 ? 1 : 0
+
+if(user_week_toggle and isNewWeek()==1 and isStartTime()==1)
+    vline(bar_index, weekColour, week_line_style, weekLineWidth) 
+    
+    
+// Add daily separator
+isNewDay() => dayofweek != week_start_day ? 1 : 0
+isNewDayStartTime() => hour == 17 and minute == 0 ? 1 : 0
+
+if(user_day_toggle and isNewDay()==1 and isStartTime()==1)
+    vline(bar_index, dayColour, day_line_style, dayLineWidth) 
+
+

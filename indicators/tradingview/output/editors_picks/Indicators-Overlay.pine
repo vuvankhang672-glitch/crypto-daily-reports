@@ -1,0 +1,97 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © LonesomeTheBlue
+
+indi1n = "RSI", indi2n ="CCI", indi3n ="OBV", indi4n ="Stochastic", indi5n ="Money Flow Index", indi6n ="Average True Range", indi7n ="Chande Momentum Oscillator"
+indi1sn = "RSI", indi2sn ="CCI", indi3sn ="OBV", indi4sn ="Stoch", indi5sn ="MFI", indi6sn ="ATR", indi7sn ="CMO"
+
+getTN()=>
+    int TN = 0
+    tick__ = syminfo.mintick
+    while tick__ < 1
+        TN += 1
+        tick__ *= 10
+
+    TN
+    
+//@version=5
+indicator("Indicators Overlay", overlay = true, max_lines_count = 500)
+
+import LonesomeTheBlue/DrawIndicatorOnTheChart/4 as showindicator
+
+indi1 = input.bool(defval = true, title = indi1n, group = "Indicators", inline = "indi1")
+indi1s = input.source(defval = close, title = "", group = "Indicators", inline = "indi1")
+indi1l = input.int(defval = 14, title = "", group = "Indicators", inline = "indi1")
+
+indi2 = input.bool(defval = true, title = indi2n, group = "Indicators", inline = "indi2")
+indi2s = input.source(defval = close, title = "", group = "Indicators", inline = "indi2")
+indi2l = input.int(defval = 20, title = "", group = "Indicators", inline = "indi2")
+
+indi3 = input.bool(defval = true, title = indi3n, group = "Indicators")
+
+indi4 = input.bool(defval = true, title = indi4n, group = "Indicators", inline = "indi4")
+indi4s = input.source(defval = close, title = "", group = "Indicators", inline = "indi4")
+indi4l = input.int(defval = 14, title = "", group = "Indicators", inline = "indi4")
+
+indi5 = input.bool(defval = true, title = indi5n, group = "Indicators", inline = "indi5")
+indi5s = input.source(defval = hlc3, title = "", group = "Indicators", inline = "indi5")
+indi5l = input.int(defval = 14, title = "", group = "Indicators", inline = "indi5")
+
+indi6 = input.bool(defval = true, title = indi6n, group = "Indicators", inline = "indi6")
+indi6l = input.int(defval = 14, title = "", group = "Indicators", inline = "indi6")
+
+indi7 = input.bool(defval = true, title = indi7n, group = "Indicators", inline = "indi7")
+indi7s = input.source(defval = close, title = "", group = "Indicators", inline = "indi7")
+indi7l = input.int(defval = 9, title = "", group = "Indicators", inline = "indi7")
+
+period = input.int(defval = 39, title = "Length for Window", minval = 20, maxval = 100)
+
+rsi = ta.rsi(indi1s, indi1l)
+cci = ta.cci(indi2s, indi2l)
+obv = ta.obv
+stoch = ta.stoch(indi4s, high, low, indi4l)
+mfi = ta.mfi(indi5s, indi5l)
+atr = ta.atr(indi6l)
+cmo = ta.cmo(indi7s, indi7l)
+        
+var indicolors = array.from(color.blue, color.red, color.lime, color.green, color.silver, color.olive, color.orange, color.fuchsia)
+var indinames = array.from(indi1sn, indi2sn, indi3sn, indi4sn, indi5sn, indi6sn, indi7sn)
+var indienabled = array.from(indi1, indi2, indi3, indi4, indi5, indi6, indi7)
+var precision = array.from(2, 2, 2, 2, 2, getTN(), 2)
+var float naval = na
+var indimaxmin = array.from(100.0, 0.0, naval, naval, naval, naval, 100.0, 0.0, 100.0, 0.0, naval, naval, 100.0, -100.0)
+var indihorizontallevels =     array.from(30.0, 50.0, 70.0,   0.0, 100.0, -100.0,    naval,   20.0, 80.0,    20.0, 80.0,    naval,     0.0)
+var indihorizontallevelindex = array.from(0, 3,               3, 3,                  6, 1,    7, 2,          9, 2,          11, 1,     12, 1)
+
+get_indi(x)=>
+    switch x
+        0 => rsi
+        1 => cci
+        2 => obv
+        3 => stoch
+        4 => mfi
+        5 => atr
+        6 => cmo
+        
+get_the_indicator(x, colnum)=>
+    ret = 0
+    if array.get(indienabled, x)
+        showindicator.drawIndicator( array.get(indinames, x), 
+                                     get_indi(x),
+                                     array.get(indicolors, x), 
+                                     period, 
+                                     array.get(indimaxmin, x * 2), array.get(indimaxmin, x * 2 + 1),
+                                     array.slice(indihorizontallevels, array.get(indihorizontallevelindex, x * 2), array.get(indihorizontallevelindex, x * 2) + array.get(indihorizontallevelindex, x * 2 + 1)),
+                                     array.get(precision, x), 
+                                     colnum * (period + 2))
+        ret := 1
+    ret
+    
+int colnum = 0
+int x = 0
+colnum += (get_the_indicator(x, colnum)), x += 1
+colnum += (get_the_indicator(x, colnum)), x += 1
+colnum += (get_the_indicator(x, colnum)), x += 1
+colnum += (get_the_indicator(x, colnum)), x += 1
+colnum += (get_the_indicator(x, colnum)), x += 1
+colnum += (get_the_indicator(x, colnum)), x += 1
+colnum += (get_the_indicator(x, colnum)), x += 1

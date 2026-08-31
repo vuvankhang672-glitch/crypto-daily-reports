@@ -1,0 +1,216 @@
+//@version=3
+//
+
+study("Price Action Channel Master by JustUncleL", shorttitle="PACMASTER", overlay=true)
+
+//
+// By: JustUncleL
+// Date: 1-Aug-2017
+//
+//
+// Description:
+//   This indicator combines a number of PAC types into one indicator and will
+//   replace some of my previously PAC scripts (some were not published).
+//   It draws a Moving Average (MA) channel based on various boundary criteria.
+//   Even though the MA choices are not limited to SMA and EMA, these would be
+//   the your first choices with most PAC requirements, feel free to experiment though.
+//   Optional Bar colouring around that channel.
+//
+// Options Available:
+// ------------------
+// 1) Select between 11 different types of moving averages for the base (centre) MA line
+//    choices are :
+//    - SMA     = Simple Moving Average (default)
+//    - EMA     = Exponential Moving Average.
+//    - WMA     = Weighted Moving Average
+//    - VWMA    = Volume Weighted Moving Average
+//    - SMMA    = Smoothed Simple Moving Average.
+//    - DEMA    = Double Exponential Moving Average
+//    - TEMA    = Triple Exponential Moving Average.
+//    - HullMA  = Hull Moving Average
+//    - SSMA    = Ehlers Super Smoother Moving average
+//    - ZEMA    = Near Zero Lag Exponential Moving Average.
+//    - TMA     = Triangular (smoothed) Simple Moving Average.
+//
+// 2) Select Channel Boundary Criteria:
+//    - HILO    = Channel boundaries based on High and Low MAs (default).
+//    - ATR     = Channel boundaries are Multiplier * ATR distance from base line
+//    - PIP     = Channel boundaries are Multiplier * PIPs distance from base line   
+//    - STDEV   = Channel boundaries are Multiplier * StdDev(price) distance from base line 
+//                (this is the same as Bollinger bands if SMA is the base MA)
+//    - KC      = Channel boundaries are Multiplier * StdDev(True Range) distance from base line 
+//                (this is the same as KC channel if SMA is the base MA)
+//    
+// 3) Option to display coloured Candles around the Ribbon, the coulouring uses
+//    the Default candle 3-tone colour scheme:
+//    - Lime    = candle closed above Ribbon.
+//    - Red     = candle closed below Ribbon.
+//    - Gray    = Candle Closed inside Ribbon.
+//    the Grab candles 6-tone colour scheme:
+//    - Lime    = Bull candle closed above Ribbon.
+//    - Green   = Bear candle closed above Ribbon.
+//    - Red     = Bull candle closed below Ribbon.
+//    - DarkRed = Bear candle closed below Ribbon.
+//    - Aqua    = Bull candle closed inside Ribbon.
+//    - Blue    = Bear candle closed inside Ribbon.
+//
+// Modifications:
+//
+//  1-Aug-2017 : Original Version.
+//
+
+// MA - type, source, length
+ma_type   = input(defval="SMA", title="MA Type: SMA, EMA, WMA, VWMA, SMMA, DEMA, TEMA, HullMA, ZEMA, TMA, SSMA ( case sensitive )", type=string)
+ma_len    = input(defval=20, title="MA - Length", minval=1)
+ma_src    = input(close, title="MA - Source")
+//
+pac_type  = input(defval="HILO", title="PAC Type: HILO, ATR, PIP, KC or STDEV ( case sensitive )", type=string)
+mult_factor_ = input(defval=1.0, title="Muliplier: ATR Ratio, #PIPs or #Deviations", minval=0,step=0.1, type=float)
+mult_factor  = pac_type=="PIP" and mult_factor_<1? 1 : mult_factor_ 
+//
+sBars  = input(false, title="Colour Bars to PAC")
+uGrabClr= input(false, title="Use Grab Candle (6-tone) Colouring, instead of default (3-tone)")
+
+//
+// - /INPUTS
+
+// Constants colours that include fully non-transparent option.
+green100 = #008000FF
+lime100  = #00FF00FF
+red100   = #FF0000FF
+blue100  = #0000FFFF
+aqua100  = #00FFFFFF
+darkred100 = #8B0000FF
+gray100  = #808080FF
+
+pip=syminfo.mintick * 10 
+
+// - FUNCTIONS
+
+// - variant(type, src, len)
+// Returns MA input selection variant, default to SMA if blank or typo.
+
+// SuperSmoother filter
+// © 2013  John F. Ehlers
+variant_supersmoother(src,len) =>
+    a1 = exp(-1.414*3.14159 / len)
+    b1 = 2*a1*cos(1.414*3.14159 / len)
+    c2 = b1
+    c3 = (-a1)*a1
+    c1 = 1 - c2 - c3
+    v9 = 0.0
+    v9 := c1*(src + nz(src[1])) / 2 + c2*nz(v9[1]) + c3*nz(v9[2])
+    v9
+    
+variant_smoothed(src,len) =>
+    v5 = 0.0
+    v5 := na(v5[1]) ? sma(src, len) : (v5[1] * (len - 1) + src) / len
+    v5
+
+variant_zerolagema(src,len) =>
+    ema1 = ema(src, len)
+    ema2 = ema(ema1, len)
+    v10 = ema1+(ema1-ema2)
+    v10
+    
+variant_doubleema(src,len) =>
+    v2 = ema(src, len)
+    v6 = 2 * v2 - ema(v2, len)
+    v6
+
+variant_tripleema(src,len) =>
+    v2 = ema(src, len)
+    v7 = 3 * (v2 - ema(v2, len)) + ema(ema(v2, len), len)               // Triple Exponential
+    v7
+    
+// return variant, defaults to SMA 
+variant(type, src, len) =>
+    type=="EMA"     ? ema(src,len) : 
+      type=="WMA"   ? wma(src,len): 
+      type=="VWMA"  ? vwma(src,len) : 
+      type=="SMMA"  ? variant_smoothed(src,len) : 
+      type=="DEMA"  ? variant_doubleema(src,len): 
+      type=="TEMA"  ? variant_tripleema(src,len): 
+      type=="HullMA"? wma(2 * wma(src, len / 2) - wma(src, len), round(sqrt(len))) :
+      type=="SSMA"  ? variant_supersmoother(src,len) : 
+      type=="ZEMA"  ? variant_zerolagema(src,len) : 
+      type=="TMA"   ? sma(sma(src,len),len) : sma(src,len)
+
+// - /variant 
+
+// - channel
+// Function to get PAC Channel Boundaries
+//
+atrUpper(C,M,L) =>
+    ATR = atr(L)
+    x=C+M*ATR
+    x
+
+atrLower(C,M,L) =>
+    ATR = atr(L)
+    x=C-M*ATR
+    x
+
+pipUpper(C,M,L) =>
+    x=C+M*pip
+    x
+
+pipLower(C,M,L) =>
+    x=C-M*pip
+    x
+
+stdUpper(C,M,L) =>
+    y= stdev(ma_src,L)
+    x=C+M*y
+    x
+
+stdLower(C,M,L) =>
+    y = stdev(ma_src,L)
+    x=C-M*y
+    x
+
+hiloUpper(C,M,L) =>
+    y=variant(ma_type,high,L)
+    y
+
+hiloLower(C,M,L) =>
+    y=variant(ma_type,low,L)
+    y
+    
+kcUpper(C,M,L) =>
+    y = variant(ma_type, tr, L)
+    x = C + y * M
+    x
+
+kcLower(C,M,L) =>
+    y = variant(ma_type, tr, L)
+    x = C - y * M
+    x
+
+channel(type, C, M, L) =>
+    Upr = type=="ATR"? atrUpper(C,M,L) : type=="STDEV"? stdUpper(C,M,L) : type=="PIP"? pipUpper(C,M,L) : type=="KC"? kcUpper(C,M,L) : hiloUpper(C,M,L)
+    Lwr = type=="ATR"? atrLower(C,M,L) : type=="STDEV"? stdLower(C,M,L) : type=="PIP"? pipLower(C,M,L) : type=="KC"? kcUpper(C,M,L) : hiloLower(C,M,L)
+    [Upr,Lwr]
+
+// - /channel
+
+// === /FUNCTIONS ===
+
+//
+pacC=variant(ma_type,ma_src,ma_len)
+[pacU,pacL]=channel(pac_type,pacC,mult_factor,ma_len)
+
+//
+plot(pacC, color=red, linewidth=2, title="PAC Center",transp=20)
+L=plot(pacL, color=blue, linewidth=1, title="PAC Lower",transp=20)
+U=plot(pacU, color=blue, linewidth=1, title="PAC Upper",transp=20)
+fill(L,U, color=blue, transp=95)
+
+// Colour bars according to the close position relative to the MA selected
+// Or Grab candle colour code bars according to the close position relative to the MA selected
+grabcol = uGrabClr? close>=open? close>pacL and close>pacU? lime100 : close<pacL and close<pacU? red100 : aqua100 : close>pacL and close>pacU? green100 : close<pacL and close<pacU? darkred100 : blue100 : na
+stdcol  = uGrabClr? na : close>pacL and close>pacU ? lime100 : close<pacL and close<pacU? red100 : gray100
+barcolor(sBars?uGrabClr? grabcol: stdcol:na, title = "Bar Colours")
+
+
+// eof

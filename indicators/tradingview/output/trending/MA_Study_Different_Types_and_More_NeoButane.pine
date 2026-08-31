@@ -1,0 +1,266 @@
+//@version=3
+//  @NeoButane 20 Aug. 2018
+//
+// References used:
+//
+// Kaufman Adaptive Moving Average - https://www.tradingview.com/script/BX3v1lRR-KAMA-Kaufman-Adaptive-Moving-Average-x2-Log/
+// Script  author: @NeoButane
+// Formula author: Perry Kaufman
+// Note: Great for choppy markets. Difficult to use effectively without understanding how it works (especially regarding smoothing constants and source).
+//       Most other scripts on TV are incorrect because of truncated smoothing constants
+//
+// Wilder's Moving Average - https://www.tradingview.com/script/IB71HFLx-WILDER-S-Moving-Average-by-fr3762-KIVANC/
+// Script  author: @KIVANCfr3762
+// Formula author: Welles Wilder
+// Note: Is the same as the EMA except alpha = (1 / length). Does a good job filtering noise but is slower
+//
+// Triangular Moving Average - https://www.thebalance.com/triangular-moving-average-tma-description-and-uses-1031203
+// Script  author: anyone
+// Formula author: unknown
+// Note: Extra lag SMA for less noise. It's an SMA of an SMA
+//
+// ZLEMA - https://www.tradingview.com/script/hcS0as7m-Zero-Lag-Exponential-Moving-Average-ZLEMA/
+// Script  author: @HPotter
+// Formula author: John Ehlers and Ric Way
+// Note: Other scripts on TV are double EMAs
+//
+//
+
+study("MA Study: Different Types and More [NeoButane]", overlay=true, precision=0)
+
+//-----
+//Moving Average Types
+
+maType = input('EMA: Exponential', "Moving Average Type", 
+          options=[
+          'EMA: Exponential', 'SMA: Simple', 'VWMA: Volume Weighted', 
+          'SWMA: Symm. Weighted', 'WMA: Weighted', 'Hull MA', 
+          'SMMA/RMA: Smoothed/Running', 'ALMA: Arnaud Legoux',
+          'Double EMA', 'Triple EMA', 'Linear Regression Curve', 
+          'LSMA: Least Squares', 'KAMA: Kaufman Adaptive', 'ZLEMA: Zero Lag', 
+          'VWAP: Vol Weighted Average', 'TMA: Triangular', "Welles Wilder MA"])
+
+//-----
+//General Input
+
+tf         = input(0,     "Timeframe Multiplier", minval=0, maxval=52)
+len0       = input(24,    "MA Length")
+src0       = input(close, "Source")
+log        = input(true,  "Use Log")
+showGuppy  = input(false, "Show Regular Guppy MAs")
+showSGuppy = input(false, "Show Super Guppy MAs")
+g          = input(20,    "Guppy Color Change Variable")
+showBB     = input(false, "Show Bollinger Bands")
+lenBB      = input(20,    "Bollinger Bands: Length", minval=1)
+multBB     = input(2.0,   "Bollinger Bands: Multiplier", step=0.5, minval=0.001, maxval=50)
+
+
+
+//-----
+//MA & Misc. Input
+
+offAl   = input(0.85, "ALMA: Offset", step=0.05)
+sigmaAl = input(6,    "ALMA: Sigma")
+
+fSC = 2 / (input(2,   "KAMA: Fast Alpha", minval=1) + 1)
+sSC = 2 / (input(30,  "KAMA: Slow Alpha", minval=1) + 1)
+
+offLin = input(0,     "Linear Regression Curve: Offset")
+
+
+//-----
+//General Calculation
+
+src = log ? log(src0) : src0
+
+timeMultiplier = 
+  isintraday and tf > 0 and interval < 60 ? round(tf * 60 / interval) : 
+  isintraday and tf > 0 ? round(tf * 60 / interval) : 
+  isintraday and (tf <= 1 or interval >= tf) ? 1 :
+  isdwm and (tf <= 1 or interval >= tf) ? 1 : 
+  isdwm and tf > 1 and interval < tf ? round(tf / interval) : 1
+
+len = len0 * timeMultiplier
+
+
+//-----
+//MA Calculation 1
+
+Alma(_src, _len) =>
+  alma = alma(_src, _len, offAl, sigmaAl)
+
+Dema(_src, _len) =>
+    dema0 = ema(_src, _len)
+    dema1 = ema(dema0, _len)
+    demaF = 2 * dema0 - dema1
+
+Hull(_src, _len) =>
+  hullma = wma(2*wma(_src, _len/2)-wma(_src, _len), round(sqrt(_len)))
+
+Kama( _src, _len) =>
+    kamaFinal         = 0.0
+    l                 = na(_src[_len]) ? n : _len
+    change            = nz(abs(_src - _src[_len]), abs(_src - _src[l]))
+    volatility        = nz(sum(abs(_src - _src[1]), _len), cum(abs(_src - _src[1])))
+    efficiencyRatio   = change / volatility
+    smoothingConstant = pow((efficiencyRatio * (fSC - sSC) + sSC), 2)
+    kamaFinal        := nz(kamaFinal[1], _src) + nz(smoothingConstant) * nz((_src - kamaFinal[1]))
+
+Lrc(_src, _len) =>
+  linreg = linreg(_src, _len, offLin)
+
+Lsma(_src, _len) =>
+  lsma = linreg(_src, _len, 0)
+
+Tma(_src, _len) =>
+  tma = sma(sma(_src, _len), _len)
+
+Tema(_src, _len) =>
+    tema0 = ema(_src, _len)
+    tema1 = ema(tema0, _len)
+    tema2 = ema(tema1, _len)
+    temaF = 3 * (tema0 - tema1) + tema2
+
+Wild(_src, _len) =>
+    wild  = 0.0
+    alpha = 1 / _len
+    wild := alpha * _src + (1.0 - alpha) * nz(wild[1], _src)
+
+Zlema(_src, _len) =>
+    alpha = (_len - 1) / 2
+    zlema0 = (_src + (_src - _src[alpha]))
+    zlemaF = ema(zlema0, _len)
+
+ma(_type, _src, _len) =>
+  _type == 'ALMA: Arnaud Legoux'        ?  Alma(_src, _len) : 
+  _type == 'Double EMA'                 ?  Dema(_src, _len) : 
+  _type == 'EMA: Exponential'           ?   ema(_src, _len) :
+  _type == 'Hull MA'                    ?  Hull(_src, _len) : 
+  _type == 'KAMA: Kaufman Adaptive'     ?  Kama(_src, _len) :
+  _type == 'Linear Regression Curve'    ?   Lrc(_src, _len) : 
+  _type == 'LSMA: Least Squares'        ?  Lsma(_src, _len) :   
+  _type == 'SMA: Simple'                ?   sma(_src, _len) : 
+  _type == 'SMMA/RMA: Smoothed/Running' ?   rma(_src, _len) : 
+  _type == 'SWMA: Symm. Weighted'       ?        swma(_src) : 
+  _type == 'TMA: Triangular'            ?   Tma(_src, _len) :
+  _type == 'Triple EMA'                 ?  Tema(_src, _len) : 
+  _type == 'VWMA: Volume Weighted'      ?  vwma(_src, _len) : 
+  _type == 'WMA: Weighted'              ?   wma(_src, _len) : 
+  _type == 'ZLEMA: Zero Lag'            ? Zlema(_src, _len) : 
+  _type == 'VWAP: Vol Weighted Average' ?              vwap :
+  _type == "Welles Wilder MA"           ?  Wild(_src, _len) : na
+
+
+MA = log and maType != 'VWAP: Vol Weighted Average' ? exp(ma(maType, src, len)) : ma(maType, src, len)
+
+
+//-----
+//Bands Calculations
+
+basisBB0 = ma(maType, src, lenBB * timeMultiplier)
+basisBB  = log ? exp(basisBB0) : basisBB0
+devBB    = multBB * stdev(src, lenBB * timeMultiplier)
+upBB     = log ? exp(basisBB0 + devBB) : basisBB0 + devBB
+dnBB     = log ? exp(basisBB0 - devBB) : basisBB0 - devBB
+
+
+//-----
+//Guppy Calculation and Colors
+
+guppyTr = 50
+
+guppy(_len) =>
+  log ? exp(ma(maType, src, timeMultiplier * _len)) : ma(maType, src, timeMultiplier * _len)
+
+g1  = guppy(3)
+g2  = guppy(5)
+g3  = guppy(7)
+g4  = guppy(9)
+g5  = guppy(11)
+g6  = guppy(13)
+g7  = guppy(15)
+g8  = guppy(17)
+g9  = guppy(19)
+g10 = guppy(21)
+g11 = guppy(23)
+g12 = guppy(25)
+g13 = guppy(28)
+g14 = guppy(31)
+g15 = guppy(34)
+g16 = guppy(37)
+g17 = guppy(40)
+g18 = guppy(43)
+g19 = guppy(46)
+g20 = guppy(49)
+g21 = guppy(52)
+g22 = guppy(55)
+g23 = guppy(58)
+g24 = guppy(61)
+g25 = guppy(64)
+g26 = guppy(67)
+g27 = guppy(70)
+
+
+guppyFastCol(_ma) =>
+  close > _ma and _ma > _ma[g] ? aqua : 
+  close < _ma and _ma < _ma[g] ? orange : gray
+
+guppySlowA = g11 > g12 and g12 > g13 and g13 > g14 and g14 > g15 and g14 > g15 and g15 > g16 and g15 > g16 and 
+  g16 > g17 and g16 > g17 and g17 > g18 and g17 > g18 and g18 > g19 and g18 > g19 and g19 > g20 and g19 > g20 and 
+  g20 > g21 and g20 > g21 and g21 > g22 and g21 > g22 and g22 > g23 and g22 > g23 and g23 > g24 and g23 > g24 and 
+  g24 > g25 and g24 > g25 and g25 > g26 and g25 > g26 and g26 > g27 and g26 > g27 and g27
+
+guppySlowB = g11 < g12 and g12 < g13 and g13 < g14 and g14 < g15 and g14 < g15 and g15 < g16 and g15 < g16 and 
+  g16 < g17 and g16 < g17 and g17 < g18 and g17 < g18 and g18 < g19 and g18 < g19 and g19 < g20 and g19 < g20 and 
+  g20 < g21 and g20 < g21 and g21 < g22 and g21 < g22 and g22 < g23 and g22 < g23 and g23 < g24 and g23 < g24 and 
+  g24 < g25 and g24 < g25 and g25 < g26 and g25 < g26 and g26 < g27 and g26 < g27 and g27
+guppySlowCol(_ma) =>
+  guppySlowA or _ma > _ma[g] ? lime :
+  guppySlowB or _ma < _ma[g] ? red : gray
+
+
+//-----
+//Plots
+MACol = change(MA) > 0 ? teal : red
+plot(MA, "Moving Average", MACol, 2)
+
+
+//---
+//Bands
+
+//BB
+plot(showBB         ? basisBB : na, "Bollinger Band Basis", red)
+upBBP = plot(showBB ? upBB    : na, "Bollinger Band Upper", blue)
+dnBBP = plot(showBB ? dnBB    : na, "Bollinger Band Lower", blue)
+fill(upBBP, dnBBP, aqua, 90, "Bollinger Band Fill")
+
+
+//---
+//Guppy
+plot(showSGuppy or showGuppy ? g1  : na, "Guppy/Super Guppy 3",  guppyFastCol(g1),  transp=guppyTr)
+plot(showSGuppy or showGuppy ? g2  : na, "Guppy/Super Guppy 5",  guppyFastCol(g2),  transp=guppyTr)
+plot(showSGuppy or showGuppy ? g3  : na, "Guppy/Super Guppy 7",  guppyFastCol(g3),  transp=guppyTr)
+plot(showSGuppy or showGuppy ? g4  : na, "Guppy/Super Guppy 9",  guppyFastCol(g4),  transp=guppyTr)
+plot(showSGuppy or showGuppy ? g5  : na, "Guppy/Super Guppy 11", guppyFastCol(g5),  transp=guppyTr)
+plot(showSGuppy or showGuppy ? g6  : na, "Guppy/Super Guppy 13", guppyFastCol(g6),  transp=guppyTr)
+plot(showSGuppy or showGuppy ? g7  : na, "Guppy/Super Guppy 15", guppyFastCol(g7),  transp=guppyTr)
+plot(showSGuppy              ? g8  : na, "Super Guppy 17",       guppyFastCol(g8),  transp=guppyTr)
+plot(showSGuppy              ? g9  : na, "Super Guppy 19",       guppyFastCol(g9),  transp=guppyTr)
+plot(showSGuppy              ? g10 : na, "Super Guppy 21",       guppyFastCol(g10), transp=guppyTr)
+plot(showSGuppy              ? g11 : na, "Super Guppy 23",       guppyFastCol(g11), transp=guppyTr)
+plot(showSGuppy              ? g12 : na, "Super Guppy 25",       guppySlowCol(g12), transp=guppyTr)
+plot(showSGuppy or showGuppy ? g13 : na, "Guppy/Super Guppy 28", guppySlowCol(g13), transp=guppyTr)
+plot(showSGuppy              ? g14 : na, "Super Guppy 31",       guppySlowCol(g14), transp=guppyTr)
+plot(showSGuppy or showGuppy ? g15 : na, "Guppy/Super Guppy 34", guppySlowCol(g15), transp=guppyTr)
+plot(showSGuppy              ? g16 : na, "Super Guppy 37",       guppySlowCol(g16), transp=guppyTr)
+plot(showSGuppy or showGuppy ? g17 : na, "Guppy/Super Guppy 40", guppySlowCol(g17), transp=guppyTr)
+plot(showSGuppy              ? g18 : na, "Super Guppy 43",       guppySlowCol(g18), transp=guppyTr)
+plot(showSGuppy or showGuppy ? g19 : na, "Guppy/Super Guppy 46", guppySlowCol(g19), transp=guppyTr)
+plot(showSGuppy              ? g20 : na, "Super Guppy 49",       guppySlowCol(g20), transp=guppyTr)
+plot(showSGuppy or showGuppy ? g21 : na, "Guppy/Super Guppy 52", guppySlowCol(g21), transp=guppyTr)
+plot(showSGuppy              ? g22 : na, "Super Guppy 55",       guppySlowCol(g22), transp=guppyTr)
+plot(showSGuppy              ? g23 : na, "Super Guppy 58",       guppySlowCol(g23), transp=guppyTr)
+plot(showSGuppy or showGuppy ? g24 : na, "Guppy/Super Guppy 61", guppySlowCol(g24), transp=guppyTr)
+plot(showSGuppy              ? g25 : na, "Super Guppy 64",       guppySlowCol(g25), transp=guppyTr)
+plot(showSGuppy              ? g26 : na, "Super Guppy 67",       guppySlowCol(g26), transp=guppyTr)
+plot(showSGuppy              ? g27 : na, "Super Guppy 70",       guppySlowCol(g27), transp=guppyTr)

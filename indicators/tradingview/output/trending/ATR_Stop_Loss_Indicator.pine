@@ -1,0 +1,20 @@
+//@version=3
+// ATR+ Stop Loss Indicator v1.0
+// Created by Matthew J. Slabosz
+study("Candle Size & ATR", "ATR+", overlay=false)
+atrLength = input(title="ATR Length:", type=integer, defval=14, minval=1)
+lookback = input(title="How Far To Look Back For High/Lows:", type=integer, defval=3, minval=1)
+stopinput = input(title="Stop Pips:", type=float, defval=30, minval=1)
+atrstopb = input(title="Use ATR Stop:", type=bool, defval=true)
+atrstopmultiplier = input(title="ATR x ?", type=float, defval=1.0, minval=0.1)
+atr=atr(atrLength)
+atrstoppips = atrstopmultiplier * atr
+stoppips = atr < 0.1 ? stopinput / 10000 : stopinput / 100
+longEntrySize = (close - lowest(low, lookback)) + (atrstopb ? atrstoppips : stoppips)
+shortEntrySize = (highest(high, lookback) - close) + (atrstopb ? atrstoppips : stoppips)
+longStop = close - longEntrySize
+shortStop = close + shortEntrySize
+// Plot data
+plot(atr, color=teal, style=circles, title="ATR", transp=100)
+plot(longEntrySize, color=lime, style=circles, title="Long Entry Size", transp=100)
+plot(shortEntrySize, color=red, style=circles, title="Short Entry Size", transp=100)

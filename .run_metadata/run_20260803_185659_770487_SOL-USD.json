@@ -1,0 +1,51 @@
+{
+  "run_id": "20260803_185659_770487",
+  "start_time": "2026-08-03T18:56:59.576766",
+  "random_seed": 42,
+  "data_hashes": {
+    "BTC-USD_weekly": {
+      "hash": "64558336db56cee1",
+      "rows": 521,
+      "start": "2016-08-15 00:00:00",
+      "end": "2026-08-03 00:00:00"
+    },
+    "ETH-USD_weekly": {
+      "hash": "2edaacb4189ea247",
+      "rows": 457,
+      "start": "2017-11-06 00:00:00",
+      "end": "2026-08-03 00:00:00"
+    },
+    "SOL-USD_weekly": {
+      "hash": "b62cde1ec539a09c",
+      "rows": 331,
+      "start": "2020-04-06 00:00:00",
+      "end": "2026-08-03 00:00:00"
+    }
+  },
+  "model_versions": {
+    "python": "3.12.13",
+    "numpy": "2.4.6",
+    "pandas": "3.0.3",
+    "hgb": "sklearn",
+    "tensorflow": "2.21.0",
+    "xgboost": "3.3.0",
+    "sklearn": "1.9.0"
+  },
+  "backtest_results": {},
+  "symbol": "SOL-USD",
+  "forecast_weeks": 8,
+  "backtest_mapes": {
+    "lgb": 0.06921046534653466,
+    "cb": 0.12792932673267327,
+    "xgb": 0.08182763366336633,
+    "arima": 0.02296290099009901
+  },
+  "model_weights": {
+    "lgb": 0.13716014291187603,
+    "cb": 0.07705307463838701,
+    "xgb": 0.1216803442756304,
+    "arima": 0.6641064381741066
+  },
+  "end_time": "2026-08-03T19:03:23.772437",
+  "duration_seconds": 384.195671
+}

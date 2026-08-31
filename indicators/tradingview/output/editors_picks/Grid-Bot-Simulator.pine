@@ -1,0 +1,108 @@
+//------------------------------------------------------------------------------------------------<>
+//      @version=4
+//      This source code is subject to the terms of the Mozilla Public License 2.0  
+//      https://mozilla.org/MPL/2.0/ 
+//      ©mvs1231 || xxattax
+study("Grid Bot Simulator", shorttitle="GridBot", overlay=true)                                                           
+//-----<Inputs>-----------------------------------------------------------------------------------<> 
+UpperLimit      = input(1840.0,     "Upper Limit")                              
+LowerLimit      = input(1600.0,     "Lower Limit", type=input.float)   
+No_Grids        = input(10,         "Number of Grids(10)") + 1                  
+ShowGrids       = input(true,       "Show Grids") 
+HighLight       = input(true,       "Highlight Trade Zones") 
+ShowCurrent     = input(false,      "Show Only Current Grids")                 
+Extremes        = input(true,       "High/Low for signals")              
+//-----<Variables>--------------------------------------------------------------------------------<>
+LastSignal      = 0,                LastSignal_Index    = 0,         LastSignal_Time = time
+SignalLine      = 0.0,              CurrentGrid         = 0.0  
+Buy             = false,            Sell                = false
+//-----<Colors>-----------------------------------------------------------------------------------<>
+RedGrid         = color.new(color.red, 50),             GreenGrid    = color.new(color.green, 40)
+Crimson		    = #DC143C,                              LimeGreen    = #32CD32
+//-----<Calculate Grids>--------------------------------------------------------------------------<>
+GridRange       = UpperLimit - LowerLimit
+GridInterval    = GridRange / (No_Grids -1)
+//-----<Grid Array>-------------------------------------------------------------------------------<>
+a_grid = array.new_float(No_Grids)
+for x = 0 to No_Grids -1
+    array.set(a_grid,x,LowerLimit + GridInterval * x)
+//-----<Get Array Function>-----------------------------------------------------------------------<>
+Get_Array_Values(ArrayName,index) =>
+    value = array.get(ArrayName,index)
+//-----<Calculate Signals>------------------------------------------------------------------------<>
+Get_BuyLine_Index () =>
+    Index = 0
+    BuyValue = 0.0
+    for x = 0 to No_Grids -1
+        BuyValue := LowerLimit + GridInterval * x
+        if Extremes
+            Index := close[1]  > BuyValue and low <= BuyValue? x        : Index
+        else
+            Index := close[1]  > BuyValue and close <= BuyValue? x      : Index
+Get_SellLine_Index () =>
+    Index = 0
+    SellValue = 0.0
+    for x = 0 to No_Grids - 1 
+        SellValue := LowerLimit + GridInterval * x
+        if Extremes
+            Index := close[1]  < SellValue and high >= SellValue? x     : Index
+        else
+            Index := close[1]  < SellValue and close >= SellValue? x    : Index
+BuyLine_Index   = Get_BuyLine_Index()
+SellLine_Index  = Get_SellLine_Index()
+//-----<Signals>-----------------------------------------------------------------------------------<>
+Buy             := BuyLine_Index  > 0?                              true    : Buy         
+Sell            := SellLine_Index > 0?                              true    : Sell
+//No repeat trades at current level                                                                                     
+if Extremes                                                                         
+    Buy         := low      >= SignalLine[1]    - GridInterval?     false   : Buy
+    Sell        := high     <= SignalLine[1]    + GridInterval?     false   : Sell
+else
+    Buy         := close    >= SignalLine[1]    - GridInterval?     false   : Buy
+    Sell        := close    <= SignalLine[1]    + GridInterval?     false   : Sell
+//no trades outside of grid limits
+Buy             := close    >= UpperLimit?                          false   : Buy
+Buy             := close    <  LowerLimit?                          false   : Buy
+Sell            := close    <= LowerLimit?                          false   : Sell
+Sell            := close    >  UpperLimit?                          false   : Sell
+//-----<Trackers>----------------------------------------------------------------------------------<>
+LastSignal      := Buy?     1                   : Sell? -1                  : LastSignal[1]
+LastSignal_Index:= Buy?    BuyLine_Index        : Sell? SellLine_Index      : LastSignal_Index[1]
+LastSignal_Time := Buy or Sell?                 time                        : LastSignal_Time[1]
+SignalLine      := LowerLimit + GridInterval * LastSignal_Index
+//-----<Plot Grids>--------------------------------------------------------------------------------<>
+for i = 0 to No_Grids -1
+    Array_Value     = Get_Array_Values(a_grid,i)
+    ClosestGrid     = Array_Value - close
+    color linecolor = ClosestGrid > 0?  RedGrid : ClosestGrid < 0? GreenGrid: na
+    linecolor       := i == LastSignal_Index? na : linecolor
+    LineWidth       =  i == 0 or i == No_Grids -1?  3  : 1
+    if ShowGrids
+        if ShowCurrent
+            SignalLineAbove = line.new(x1=LastSignal_Time, y1=SignalLine + GridInterval, 
+             x2=time+1000000, y2 = SignalLine + GridInterval, 
+             color=color.red, width=1, extend=extend.left, xloc=xloc.bar_time)
+            LineBelow = line.new(x1=LastSignal_Time, y1=SignalLine - GridInterval, 
+             x2=time+1000000, y2 = SignalLine - GridInterval, 
+             color=color.green, width=1, extend=extend.left, xloc=xloc.bar_time)
+        if not ShowCurrent
+            SignalGridLines = line.new(x1=time, y1=Array_Value, x2=time[1],y2=Array_Value, 
+             color=linecolor, width = LineWidth, extend=extend.right, xloc=xloc.bar_time)
+            //draw line before latest signal
+            color colCurrent = LastSignal ==1? color.new(color.green,95) : color.new(color.red,95)
+            CurrentLine = line.new(x1=LastSignal_Time, y1=SignalLine, x2=LastSignal_Time-100000,
+             y2 = SignalLine, color=colCurrent, width=1, extend=extend.right, xloc=xloc.bar_time)
+//Lines One Above & One Below
+LineAbove       = SignalLine == UpperLimit? SignalLine : SignalLine + GridInterval
+LineBelow       = SignalLine == LowerLimit? SignalLine : SignalLine - GridInterval
+a               = plot(LineAbove, color=color.red, style=plot.style_circles, transp=100)
+b               = plot(LineBelow, color=color.green, style=plot.style_circles, transp = 100)
+boxColor        = LastSignal == -1? color.green : color.red
+boxColor        := HighLight? boxColor : na 
+fill            (a,b,color=boxColor, transp = 85)
+//-----<Plot Signals>------------------------------------------------------------------------------<>
+plotchar        (Buy, "Buy",   color=LimeGreen, size=size.tiny, location=location.belowbar, char="▲")
+plotchar        (Sell, "Sell", color=Crimson,   size=size.tiny, location=location.abovebar, char="▼")
+//-----<Alerts>------------------------------------------------------------------------------------<>
+alertcondition  (condition=Buy,  title="buy",   message="buy")
+alertcondition	(condition=Sell, title="sell",  message="sell")

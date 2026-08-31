@@ -1,0 +1,53 @@
+// REUSING THIS CODE: You are welcome to reuse this code without permission. Credits are appreciated.
+//@version=4
+//@author=LucF, for PineCoders
+
+// Adapting a built-in [PineCoders]
+//  v1.0, 2021.06.01 14:39 — LucF
+
+// Demonstrates how you can easily personalize a built-in for your needs.
+
+// This code was written using:
+//  • PineCoders Coding Conventions for Pine: http://www.pinecoders.com/coding_conventions/
+
+study("Adapting a built-in [PineCoders]", "Vol", format = format.volume)
+
+// ————— We assign our color values to constants so they can be changed here only once, when needed.
+var color C_BULL = #00FF00
+var color C_BEAR = #FF0000
+var color C_MA   = color.new(color.gray, 40)
+
+// ————— Inputs.
+// We use `inline` to display the MA checkbox and its length on the same line.
+bool  i_showMA     = input(true,  "MA, ", inline = "1")
+int   i_maLength   = input(20,    "Length", inline = "1")
+// We use a `tooltip` to inform users of the allowed range of values, which we control with `minval` and `maxval`.
+float i_leftMargin = input(2.0,   "Left margin for values", minval = 1, maxval = 100, step = 0.5, tooltip = "1-100")
+bool  i_usePrevCl  = input(false, "Color columns based on previous close")
+
+// ————— Calculations.
+// Color of the volume columns.
+color c_columns = i_usePrevCl ? close[1] > close ? C_BEAR : C_BULL : open > close ? C_BEAR : C_BULL
+// MA of volume calculation. We use `nz()` so that value is zero when the symbol has no volume information.
+float ma = sma(nz(volume), i_maLength)
+// Detect when the MA is rising. Will be used to determine the color of the background of the MA value's table cell.
+bool maRises = rising(ma, 1)
+
+// ————— Display values using a table.
+if barstate.islast
+    // Create a 4-column, 1-row table.
+    var table t = table.new(position.top_left, 4, 1)
+    // Left margin.
+    table.cell(t, 0, 0, " ", width = i_leftMargin)
+    // MA cell's bg is bull color when MA is rising.
+    color c_bgMa = maRises ? C_BULL : C_BEAR
+    table.cell(t, 1, 0, "SMA(" + tostring(i_maLength) + tostring(ma, "): ###,####,###"), text_color = color.black, bgcolor = c_bgMa)
+    // Small space between values (note that you can use a float width).
+    table.cell(t, 2, 0, " ", width = 0.5)
+    // Volume cell's bg is bull color when volume is above its MA.
+    color c_bgVol = volume > ma ? C_BULL : C_BEAR
+    table.cell(t, 3, 0, "Vol: " + tostring(nz(volume), "###,####,###"), text_color = color.black, bgcolor = c_bgVol)
+
+// ————— Plot columns and MA.
+plot(volume, "Volume", c_columns, 1, plot.style_columns)
+plot(i_showMA ? ma : na, "Volume MA", C_MA, 1, plot.style_area)

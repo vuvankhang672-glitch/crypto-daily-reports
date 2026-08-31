@@ -1,0 +1,36 @@
+{
+  "__meta__": {
+    "version": "1.0",
+    "description": "Automation config cho Phase 3 - Simple Automation",
+    "created": "2026-07-18"
+  },
+  "enabled": true,
+  "scheduler": {
+    "interval_minutes": 60,
+    "run_on_startup": true,
+    "auto_detect_new_data": true
+  },
+  "coins": {
+    "BTC-USD": { "enabled": true, "timeframe": "weekly", "lookback_weeks": 156 },
+    "ETH-USD": { "enabled": true, "timeframe": "weekly", "lookback_weeks": 156 },
+    "SOL-USD": { "enabled": true, "timeframe": "weekly", "lookback_weeks": 156 }
+  },
+  "pipeline": {
+    "fetch_data": true,
+    "run_forecast": true,
+    "append_forecast": true,
+    "auto_evaluate": true,
+    "update_leaderboard": true,
+    "update_weights": true,
+    "generate_report": true
+  },
+  "evaluation": {
+    "enabled": true,
+    "lookback_days": 90
+  },
+  "logging": {
+    "log_to_db": true,
+    "log_to_file": true,
+    "max_log_entries": 1000
+  }
+}

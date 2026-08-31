@@ -1,0 +1,193 @@
+//@version=3
+
+study(title="Fractal and Alligator Alerts by JustUncleL", overlay=true, shorttitle="FractalAlligator")
+
+//
+// By: JustUncleL
+// Date: 12-Sep-2017
+// Version: R1
+//
+// Description:
+//   This is based on one well known Bill Williams Fractal and Alligator
+//   strategy. I was unable to find anyone who has coded this yet so here
+//   is my attempt.
+//
+//   The following code is an implementation of the strategy specified
+//   here:
+//      http://forexwot.com/how-to-trade-high-accuracy-bill-williams-fractals-alligator-trading-system.html
+//
+//   This was achieved by combining some of the ideas from two other
+//   indicators:
+//   - True Williams Alligator (SMMA) by the_batman
+//   - Fractals and Levels by JustUncleL
+//
+//   There are two types of Fractal + Alligator Strategies included in this indicator:
+//   - Fractal Reversal : In an uptrend defined by Low Fractal that is above the Alligator teeth and
+//                        the Alligator mouth is completed open in an uptrend. The opposite for
+//                        downtrends. (Green and Red Arrows)
+//   - Fractal BreakOut : In an uptrend, at the start of Alligator open we look back for the first Fractal
+//                        High above Alligator Teeth. Alligator teeth must be above mouth.
+//                        (Aqua and Fuchsia arrows)
+// Modifications:
+//
+//   R1 : Original
+//
+// References:
+//   - [RS]fractals V# - RicardoSantos
+//   - http://www.tradingstrategyguides.com/fractal-trading-strategy/
+//
+// -----------------------------------------------------------------------------
+// Copyright 2017 JustUncleL
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+// 
+// The GNU General Public License can be found here
+// <http://www.gnu.org/licenses/>.
+//
+// -----------------------------------------------------------------------------
+//
+
+//
+// === INPUTS ===
+//
+jawLength     = input(13, "Jaw Length")
+teethLength   = input(8, "Teeth Length")
+lipsLength    = input(5, "Lips Length")
+//
+jawOffset     = input(8, "Jaw Offset")
+teethOffset   = input(5, "Teeth Offset")
+lipsOffset    = input(3, "Lips Offset")
+asrc          = input(hl2, "Alligator Source")
+//
+hideAlligator = input(false)
+showAlligatorState = input(false)
+//
+hidefractals  = input(false)
+hidelevels    = input(false)
+maxLvlLen     = input(0)
+uFractalRev   = input(false, "Use Fractal Reversal Strategy")
+uFractalBO    = input(false, "Use Fractal Break Out Strategy")
+//
+// === /INPUTS ===
+
+
+// === FUNCTIONS ===
+
+//  ||---   Completed Fractals Recognition Functions:  -----------------------------------------------------||
+isIdealFractal(mode) =>
+    ret = mode == 1 ? high[4] < high[3] and high[3] < high[2] and high[2] > high[1] and high[1] > high[0] : 
+          mode == -1 ? low[4] > low[3] and low[3] > low[2] and low[2] < low[1] and low[1] < low[0] : false
+    
+
+isRegularFractal(mode) =>
+    ret = mode == 1 ? high[4] < high[2] and high[3] <= high[2] and high[2] > high[1] and high[2] > high[0] : 
+          mode == -1 ? low[4] > low[2] and low[3] >= low[2] and low[2] < low[1] and low[2] < low[0] : false
+          
+//  ||-----------------------------------------------------------------------------------------------------||
+
+//
+// SMMA function to Calculate Alligaor Trend Lines
+//
+smma(src, length) =>
+    s = 0.0
+    s := na(s[1]) ? sma(src, length) : ( (s[1] * (length - 1)) + src) / length
+    s
+    
+// === /FUNCIONS ===
+
+// === SERIES ===
+
+// Calculate Offsetted Alligator curves
+jaw   = smma(asrc, jawLength)[jawOffset]
+teeth = smma(asrc, teethLength)[teethOffset]
+lips  = smma(asrc, lipsLength)[lipsOffset]
+
+// Fractals.
+topfractal = isRegularFractal(1)
+botfractal = isRegularFractal(-1)
+
+//Count How many candles for current Pivot Level, If new reset.
+topcnt = 0
+botcnt = 0
+topcnt := topfractal ? 0 : nz(topcnt[1])+1
+botcnt := botfractal ? 0 : nz(botcnt[1])+1
+
+topfractals = 0.0
+botfractals = 0.0
+topfractals := topfractal ? high[2] : topfractals[1]
+botfractals := botfractal ? low[2] : botfractals[1]
+
+topfc = (topfractals != topfractals[1]) ? na : green
+botfc = (botfractals != botfractals[1]) ? na : red
+
+// Alligator trend State down(-1), up(1), considation(0) conditions.
+AlligatorState = lips < teeth and teeth < jaw? -1 : lips > teeth and teeth > jaw ? 1 : lips<teeth? -2 : lips>teeth? 2 : 0 
+
+// === /SERIES ===
+
+// === PLOTTING ===
+//
+// Plot Alligator
+plot(hideAlligator ? na : jaw, "Jaw", blue, offset=0,transp=0,linewidth=2)
+plot(hideAlligator ? na : teeth, "Teeth", red, offset=0,transp=0,linewidth=2)
+plot(hideAlligator ? na : lips, "Lips", green, offset=0,transp=0,linewidth=2)
+
+// Plot Fractals
+plotshape(hidefractals ? na : topfractal, color=green, transp=0, style=shape.triangleup, location=location.abovebar, offset=-2, size=size.auto)
+plotshape(hidefractals ? na : botfractal, color=red, transp=0, style=shape.triangledown, location=location.belowbar, offset=-2, size=size.auto)
+
+// Build The Fractal Level lines, fill in the gaps.
+plot(not hidelevels and (topcnt<=2)? topfractals : na, color=topfc, transp=20, linewidth=1, offset=-2, title="Top Levels -2")
+plot(not hidelevels and (botcnt<=2)? botfractals : na, color=botfc, transp=20, linewidth=1, offset=-2, title="Bottom Levels -2")
+plot(not hidelevels and (topcnt<=3)? topfractals : na, color=topfc, transp=20, linewidth=1, offset=-1, title="Top Levels -1")
+plot(not hidelevels and (botcnt<=3)? botfractals : na, color=botfc, transp=20, linewidth=1, offset=-1, title="Bottom Levels -1")
+plot(not hidelevels and (maxLvlLen==0 or topcnt<maxLvlLen)? topfractals : na, color=topfc, transp=20, linewidth=1, offset=0, title="Top Levels 0")
+plot(not hidelevels and (maxLvlLen==0 or botcnt<maxLvlLen)? botfractals : na, color=botfc, transp=20, linewidth=1, offset=0, title="Bottom Levels 0")
+
+// === /PLOTTING ===
+
+//
+// === ALERTS ===
+//
+
+//
+// Type 1 - Fractal Reversal Signal
+//
+highRev = 0
+lowRev  = 0
+highRev := AlligatorState<=0 ? 0 : AlligatorState==1? AlligatorState[2]>0 and botfractal and low[2]>teeth[2] ? nz(highRev[1])+1 :   highRev[1]>0? highRev[1]+1 : 0 : 0
+lowRev  := AlligatorState>=0 ? 0 : AlligatorState==-1? AlligatorState[2]<0 and topfractal and high[2]<teeth[2] ? nz(lowRev[1])+1 : lowRev[1]>0? lowRev[1]+1 : 0 : 0
+
+// Show Fractal Reversal alert Arrows
+plotarrow(uFractalRev ? highRev==1?1:lowRev==1?-1:na : na, title='Fractal Reversal Arrow', colorup=lime, colordown=red, transp=20, offset=0, minheight=40, maxheight=60 )
+
+//
+// Type 2 - Fractal Break Out Signal
+//
+highBO = 0
+lowBO = 0
+highBO := AlligatorState<=0 or low<teeth? 0 : AlligatorState>0? (valuewhen(topfractal,high[2],0) > valuewhen(topfractal,teeth[2],0)) ? nz(highBO[1])+1 :   highBO[1]>0? highBO[1]+1 : 0 : 0
+lowBO  := AlligatorState>=0 or high>teeth? 0 : AlligatorState<0? (valuewhen(botfractal,low[2],0) < valuewhen(botfractal,teeth[2],0)) ? nz(lowBO[1])+1 : lowBO[1]>0? lowBO[1]+1 : 0 : 0
+ 
+// Show Break out alert arrows
+plotarrow(uFractalBO ? highBO==1?1:lowBO==1?-1:na : na, title='Fractal BreakOut Arrow', colorup=aqua, colordown=fuchsia, transp=20, offset=0, minheight=40, maxheight=60 )
+
+
+// show Alligator Trend Direction State.
+plotshape(showAlligatorState?true:na, title="Alligator Trend Direction", location=location.bottom,style=shape.square, color=AlligatorState==1?green:AlligatorState==-1?red:yellow,transp=10)
+
+// send alerts to alarm subsystem
+alertcondition(highRev==1,title="Fractal Reversal Long",message="REV LONG")
+alertcondition(lowRev==1,title="Fractal Reversal Short",message="REV SHORT")
+alertcondition(highBO==1,title="Fractal BreakOut Long",message="BO LONG")
+alertcondition(lowBO==1,title="Fractal BreakOut Short",message="BO SHORT")
+
+//EOF

@@ -1,0 +1,137 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Lantzwat
+
+//@version=5
+indicator("Minervini Qualifier", "MQ")
+
+// From Mark Minervini's book "Trade Like a Stock Market Wizard"
+// Trend Template
+// 1. The current stock price is above both the 150-day (30-week) and the 200-day 
+// (40-week) moving average price lines.
+// 2. The 150-day moving average is above the 200-day moving average.
+// 3. The 200-day moving average line is trending up for at least 1 month (preferably 
+// 4–5 months minimum in most cases).
+// 4. The 50-day (10-week) moving average is above both the 150-day and 200-day 
+// moving averages.
+// 5. The current stock price is trading above the 50-day moving average.
+// 6. The current stock price is at least 30 percent above its 52-week low. (Many of 
+// the best selections will be 100 percent, 300 percent, or greater above their 
+// 52-week low before they emerge from a solid consolidation period and mount 
+// a large scale advance.)
+// 7. The current stock price is within at least 25 percent of its 52-week high (the 
+// closer to a new high the better).
+// 8. The relative strength ranking (as reported in Investor’s Business Daily) is no 
+// less than 70, and preferably in the 80s or 90s, which will generally be the case 
+// with the better selections 
+
+RefTickerId = input.symbol("SPX", title="Reference index", tooltip = "e.g. SPX/NDX/RUT/DWCPF")
+bCriteria = input.bool(true,"Show qualifiying criterias seperately")
+bStrength = input.bool(true,"Calculate relative strength")
+
+var table infoTable = table.new(position.top_right, 1, 2, border_width = 0)
+f_fillCell(_table, _column, _row, _value) =>
+	_cellText = str.tostring(_value, "#.##")
+	table.cell(_table, _column, _row, _cellText, text_color = color.yellow)
+f_fillCell2(_table, _column, _row, _value) =>
+	_cellText = _value
+	table.cell(_table, _column, _row, _cellText, text_color = color.yellow)
+
+// SMA/EMA Calculation
+s_close = request.security(syminfo.tickerid, 'D', close)
+
+low_of_52week   = ta.lowest(s_close,260)
+high_of_52week  = ta.highest(s_close,260)
+
+sma20           = ta.sma(s_close,20)
+sma50           = ta.sma(s_close, 50)
+sma150          = ta.sma(s_close, 150)
+sma200          = ta.sma(s_close, 200)
+
+//Condition 1: Current Price > 150 SMA and > 200 SMA
+condition_1 = close > sma150 and close > sma200
+
+// # Condition 2: 150 SMA > 200 SMA
+condition_2 = sma150 > sma200
+
+// # Condition 3: 200 SMA trending up for at least 1 month, enhanced for 5 months
+condition_3             = sma200 > sma200[10] and sma200[10] > sma200[20] and sma200[20] > sma200[30]
+condition_3_enhanced    = condition_3 and sma200[30] > sma200[60] and sma200[60] > sma200[90] and sma200[90] > sma200[120] and sma200[120] > sma200[150]
+
+// # Condition 4: 50 SMA> 150 SMA and 50 SMA> 200 SMA
+condition_4 = sma50 > sma150 and sma50 > sma200 
+
+// # Condition 5: Current Price > 50 SMA
+condition_5 = close > sma50
+
+// # Condition 6: Current Price is at least 30% above 52 week low
+condition_6         = close >= (1.3 * low_of_52week) // 30% above 52 week low
+condition_6_plus    = close >= (2 * low_of_52week)   // 100% above 52 week low
+
+// # Condition 7: Current Price is within 25% of 52 week high
+condition_7 = close >= (0.75 * high_of_52week)
+
+condition_minervini          = condition_1 and condition_2 and condition_3          and condition_4 and condition_5 and condition_6 and condition_7
+condition_minervini_light    = condition_1 and condition_2 and condition_3          and condition_4 and                 condition_6 and condition_7
+condition_minervini_enhanced = condition_1 and condition_2 and condition_3_enhanced and condition_4 and condition_5 and condition_6 and condition_7
+
+condCol = condition_minervini_light ? condition_minervini ? condition_minervini_enhanced ? color.new(color.blue,0) : color.new(color.green, 0) : color.new(color.yellow, 0) : na
+
+lb = last_bar_index < 200 ? last_bar_index : 200
+range_m = sma20-s_close
+factor = 20 / (ta.highest(range_m,lb)-ta.lowest(range_m,lb))
+range_m := range_m * factor
+condCol2 = range_m < 0 ? color.new(color.blue,0) : color.new(color.red,50)
+mp1 = plot(range_m ,        title = "SMA20 + conditions match", color=condCol2, linewidth=2)
+mp2 = plot(range_m * -1 ,   title = "SMA20 + conditions match", color=condCol2, linewidth=2)
+fill(mp1, mp2, color=condCol)
+
+plot (bCriteria ? -15 : na, linewidth = 3, title = "close>150MA and >200MA"      , color = condition_1 ? color.new(color.blue,0) : color.new(color.red,0))
+plot (bCriteria ? -20 : na, linewidth = 3, title = "150MA>200MA"                 , color = condition_2 ? color.new(color.blue,0) : color.new(color.red,0))
+plot (bCriteria ? -25 : na, linewidth = 3, title = "200MA uptrending 1+month"    , color = condition_3 ? color.new(color.blue,0) : color.new(color.red,0))
+plot (bCriteria and condition_3_enhanced ? -25 : na, linewidth = 6, title = "200MA uptrending 5+month", color = condition_3_enhanced ? color.new(#2521f3, 0) : color.new(color.red,0))
+plot (bCriteria ? -30 : na, linewidth = 3, title = "50MA>150MA and 50MA>200MA"   , color = condition_4 ? color.new(color.blue,0) : color.new(color.red,0))
+plot (bCriteria ? -35 : na, linewidth = 3, title = "close>50MA"                  , color = condition_5 ? color.new(color.blue,0) : color.new(color.red,0))
+plot (bCriteria ? -40 : na, linewidth = 3, title = "close 30%+ above 52-week low", color = condition_6 ? color.new(color.blue,0) : color.new(color.red,0))
+plot (bCriteria and condition_6_plus ? -40 : na, linewidth = 6, title = "close 100%+ above 52-week low", color = condition_6_plus ? color.new(#2521f3, 0) : color.new(color.red,0))
+plot (bCriteria ? -45 : na, linewidth = 3, title = "close within 25% 52-week high", color = condition_7 ? color.new(color.blue,0) : color.new(color.red,0))
+
+
+if not timeframe.isdaily
+    f_fillCell2(infoTable, 0, 1, "only valid on daily timeframes")
+
+// Calculate relative strength, just one way to calculate it
+// value > 100, better performance compared to reference index
+// value < 100, worse performance compared to reference index 
+// ...over the period of one year, last quarter double counted
+
+quarter_performance(closes, n) =>
+    length  = math.min(last_bar_index, (252/4))
+    start   = (n-1) * length
+    stop    = n * length
+    pct_cum = 0.0
+    for i=start to stop -1
+        pct_cum := pct_cum + closes[i]
+    pct_cum
+
+strength(closes) =>
+    quarters1 = quarter_performance(closes ,1)
+    quarters2 = quarter_performance(closes ,2)
+    quarters3 = quarter_performance(closes ,3)
+    quarters4 = quarter_performance(closes ,4)
+    ret = 0.4*quarters1 + 0.2*quarters2 + 0.2*quarters3 + 0.2*quarters4
+    ret
+
+relative_strength(closes, ref_close) =>
+    rs_stock = strength(closes)
+    rs_ref   = strength(ref_close)
+    rs  = (1 + rs_stock) / (1 + rs_ref) * 100
+    rs := math.round(rs,2)
+    rs
+
+s_ref_close = request.security(RefTickerId, 'D', close)
+if bStrength
+    s_close_pct = (s_close - s_close[1]) / s_close
+    s_ref_close_pct = (s_ref_close - s_ref_close[1]) / s_ref_close
+    relStrength = relative_strength(s_close_pct,s_ref_close_pct)
+    f_fillCell(infoTable, 0, 0, relStrength)
+

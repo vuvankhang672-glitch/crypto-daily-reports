@@ -1,0 +1,382 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © peacefulLizard50262
+
+//@version=5
+indicator("ATR OSC and Volume Screener", "ATROSCVS", max_boxes_count = 500)
+
+grad(src)=>
+    color out = switch int(src)
+        0 => color.new(#1500FF , 20)
+        1 => color.new(#1709F6 , 20)
+        2 => color.new(#1912ED , 20)
+        3 => color.new(#1B1AE5 , 20)
+        4 => color.new(#1D23DC , 20)
+        5 => color.new(#1F2CD3 , 20)
+        6 => color.new(#2135CA , 20)
+        7 => color.new(#233EC1 , 20)
+        8 => color.new(#2446B9 , 20)
+        9 => color.new(#264FB0 , 20)
+        10 => color.new(#2858A7 , 20)
+        11 => color.new(#2A619E , 20)
+        12 => color.new(#2C6A95 , 20)
+        13 => color.new(#2E728D , 20)
+        14 => color.new(#307B84 , 20)
+        15 => color.new(#32847B , 20)
+        16 => color.new(#348D72 , 20)
+        17 => color.new(#36956A , 20)
+        18 => color.new(#389E61 , 20)
+        19 => color.new(#3AA758 , 20)
+        20 => color.new(#3CB04F , 20)
+        21 => color.new(#3EB946 , 20)
+        22 => color.new(#3FC13E , 20)
+        23 => color.new(#41CA35 , 20)
+        24 => color.new(#43D32C , 20)
+        25 => color.new(#45DC23 , 20)
+        26 => color.new(#47E51A , 20)
+        27 => color.new(#49ED12 , 20)
+        28 => color.new(#4BF609 , 20)
+        29 => color.new(#4DFF00 , 20)
+        30 => color.new(#53FF00 , 20)
+        31 => color.new(#59FF00 , 20)
+        32 => color.new(#5FFE00 , 20)
+        33 => color.new(#65FE00 , 20)
+        34 => color.new(#6BFE00 , 20)
+        35 => color.new(#71FE00 , 20)
+        36 => color.new(#77FD00 , 20)
+        37 => color.new(#7DFD00 , 20)
+        38 => color.new(#82FD00 , 20)
+        39 => color.new(#88FD00 , 20)
+        40 => color.new(#8EFC00 , 20)
+        41 => color.new(#94FC00 , 20)
+        42 => color.new(#9AFC00 , 20)
+        43 => color.new(#A0FB00 , 20)
+        44 => color.new(#A6FB00 , 20)
+        45 => color.new(#ACFB00 , 20)
+        46 => color.new(#B2FB00 , 20)
+        47 => color.new(#B8FA00 , 20)
+        48 => color.new(#BEFA00 , 20)
+        49 => color.new(#C4FA00 , 20)
+        50 => color.new(#CAF900 , 20)
+        51 => color.new(#D0F900 , 20)
+        52 => color.new(#D5F900 , 20)
+        53 => color.new(#DBF900 , 20)
+        54 => color.new(#E1F800 , 20)
+        55 => color.new(#E7F800 , 20)
+        56 => color.new(#EDF800 , 20)
+        57 => color.new(#F3F800 , 20)
+        58 => color.new(#F9F700 , 20)
+        59 => color.new(#FFF700 , 20)
+        60 => color.new(#FFEE00 , 20)
+        61 => color.new(#FFE600 , 20)
+        62 => color.new(#FFDE00 , 20)
+        63 => color.new(#FFD500 , 20)
+        64 => color.new(#FFCD00 , 20)
+        65 => color.new(#FFC500 , 20)
+        66 => color.new(#FFBD00 , 20)
+        67 => color.new(#FFB500 , 20)
+        68 => color.new(#FFAC00 , 20)
+        69 => color.new(#FFA400 , 20)
+        70 => color.new(#FF9C00 , 20)
+        71 => color.new(#FF9400 , 20)
+        72 => color.new(#FF8C00 , 20)
+        73 => color.new(#FF8300 , 20)
+        74 => color.new(#FF7B00 , 20)
+        75 => color.new(#FF7300 , 20)
+        76 => color.new(#FF6B00 , 20)
+        77 => color.new(#FF6200 , 20)
+        78 => color.new(#FF5A00 , 20)
+        79 => color.new(#FF5200 , 20)
+        80 => color.new(#FF4A00 , 20)
+        81 => color.new(#FF4200 , 20)
+        82 => color.new(#FF3900 , 20)
+        83 => color.new(#FF3100 , 20)
+        84 => color.new(#FF2900 , 20)
+        85 => color.new(#FF2100 , 20)
+        86 => color.new(#FF1900 , 20)
+        87 => color.new(#FF1000 , 20)
+        88 => color.new(#FF0800 , 20)
+        89 => color.new(#FF0000 , 20)
+        90 => color.new(#F60000 , 20)
+        91 => color.new(#DF0505 , 20)
+        92 => color.new(#C90909 , 20)
+        93 => color.new(#B20E0E , 20)
+        94 => color.new(#9B1313 , 20)
+        95 => color.new(#851717 , 20)
+        96 => color.new(#6E1C1C , 20)
+        97 => color.new(#572121 , 20)
+        98 => color.new(#412525 , 20)
+        99 => color.new(#2A2A2A , 20)
+        100 => color.new(#1A1818 , 20)
+        => color.white
+        
+
+average_true_range(source, length)=>
+    true_range = high - low
+    _range = math.abs(open - close)
+    a_range = (true_range * 2 + _range)/3
+    average_true_range = ta.rma(a_range, length)
+
+tr_score(source, length)=>
+    mean = ta.sma(source, length)
+    tr = average_true_range(source, length)
+    z_score = (source - mean)/tr
+
+max(source, outlier_level, dev_lookback)=>
+    var float max = na
+    src = array.new<float>()
+    stdev = math.abs((source - ta.ema(source, dev_lookback))/ta.stdev(source, dev_lookback))
+    array.push(src, stdev < outlier_level ? source : -1.7976931348623157e+308)
+    max := math.max(nz(max[1]), array.get(src, 0))
+
+min(source, outlier_level, dev_lookback) =>
+    var float min = na
+    src = array.new<float>()
+    stdev = math.abs((source - ta.ema(source, dev_lookback))/ta.stdev(source, dev_lookback))
+    array.push(src, stdev < outlier_level ? source : 1.7976931348623157e+308)
+    min := math.min(nz(min[1]), array.get(src, 0))
+
+min_max(src, outlier_level, dev_lookback) =>
+    out = (src - min(src, outlier_level, dev_lookback))/(max(src, outlier_level, dev_lookback) - min(src, outlier_level, dev_lookback)) * 100
+    math.max(math.min(100, out), 0)
+
+osc(source, length, smoothing, outlier_level, dev_lookback)=>
+    ta.sma(min_max(tr_score(source, length), outlier_level, dev_lookback), smoothing)
+
+macd(source, length_fast, length_slow, length_macd, smoothing, dev_lookback, outlier_level)=>
+    center = ta.ema(source, length_macd)
+    fast = ta.ema(source, length_fast) - center
+    slow = ta.ema(source, length_slow) - center
+    macd = fast - slow
+    macd_abs = min_max(math.abs(macd), outlier_level, dev_lookback)
+    sine = macd > 0 ? (macd_abs/2) + 50 : macd < 0 ? 50 - (macd/2) : 0
+
+volume_normalized(smoothing, dev_lookback, outlier_level)=>
+    min_max(ta.sma(volume, smoothing), outlier_level, dev_lookback)
+
+source = close
+length_osc = input.int(14, "ATR Osc Length", 1)
+smoothing_osc = input.int(1, "ATR Osc Smoothing", 1)
+outlier_lookback_osc = input.int(20, "ATR Osc Outlier Lookback", 1)
+outlier_level_osc = input.float(1, "ATR Osc Outlier Level", 0.5, step = 0.5)
+
+smoothing_vol = input.int(1, "Volume Smoothing", 1)
+outlier_lookback_vol = input.int(100, "Volume Outlier Lookback", 1)
+outlier_level_vol = input.float(1, "Volume Outlier Level", 0.5, step = 0.5)
+
+
+s01 = input.symbol('XRPUSDT',  group = 'Symbols', inline = 's01')
+s02 = input.symbol('BTCUSDT',  group = 'Symbols', inline = 's02')
+s03 = input.symbol('DOGEUSDT', group = 'Symbols', inline = 's03')
+s04 = input.symbol('BNBUSDT',  group = 'Symbols', inline = 's04')
+s05 = input.symbol('ETHUSDT',  group = 'Symbols', inline = 's05')
+s06 = input.symbol('ADAUSDT',  group = 'Symbols', inline = 's06')
+s07 = input.symbol('XRPBTC',   group = 'Symbols', inline = 's07')
+s08 = input.symbol('DOGEBTC',  group = 'Symbols', inline = 's08')
+s09 = input.symbol('TRXUSDT',  group = 'Symbols', inline = 's09')
+s10 = input.symbol('BTCBUSD',  group = 'Symbols', inline = 's10')
+s11 = input.symbol('ETHBUSD',  group = 'Symbols', inline = 's11')
+s12 = input.symbol('BNBBUSD',  group = 'Symbols', inline = 's12')
+s13 = input.symbol('VETUSDT',  group = 'Symbols', inline = 's13')
+s14 = input.symbol('ETHBTC',   group = 'Symbols', inline = 's14')
+s15 = input.symbol('BNBBTC',   group = 'Symbols', inline = 's15')
+s16 = input.symbol('EOSUSDT',  group = 'Symbols', inline = 's16')
+s17 = input.symbol('XLMUSDT',  group = 'Symbols', inline = 's17')
+s18 = input.symbol('LTCUSDT',  group = 'Symbols', inline = 's18')
+s19 = input.symbol('XRPBUSD',  group = 'Symbols', inline = 's19')
+s20 = input.symbol('WINUSDT',  group = 'Symbols', inline = 's20')
+s21 = input.symbol('DOTUSDT',  group = 'Symbols', inline = 's21')
+s22 = input.symbol('BTTUSDT',  group = 'Symbols', inline = 's22')
+s23 = input.symbol('BCHUSDT',  group = 'Symbols', inline = 's23')
+s24 = input.symbol('ADABTC',   group = 'Symbols', inline = 's24')
+s25 = input.symbol('IOSTUSDT', group = 'Symbols', inline = 's25')
+s26 = input.symbol('CHZUSDT',  group = 'Symbols', inline = 's26')
+s27 = input.symbol('LINKUSDT', group = 'Symbols', inline = 's27')
+s28 = input.symbol('TRXBTC',   group = 'Symbols', inline = 's28')
+s29 = input.symbol('DOGEBUSD', group = 'Symbols', inline = 's29')
+s30 = input.symbol('BTCEUR',   group = 'Symbols', inline = 's30')
+s31 = input.symbol('FILUSDT',  group = 'Symbols', inline = 's31')
+s32 = input.symbol('HOTUSDT',  group = 'Symbols', inline = 's32')
+s33 = input.symbol('SXPUSDT',  group = 'Symbols', inline = 's33')
+s34 = input.symbol('ADABUSD',  group = 'Symbols', inline = 's34')
+s35 = input.symbol('RVNUSDT',  group = 'Symbols', inline = 's35')
+s36 = input.symbol('ATOMUSDT', group = 'Symbols', inline = 's36')
+
+[osc01, vol01] = request.security(s01, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc02, vol02] = request.security(s02, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc03, vol03] = request.security(s03, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc04, vol04] = request.security(s04, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc05, vol05] = request.security(s05, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc06, vol06] = request.security(s06, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc07, vol07] = request.security(s07, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc08, vol08] = request.security(s08, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc09, vol09] = request.security(s09, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc10, vol10] = request.security(s10, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc11, vol11] = request.security(s11, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc12, vol12] = request.security(s12, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc13, vol13] = request.security(s13, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc14, vol14] = request.security(s14, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc15, vol15] = request.security(s15, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc16, vol16] = request.security(s16, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc17, vol17] = request.security(s17, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc18, vol18] = request.security(s18, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc19, vol19] = request.security(s19, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc20, vol20] = request.security(s20, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc21, vol21] = request.security(s21, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc22, vol22] = request.security(s22, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc23, vol23] = request.security(s23, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc24, vol24] = request.security(s24, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc25, vol25] = request.security(s25, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc26, vol26] = request.security(s26, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc27, vol27] = request.security(s27, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc28, vol28] = request.security(s28, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc29, vol29] = request.security(s29, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc30, vol30] = request.security(s30, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc31, vol31] = request.security(s31, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc32, vol32] = request.security(s32, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc33, vol33] = request.security(s33, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc34, vol34] = request.security(s34, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc35, vol35] = request.security(s35, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+[osc36, vol36] = request.security(s36, timeframe.period, [osc(source, length_osc, smoothing_osc, outlier_level_osc, outlier_lookback_osc), volume_normalized(smoothing_vol, outlier_lookback_vol, outlier_level_vol)])
+
+symbols_osc = array.from(
+ osc01,
+ osc02, 
+ osc03, 
+ osc04, 
+ osc05, 
+ osc06, 
+ osc07, 
+ osc08, 
+ osc09, 
+ osc10, 
+ osc11, 
+ osc12, 
+ osc13, 
+ osc14, 
+ osc15, 
+ osc16, 
+ osc17, 
+ osc18, 
+ osc19, 
+ osc20, 
+ osc21, 
+ osc22, 
+ osc23, 
+ osc24, 
+ osc25, 
+ osc26, 
+ osc27, 
+ osc28, 
+ osc29, 
+ osc30, 
+ osc31, 
+ osc32, 
+ osc33, 
+ osc34, 
+ osc35, 
+ osc36)
+
+symbols_vol = array.from(
+ vol01,
+ vol02, 
+ vol03, 
+ vol04, 
+ vol05, 
+ vol06, 
+ vol07, 
+ vol08, 
+ vol09, 
+ vol10, 
+ vol11, 
+ vol12, 
+ vol13, 
+ vol14, 
+ vol15, 
+ vol16, 
+ vol17, 
+ vol18, 
+ vol19, 
+ vol20, 
+ vol21, 
+ vol22, 
+ vol23, 
+ vol24, 
+ vol25, 
+ vol26, 
+ vol27, 
+ vol28, 
+ vol29, 
+ vol30, 
+ vol31, 
+ vol32, 
+ vol33, 
+ vol34, 
+ vol35, 
+ vol36)
+
+symbol_name = array.from(
+ s01,
+ s02, 
+ s03, 
+ s04, 
+ s05, 
+ s06, 
+ s07, 
+ s08, 
+ s09, 
+ s10, 
+ s11, 
+ s12, 
+ s13, 
+ s14, 
+ s15, 
+ s16, 
+ s17, 
+ s18, 
+ s19, 
+ s20, 
+ s21, 
+ s22, 
+ s23, 
+ s24, 
+ s25, 
+ s26, 
+ s27, 
+ s28, 
+ s29, 
+ s30, 
+ s31, 
+ s32, 
+ s33, 
+ s34, 
+ s35, 
+ s36)
+
+boxes_plot(symbols, offset)=>
+    boxes = array.new<box>(array.size(symbols))
+    boxes_per_row = 6
+    offset_x = boxes_per_row * (offset + 1)
+    if barstate.islast
+        var row = 0
+        var col = 0
+        for i = 0 to array.size(symbols) - 1
+            xPos = (bar_index + col - offset_x)
+            yPos = row
+            atr_osc = array.get(symbols, i)
+            colour = grad(atr_osc)
+            
+            array.push(boxes, box.new(xPos, yPos, xPos + 1, yPos - 1, colour, bgcolor = colour, text = array.get(symbol_name, i), text_color = color.white))
+            
+            col +=  1
+            if col >= boxes_per_row
+                col := 0
+                row -= 1
+            if row >= boxes_per_row
+                row := 0
+
+    if barstate.isconfirmed
+        for i = 0 to array.size(boxes) - 1
+            box.delete(array.get(boxes, i))
+
+boxes_plot(symbols_osc, 0)
+boxes_plot(symbols_vol, 1)

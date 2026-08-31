@@ -1,0 +1,20 @@
+// This source code is subject to the terms of the Mozilla Public License 2_0 at https://mozilla_org/MPL/2_0/
+// © MVPMC
+//@version=4
+study(title="✖ 𝗡𝘂𝗻𝗰𝗵𝘂𝗰𝗸𝘀")
+
+High_Display = high > high[1] ? true : false
+High_Open = High_Display ? high[1] : high
+High_Close = high
+
+Low_Display = low < low[1] ? true : false
+Low_Open = Low_Display ? low[1] : low
+Low_Close = low
+
+Center_open = Low_Open < High_Open ? Low_Open : High_Open
+Center_close = Low_Open > High_Open ? High_Open : Low_Open 
+
+plotcandle(High_Open,High_Close,Center_open,High_Close,title="Higher",color=#26a69a,bordercolor=#26a69a,wickcolor=#808080)
+plotcandle(Low_Open,Center_close,Low_Close,Low_Close,title="Lower" ,color=#ef5350,bordercolor=#ef5350,wickcolor=#808080)
+
+

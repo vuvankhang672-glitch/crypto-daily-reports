@@ -1,0 +1,29 @@
+//@version=3
+study("Fibonacci retracement lines", overlay=true)
+per=input(150, "Calculate for last bars")
+hl=highest(high,per) 
+ll=lowest(low,per)   
+dist=hl-ll   
+
+f0=hl
+f236=hl-dist*0.236    
+f382=hl-dist*0.382    
+f5=hl-dist*0.5
+f618=hl-dist*0.618
+f786=hl-dist*0.786
+f1=hl-dist
+
+plot(f0, style=circles, color=silver, title='0')
+plotshape(f0, title='0', location=location.absolute, color=black, transp=0, text='    0', textcolor=silver, style=shape.labeldown, show_last=1)
+plot(f236, style=circles, color=red, title='.236')
+plotshape(f236, title='.236', location=location.absolute, color=black, transp=0, text='    .236', textcolor=red, style=shape.labeldown, show_last=1)
+plot(f382, style=circles, color=lime, title='.382')
+plotshape(f382, title='.382', location=location.absolute, color=black, transp=0, text='     .382', textcolor=lime, style=shape.labeldown, show_last=1)
+plot(f5, style=circles, color=green, title='.5')
+plotshape(f5, title='.50', location=location.absolute, color=black, transp=0, text='     .50', textcolor=green, style=shape.labeldown, show_last=1)
+plot(f618, style=circles, color=yellow, title='.618')
+plotshape(f618, title='.618', location=location.absolute, color=black, transp=0, text='     .618', textcolor=yellow, style=shape.labeldown, show_last=1)
+plot(f786, style=circles, color=aqua, title='.786')
+plotshape(f786, title='.786', location=location.absolute, color=black, transp=0, text='     .786', textcolor=aqua, style=shape.labeldown, show_last=1)
+plot(f1, style=circles, color=silver, title='.1')
+plotshape(f1, title='1', location=location.absolute, color=black, transp=0, text='     1', textcolor=silver, style=shape.labeldown, show_last=1)

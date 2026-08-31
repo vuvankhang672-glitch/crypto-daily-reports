@@ -1,0 +1,442 @@
+//@version=4
+//@author=LucF
+ 
+// Delta Volume Realtime Action [LucF]
+//  v1.0, 2021.05.23 17:58 — LucF
+ 
+// Displays realtime on-chart volume delta information for trading on small timeframes. It replaces the chart's candles.
+
+// This code was written using:
+//  • The PineCoders Coding Conventions for Pine: http://www.pinecoders.com/coding_conventions/
+//  • Code inspired by the PineCoders publication on `varip`: https://www.tradingview.com/script/ppQxBISk-Using-varip-variables-PineCoders/
+
+// This indicator's page on TV: 
+
+
+study("Delta Volume Realtime Action [LucF]", "Delta Volume Realtime Action", true, max_labels_count = 500, max_lines_count = 500)
+
+
+
+// ———————————————————— Constants {
+
+// Input options.
+var string ON  = "On"
+var string OFF = "Off"
+
+var string TOP = "Top"
+var string BOT = "Bottom"
+
+var string CL0 = "None"
+var string CL1 = "Text"
+var string CL2 = "Background"
+
+var string TD1 = "Longs"
+var string TD2 = "Shorts"
+var string TD3 = "Longs and Shorts"
+
+// Color constants.
+var color C_AQUA        = #0080FFff
+var color C_BLACK       = #000000ff
+var color C_BLUE        = #013BCAff
+var color C_CORAL       = #FF8080ff
+var color C_GOLD        = #CCCC00ff
+var color C_GRAY        = #808080ff
+var color C_GREEN       = #008000ff
+var color C_LIME        = #00FF00ff
+var color C_MAROON      = #800000ff
+var color C_ORANGE      = #FF8000ff
+var color C_PINK        = #FF0080ff
+var color C_RED         = #FF0000ff
+var color C_VIOLET      = #AA00FFff
+var color C_YELLOW      = #FFFF00ff
+var color C_WHITE       = #FFFFFFff
+
+var color C_DK_GRAY     = #434650ff
+var color C_TEAL        = color.teal
+var color C_BAR_RED     = #EF5350
+var color C_DK_RED      = #C90707
+var color C_DK_ORANGE   = #CE6F0F
+
+// Markers
+var int MARKERS_QTY = 6
+var int MARKERS_CONDITIONS = 10
+// }
+
+
+
+// ———————————————————— Inputs {
+
+var string GP1 = "Volume Delta (below bar)"
+bool    i_showDV            = input(ON,             "Show delta volume",                                options = [OFF, ON], group = GP1) == ON
+bool    i_showTotalVolume   = input(ON,             "Show total volume",                                options = [OFF, ON], group = GP1) == ON
+bool    i_showDvPercent     = input(ON,             "Show DV as % of total volume",                     options = [OFF, ON], group = GP1) == ON
+bool    i_showValueSeps     = input(ON,             "Show separators between values",                   options = [OFF, ON], group = GP1) == ON
+int     i_dvQtyOfValues     = input(50,             "Quantity of elapsed values to show",               minval = 0, maxval = 245, group = GP1, tooltip = "0-245. Use only as many as you need for optimal chart speed. This also controls the values above the bar.")
+string  i_dvTextSize        = input("small",        "Text Size",                                        options = ["tiny", "small", "normal", "large", "huge", "auto"], group = GP1)
+int     i_showDVPrec        = input(0,              "Precision of volume values",                       minval = 0, group = GP1)
+color   i_c_dvBull          = input(C_GREEN,        "Bull",                                             inline = "11", group = GP1)
+color   i_c_dvBear          = input(C_DK_RED,       "Bear",                                             inline = "11", group = GP1)
+bool    i_showDvDiv         = input(ON,             "Color Divergences",                                inline = "12", options = [OFF, ON], group = GP1) == ON
+color   i_c_dvDiv           = input(C_DK_ORANGE,    "",                                                 inline = "12", group = GP1, tooltip = "A divergence occurs when the polarity of delta volume does not match the direction of the bar.")
+
+var string GP2 = "Quantity of price updates (above bar)"
+bool    i_showUpd           = input(ON,             "Show quantity of updates",                         options = [OFF, ON], group = GP2) == ON
+color   i_c_updBull         = input(C_LIME,         "Bull",                                             inline = "21", group = GP2)
+color   i_c_updBear         = input(C_PINK,         "Bear",                                             inline = "21", group = GP2)
+color   i_c_updNeutral      = input(C_GRAY,         "Neutral",                                          inline = "21", group = GP2)
+
+var string GP3 = "Point of Control (POC)"
+bool    i_showPoc           = input(ON,             "Show POC",                                         options = [OFF, ON], group = GP3) == ON
+int     i_pocQtyOfLines     = input(50,             "Quantity of elapsed POCs to show",                 minval = 0, maxval = 499, group = GP3, tooltip = "0-499. Use only as many as you need for optimal chart speed.")
+int     i_pocLineWidth      = input(2,              "Line width",                                       minval = 0, maxval = 50, group = GP3)
+color   i_c_pocBull         = input(C_LIME,         "Line: Bull",                                       inline = "31", group = GP3)
+color   i_c_pocBear         = input(C_PINK,         "Bear",                                             inline = "31", group = GP3)
+color   i_c_pocNeutral      = input(C_GRAY,         "Neutral",                                          inline = "31", group = GP3)
+bool    i_showPocDiv        = input(ON,             "Color Divergences",                                inline = "32", options = [OFF, ON], group = GP3) == ON
+color   i_c_pocDiv          = input(C_ORANGE,       "",                                                 inline = "32", group = GP3, tooltip = "A divergence occurs when the bar's close is not above/below the POC for an up/dn bar.")
+bool    i_pocDivAddDv       = input(ON,             "Add DV+/- requirement to avoid divergence",        options = [OFF, ON], group = GP3, tooltip = "This requires DV polarity to match that of a rising/falling POC to prevent a divergence.") == ON
+
+var string GP4 = "Candles"
+color   i_c_bodyBull        = input(C_TEAL,         "Bodies: DV+",                                      inline = "41", group = GP4)
+color   i_c_bodyBear        = input(C_MAROON,       "DV–",                                              inline = "41", group = GP4)
+color   i_c_bodyDiv         = input(C_ORANGE,       "Divergence",                                       inline = "41", group = GP4)
+color   i_c_strongBarBull   = input(C_LIME,         "Strong bar outline: Bull",                         inline = "42", group = GP4)
+color   i_c_strongBarBear   = input(C_PINK,         "Bear",                                             inline = "42", group = GP4)
+string  i_strongConditions  = input("024589",       "Conditions",                                       inline = "42", group = GP4, tooltip = "Enter the set of digits (0-9) corresponding to the conditions you require for a strong bar to occur:\n Cond 0: Bar up/dn\n Cond 1: `close` rises/falls\n Cond 2: DV +/–\n Cond 3: DV% rises\n Cond 4: POC rises/falls\n Cond 5: Qty of updates rises\n Cond 6: DV > limit\n Cond 7: DV% > limit\n Cond 8: DV+ rises / DV– falls\n Cond 9: Two consecutive DV+/DV-\nSee the script's description for more detailed information.")
+
+var string GP5 = "Markers and alert conditions"
+string  i_markerDir         = input(TD3,            "Direction",                                        options = [TD1, TD2, TD3], group = GP5, tooltip = "These settings allow you to filter the marker events you have selected in the section above. The filters you apply here will determine which markers trigger alerts.\n► You can safely disregard the warning that will appear when you create alerts.")
+string  i_m1Conditions      = input("",             "Marker 1 conditions",                              group = GP5, tooltip = "Enter the set of digits (0-9) corresponding to the conditions you want each marker to trigger on:\n Cond 0: Bar up/dn\n Cond 1: `close` rises/falls\n Cond 2: DV +/–\n Cond 3: DV% rises\n Cond 4: POC rises/falls\n Cond 5: Qty of updates rises\n Cond 6: DV > limit\n Cond 7: DV% > limit\n Cond 8: DV+ rises / DV– falls\n Cond 9: Two consecutive DV+/DV-\nSee the script's description for more detailed information.")
+string  i_m2Conditions      = input("",             "Marker 2 conditions",                              group = GP5)
+string  i_m3Conditions      = input("",             "Marker 3 conditions",                              group = GP5)
+string  i_m4Conditions      = input("",             "Marker 4 conditions",                              group = GP5)
+string  i_m5Conditions      = input("",             "Marker 5 conditions",                              group = GP5)
+float   i_cond6Limit        = input(0,              "Condition #6 Volume Delta Limit",                  minval = 0., group = GP5)
+float   i_cond7Limit        = input(75.,            "Condition #7 Volume Delta % Limit",                minval = 0., maxval = 100, step = 10, group = GP5)
+color   i_c_markerUp        = input(C_LIME,         "Marker colors: Up",                                inline = "51", group = GP5)
+color   i_c_markerDn        = input(C_PINK,         "Down",                                             inline = "51", group = GP5)
+
+
+// User-selected marker directions.
+var bool doLongs  = (i_markerDir == TD1 or i_markerDir == TD3)
+var bool doShorts = (i_markerDir == TD2 or i_markerDir == TD3)
+
+// ————— Arrays used for marker conditions.
+// Elements are `true` for each condition required by user for each marker. Aggregates all selections for all markers, sequentially.
+var bool[] markerUserConditions = array.new_bool(MARKERS_QTY * MARKERS_CONDITIONS, false)
+// Elements are the input strings entered for each marker by user. Each string contains the required conditions for that marker.
+// (We use marker 6's space to put the conditions for "strong bars", but the visual cue for this marker is to outline candle bodies.)
+string[] markerUserSelectionOfConditions = array.from(i_m1Conditions, i_m2Conditions, i_m3Conditions, i_m4Conditions, i_m5Conditions, i_strongConditions)
+// }
+
+
+
+// ———————————————————— Functions {
+
+// ————— Function producing a string format usable with `tostring()` to restrict precision to ticks.
+f_tickFormat() =>
+    string _s = tostring(syminfo.mintick)
+    _s := str.replace_all(_s, "25", "00")
+    _s := str.replace_all(_s, "5",  "0")
+    _s := str.replace_all(_s, "1",  "0")
+
+// ————— Queues a new element in an array and de-queues its first element.
+f_qDq(_array, _val) =>
+    array.push(_array, _val)
+    array.shift(_array)
+
+// ————— Function creates a string by concatenating `_count` times the `_string`.
+f_stringOf(_count, _string) =>
+    array.join(array.new_string(_count, _string))
+
+// ————— Function appends `_text` to `_msg` when `_cond` is true.
+f_addTextIf(_cond, _msg, _text, _sep) => 
+    string _return = _cond ? _msg + (_msg != "" ? _sep : "") + _text : _msg
+
+// ————— Function returning the number of the realtime bar update.
+f_updateNo() => 
+    varip int _updateNo = na
+    _updateNo := barstate.isnew ? 1 : _updateNo + 1
+
+// ————— Functions rounding OHLC to tick precision.
+f_roundedToTickOHLC() => 
+    float _op = round(open  / syminfo.mintick) * syminfo.mintick
+    float _hi = round(high  / syminfo.mintick) * syminfo.mintick
+    float _lo = round(low   / syminfo.mintick) * syminfo.mintick
+    float _cl = round(close / syminfo.mintick) * syminfo.mintick
+    [_op, _hi, _lo, _cl]
+
+// ————— Function returning the delta volume polarity (+/-) for a historical bar or a realtime update.
+//       When there is no movement since the last `close`, it uses the previous bar's polarity.
+//       The function also works on historical bars and is particularly well-suited to smaller TFs with many bars with no movement.
+//       WARNING: Note that one peculiarity of this logic is that a bar with `close > open` will always be considered positive, even if `close < close[1]`.
+f_dvUpDn(_open, _close) => 
+    // float _open : open price of current bar.
+    // float _close: close price of current bar.
+    varip bool _dvUp = false
+    varip bool _dvDn = false
+    varip float _prevClose = _open
+    if barstate.isrealtime
+        bool _flat = _close == _prevClose
+        _dvUp := _flat ? _dvUp : _close > _prevClose
+        _dvDn := _flat ? _dvDn : _close < _prevClose
+    else
+        bool _flat = _close == _open
+        _dvUp := not _flat ? _close > _open : _close == _prevClose ? _dvUp : _close > _prevClose
+        _dvDn := not _dvUp
+    _prevClose := _close
+    [_dvUp, _dvDn]
+
+// ————— Function using realtime updates to calculate volume delta and POC.
+f_realtimeDvAndPoc(_op, _cl) =>
+    // float _op: `open` for the bar.
+    // float _cl: current price (`close`) of the realtime update.
+    // Dependency: f_dvUpDn()
+    [_updUp, _updDn]   = f_dvUpDn(_op, _cl)
+    if barstate.isrealtime
+        varip float _deltaVolume = 0.
+        varip float _lastVolume  = 0.
+        // `close` and volume values for each realtime update.
+        varip float[] _closes  = array.new_float()
+        varip float[] _volumes = array.new_float()
+        if barstate.isnew
+            // New realtime bar or first realtime update when script loads on the chart; reset data.
+            _lastVolume  := 0.
+            _deltaVolume := 0.
+            array.clear(_closes)
+            array.clear(_volumes)
+    
+        // Volume delta.
+        float _newVolume = nz(volume) - _lastVolume
+        _deltaVolume    := _deltaVolume + (_newVolume * (_updUp ? 1 : _updDn ? -1 : 0))
+    
+        // POC (volume-weighed average of all prices during the bar's updates).
+        array.push(_closes, _cl * _newVolume)
+        array.push(_volumes, _newVolume)
+        _poc = array.avg(_closes) / array.avg(_volumes)
+    
+        // Save current volume to calculate DV in next update.
+        _lastVolume := nz(volume)
+        [_deltaVolume, _poc]
+
+// ————— Function returning one of up/dn states for a bar.
+//       When there is no movement in a bar, it uses the change in `close` from the previous bar to determine an up/dn state.
+//       On consecutive bars with no movement and no change from the previous `close`, it uses the last known up/dn state.
+f_barUpDn(_open, _close) => 
+    // float open : open price of current bar.
+    // float close: close price of current bar.
+    var bool _barUp = false
+    var bool _barDn = false
+    bool _flat = _close == _open
+    bool _noChange   = _close == _close[1]
+    _barUp := _close > _open or (_flat and (_close > nz(_close[1], _close) or (_noChange and _barUp)))
+    _barDn := _close < _open or (_flat and (_close < nz(_close[1], _close) or (_noChange and _barDn)))
+    [_barUp, _barDn]
+
+// ————— Function returning `_color` with `_transp` transparency.
+f_colorNew(_color, _transp) =>
+    float _r = color.r(_color)
+    float _g = color.g(_color)
+    float _b = color.b(_color)
+    color _return = color.rgb(_r, _g, _b, _transp)
+ 
+// ————— Function that transforms strings of user selection of the conditions ("1245", let's say) required to be true for each of the markers. 
+//       We set an element of the `markerUserSelectionOfConditions` bool[] array to true for each selected condition. Only requires calling on first bar.
+f_initUserSelectionOfConditions() =>
+    // Dependencies: MARKERS_CONDITIONS, MARKERS_QTY, markerUserSelectionOfConditions, markerUserConditions
+    // Loop across all inputs containing sets of conditions. Each input string is one element of `markerUserSelectionOfConditions`.
+    for _i = 0  to MARKERS_QTY - 1
+        // Extract one input string.
+        string[] _userSelections = str.split(array.get(markerUserSelectionOfConditions, _i), "")
+        int _qtyOfuserConditions = array.size(_userSelections)
+        if _qtyOfuserConditions > 0
+            // Loop across all digits in the input string, finding which digits were included, and setting its corresponding bool element to true in `markerUserConditions`.
+            for _j = 0 to _qtyOfuserConditions - 1
+                // More digits to process in user selections. Get next digit in user string from inputs.
+                string _digitString = array.get(_userSelections, _j)
+                if str.length(_digitString) > 0
+                    int _userDigit = int(nz(tonumber(_digitString)))
+                    if _userDigit >= 0 and _userDigit < MARKERS_CONDITIONS
+                        // Set the corresponding element to true; that's how we know the condition must be included in the compound condition check.
+                        // This array concatenates all conditions for all markers, so must be indexed accordingly.
+                        array.set(markerUserConditions, (_i * MARKERS_CONDITIONS) + _userDigit, true)
+
+// ————— Function returns `true` if all required user-selected conditions for `_marker` are true.
+f_markerState(_marker, _arrayOfConditions) =>
+    // int    _marker           : Marker number for which to verify if conditions are true (1 to MARKERS_QTY).
+    // bool[] _arrayOfConditions: array id of up or dn conditions user has selected for this `_marker`.
+    // Dependencies: MARKERS_CONDITIONS, markerUserConditions
+    bool _compoundConditions = true
+    bool _conditionsExist    = false
+    for _i = 0 to MARKERS_CONDITIONS - 1
+        bool _condMustBeIncluded = array.get(markerUserConditions, ((_marker - 1) * MARKERS_CONDITIONS) + _i)
+        _conditionsExist := _conditionsExist or _condMustBeIncluded
+        if _condMustBeIncluded
+            _compoundConditions := _compoundConditions and array.get(_arrayOfConditions, _i)
+    _conditionsExist ? _compoundConditions : false
+// }
+
+
+
+// ———————————————————— Calculations {
+
+// Rounded prices.
+[op, hi, lo, cl] = f_roundedToTickOHLC()
+
+// On first bar only, load user-selected marker conditions, which tell us which conditions must be true for each marker to trigger.
+if barstate.isfirst
+    f_initUserSelectionOfConditions()
+
+// Get quantity of realtime price/volume updates.
+int qtyOfUpdates = f_updateNo()
+
+// Get DV and POC.
+[deltaVolume, poc] = f_realtimeDvAndPoc(op, cl)
+float dvPercent = 100. * abs(deltaVolume) / volume
+// }
+    
+
+
+// ———————————————————— Markers and alerts {
+
+// ————— Set marker conditions.
+// Cond #0: bar is up/dn (only true/false at bar's close)
+[barUp, barDn]   = f_barUpDn(op, cl)
+// Cond 1: `close` rises/falls.
+bool clHigher    = cl > cl[1]
+bool clLower     = cl < cl[1]
+// Cond 2: DV is +/-.
+bool dvPlus      = deltaVolume > 0
+bool dvMinus     = deltaVolume < 0
+// Cond 3: DV% rises/falls.
+bool dvPctRises  = dvPercent > dvPercent[1]
+// Cond 4: POC rises/falls.
+bool pocHigher   = poc > poc[1]
+bool pocLower    = poc < poc[1]
+// Cond 5: Quantity of updates rises.
+bool qtyUpdRises = qtyOfUpdates > qtyOfUpdates[1]
+// Cond 6: DV breaches limit.
+bool dvLimitUp   = deltaVolume >  i_cond6Limit
+bool dvLimitDn   = deltaVolume < -i_cond6Limit
+// Cond 7: DV% breaches limit.
+bool dvpLimit    = dvPercent > i_cond7Limit
+// Cond 8: DV rises/falls.
+bool dvHigher    = deltaVolume > deltaVolume[1] and dvPlus  and dvPlus[1]
+bool dvLower     = deltaVolume < deltaVolume[1] and dvMinus and dvMinus[1]
+// Cond 9: Two consecutive DV+/DV-.
+bool dvPlusBump  = dvPlus  and dvPlus[1]
+bool dvMinusBump = dvMinus and dvMinus[1]
+// Load arrays of states to test each marker's specific conditions against them.
+bool[] markerConditionsUp = array.from(barUp, clHigher, dvPlus,  dvPctRises, pocHigher, qtyUpdRises, dvLimitUp, dvpLimit, dvHigher, dvPlusBump)
+bool[] markerConditionsDn = array.from(barDn, clLower,  dvMinus, dvPctRises, pocLower,  qtyUpdRises, dvLimitDn, dvpLimit, dvLower,  dvMinusBump)
+
+// ————— Test each marker's required conditions against their state and build relevant alert triggering conditions, label and alert texts.
+string labelMsgUp   = ""
+string labelMsgDn   = ""
+string alertMsgUp   = ""
+string alertMsgDn   = ""
+bool   triggerLong  = false
+bool   triggerShort = false
+if barstate.isconfirmed
+    for _i = 1 to MARKERS_QTY - 1
+        // Get up/dn state of one marker.
+        bool _cUp = f_markerState(_i, markerConditionsUp) and doLongs
+        bool _cDn = f_markerState(_i, markerConditionsDn) and doShorts
+        triggerLong  := triggerLong  or _cUp
+        triggerShort := triggerShort or _cDn
+        // Build marker label's text.
+        string _markerNo = tostring(_i)
+        labelMsgUp   := f_addTextIf(_cUp, labelMsgUp, "M" + _markerNo + "▲", "\n")
+        labelMsgDn   := f_addTextIf(_cDn, labelMsgDn, "M" + _markerNo + "▼", "\n")
+        // Build alert's message.
+        alertMsgUp   := f_addTextIf(_cUp, alertMsgUp, "M" + _markerNo + "▲", ", ")
+        alertMsgDn   := f_addTextIf(_cDn, alertMsgDn, "M" + _markerNo + "▼", ", ")
+
+// ————— Triger alert if needed.
+bool alertUp = alertMsgUp != ""
+bool alertDn = alertMsgDn != ""
+if alertUp
+    alert(labelMsgUp, alert.freq_once_per_bar_close)
+if alertDn
+    alert(labelMsgDn, alert.freq_once_per_bar_close)
+// }
+
+
+
+// ———————————————————— Plots {
+
+// —————————— Update realtime POC and labels above/below bar.
+// ————— POC line
+bool dvDiv  = (dvPlus and barDn) or (dvMinus and barUp)
+bool pocDiv = (pocHigher and cl < op) or (pocLower and cl > op) or (i_pocDivAddDv and ((pocHigher and dvMinus) or (pocLower and dvPlus)))
+color c_poc = pocHigher ? i_showPocDiv and pocDiv ? i_c_pocDiv : i_c_pocBull : pocLower ? i_showPocDiv and pocDiv ? i_c_pocDiv : i_c_pocBear : i_c_pocNeutral
+if i_showPoc
+    var line rtPoc = line.new(na, na, na, na, width = i_pocLineWidth)
+    line.set_xy1(rtPoc, bar_index - 1, poc)
+    line.set_xy2(rtPoc, bar_index, poc)
+    line.set_color(rtPoc, c_poc)
+
+// ————— Label below bar (DV).
+var string VOL_SEP = "⸺\n"
+var string sepBeforeToTalVolume = i_showDV and i_showTotalVolume and i_showValueSeps ? VOL_SEP : ""
+var string sepBeforeDvPercent   = i_showDV and i_showTotalVolume and i_showDvPercent and i_showValueSeps ? "=\n" : ""
+var string dvPrecision = "0" + (i_showDVPrec == 0 ? "" : ".") + f_stringOf(i_showDVPrec, "0")
+var string tickFormat  = f_tickFormat()
+string labelTextBelow = (i_showDV ? tostring(deltaVolume, tickFormat) + "\n" : "") + (i_showTotalVolume ? sepBeforeToTalVolume + tostring(volume, dvPrecision) + "\n" : "") + (i_showDvPercent ? sepBeforeDvPercent + tostring(dvPercent, "#") + "%" + "\n" : "")
+color c_labelBelow = i_showDvDiv and dvDiv ? i_c_dvDiv : dvPlus ? i_c_dvBull : dvMinus ? i_c_dvBear : na
+var label rtLabelBelow = label.new(bar_index, na, labelTextBelow, style = label.style_label_up, color = color(na), textcolor = c_labelBelow, size = i_dvTextSize)
+label.set_xy(rtLabelBelow, bar_index, lo)
+label.set_text(rtLabelBelow, labelTextBelow)
+label.set_textcolor(rtLabelBelow, c_labelBelow)
+
+// ————— Label above bar (qty of updates).
+string labelTextAbove = i_showUpd ? tostring(qtyOfUpdates) : ""
+color  c_labelAbove = qtyUpdRises ? barUp ? i_c_updBull : barDn ? i_c_updBear : i_c_updNeutral : i_c_updNeutral
+var label rtLabelAbove = label.new(bar_index, na, "", style = label.style_label_down, color = color(na), textcolor = c_labelAbove, size = i_dvTextSize)
+label.set_xy(rtLabelAbove, bar_index, hi)
+label.set_text(rtLabelAbove, labelTextAbove)
+label.set_textcolor(rtLabelAbove, c_labelAbove)
+
+
+// —————————— Realtime bar closes; create final POC and labels for elapsed realtime bars, showing only as many as user has chosen.
+// POC lines and volume delta labels for elapsed bars.
+var label[] dvLabels  = array.new_label(i_dvQtyOfValues)
+var label[] updLabels = array.new_label(i_dvQtyOfValues)
+var line[]  pocLines  = array.new_line( i_pocQtyOfLines)
+if barstate.isrealtime and barstate.isconfirmed 
+    // Draw above/below bar labels.
+    labelTextBelow += alertUp ? "\n" + labelMsgUp : ""
+    c_labelBelow   := alertUp ? i_c_markerUp : c_labelBelow
+    label.delete(f_qDq(dvLabels,  label.new(bar_index, lo, labelTextBelow, style = label.style_label_up,   color = color(na), textcolor = c_labelBelow, size = i_dvTextSize)))
+    labelTextAbove := (alertDn ? labelMsgDn + "\n\n" : "") + labelTextAbove
+    c_labelAbove   := alertDn ? i_c_markerDn : c_labelAbove
+    label.delete(f_qDq(updLabels, label.new(bar_index, hi, labelTextAbove, style = label.style_label_down, color = color(na), textcolor = c_labelAbove, size = i_dvTextSize)))
+    // If needed, show elapsed POCs.
+    line.delete(f_qDq(pocLines, line.new(bar_index - 1, poc, bar_index, poc, color = c_poc, width = i_pocLineWidth)))
+    
+
+// ————— Data Window values.
+plotchar(barstate.isrealtime ? deltaVolume : na, "DV",           "", location.top, c_labelBelow)
+plotchar(barstate.isrealtime ? volume      : na, "Total Volume", "", location.top, c_labelBelow)
+plotchar(barstate.isrealtime ? dvPercent   : na, "DV%",          "", location.top, c_labelBelow)
+plotchar(barstate.isrealtime ? poc         : na, "POC",          "", location.top, c_poc)
+
+// ————— Plot candles.
+// Body-less ┴ and ┬ formations for top/bottom of candle.
+float topHi = hi
+float topLo = max(op, cl)
+float botHi = min(op, cl)
+float botLo = lo
+color c_outlines = barUp ? i_c_bodyBull : i_c_bodyBear
+plotcandle(topLo, topHi, topLo, topLo, "Open",  color = c_outlines, wickcolor = c_outlines, bordercolor = c_outlines)
+plotcandle(botHi, botHi, botLo, botHi, "Close", color = c_outlines, wickcolor = c_outlines, bordercolor = c_outlines)
+
+// Body containing color indicating DV polarity.
+float dvTransp = 100 - dvPercent
+color c_candleBody = dvDiv ? f_colorNew(i_c_bodyDiv, dvTransp) : dvPlus ? f_colorNew(i_c_bodyBull, dvTransp) : dvMinus ? f_colorNew(i_c_bodyBear, dvTransp) : na
+plotcandle(botHi, topLo, botHi, topLo, "Body",  c_candleBody, wickcolor = na, bordercolor = na)
+
+// "Strong bar" body outline.
+c_strongBar = f_markerState(6, markerConditionsUp) ? i_c_strongBarBull : f_markerState(6, markerConditionsDn) ? i_c_strongBarBear : na
+plotcandle(topLo, botHi, topLo, botHi, "Strong bar", na, wickcolor = na, bordercolor = c_strongBar)
+// }

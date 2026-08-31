@@ -1,0 +1,102 @@
+//@version=4
+study(title="Pivots Fibonacci Retracement", shorttitle="PivFibR", overlay=true)
+
+Bars = input(10)
+// rightBars=input(10)
+ph = pivothigh(high, Bars, Bars)
+pl = pivotlow(low, Bars, Bars)
+
+hh = valuewhen(ph, high[Bars], 0)
+ll = valuewhen(pl, low[Bars], 0)
+
+p_2 = ll + ((hh - ll) * 2)        // = 2
+p_1 = ll + ((hh - ll) * 1.618)    // = 1,618
+p0 = ll + ((hh - ll) * 1)         // = 1
+p1 = ll + ((hh - ll) * 0.786)     // = 0,786
+p2 = ll + ((hh - ll) * 0.618)     // = 0,618
+p3 = ll + ((hh - ll) * 0.5)       // = 0,5
+p4 = ll + ((hh - ll) * 0.382)     // = 0,382
+p5 = ll + ((hh - ll) * 0.236)     // = 0,236
+p6 = ll + ((hh - ll) * 0)         // = 0
+p_7 = ll - ((hh - ll) * 0.618)    // = -0,618
+p_8 = ll - ((hh - ll) * 1)        // = -1
+
+plot(p_2, color=color.purple, transp=0, offset=-Bars, title="Fib Line '2'")
+plot(p_1, color=color.maroon, transp=0, offset=-Bars, title="Fib Line '1.618'")
+f1 = plot(p0, color=color.white, transp=0, offset=-Bars, title="Fib Line '1'")
+plot(p1, color=color.blue, transp=0, offset=-Bars, title="Fib Line '0.786'")
+plot(p2, color=color.aqua, transp=0, offset=-Bars, title="Fib Line '0.618'")
+plot(p3, color=color.lime, transp=0, offset=-Bars, title="Fib Line '0.5'")
+plot(p4, color=color.yellow, transp=0, offset=-Bars, title="Fib Line '0.382'")
+plot(p5, color=color.red, transp=0, offset=-Bars, title="Fib Line '0.236'")
+f2 = plot(p6, color=color.white, transp=0, offset=-Bars, title="Fib Line '0'")
+plot(p_7, color=color.maroon, transp=0, offset=-Bars, title="Fib Line '-0.618'")
+plot(p_8, color=color.purple, transp=0, offset=-Bars, title="Fib Line '-1'")
+
+fill(f1, f2, color=color.white, transp=97, title="BG Fib '0 - 1'")
+
+plot(p_2, style=plot.style_line, color=color.purple, transp=0, show_last=1, offset=-1, title="Fib dashed Line '2'")
+plot(p_2, style=plot.style_line, color=color.purple, transp=0, show_last=1, offset=-4, title="Fib dashed Line '2'")
+plot(p_2, style=plot.style_line, color=color.purple, transp=0, show_last=1, offset=-7, title="Fib dashed Line '2'")
+
+plot(p_1, style=plot.style_line, color=color.maroon, transp=0, show_last=1, offset=-1, title="Fib dashed Line '1.618'")
+plot(p_1, style=plot.style_line, color=color.maroon, transp=0, show_last=1, offset=-4, title="Fib dashed Line '1.618'")
+plot(p_1, style=plot.style_line, color=color.maroon, transp=0, show_last=1, offset=-7, title="Fib dashed Line '1.618'")
+
+plot(p0, style=plot.style_line, color=color.white, transp=0, show_last=1, offset=2, title="Fib dashed Line '1'")
+plot(p0, style=plot.style_line, color=color.white, transp=0, show_last=1, offset=-1, title="Fib dashed Line '1'")
+plot(p0, style=plot.style_line, color=color.white, transp=0, show_last=1, offset=-4, title="Fib dashed Line '1'")
+plot(p0, style=plot.style_line, color=color.white, transp=0, show_last=1, offset=-7, title="Fib dashed Line '1'")
+
+plot(p1, style=plot.style_line, color=color.blue, transp=0, show_last=1, offset=2, title="Fib dashed Line '0.786'")
+plot(p1, style=plot.style_line, color=color.blue, transp=0, show_last=1, offset=-1, title="Fib dashed Line '0.786'")
+plot(p1, style=plot.style_line, color=color.blue, transp=0, show_last=1, offset=-4, title="Fib dashed Line '0.786'")
+plot(p1, style=plot.style_line, color=color.blue, transp=0, show_last=1, offset=-7, title="Fib dashed Line '0.786'")
+
+plot(p2, style=plot.style_line, color=color.aqua, transp=0, show_last=1, offset=2, title="Fib dashed Line '0.618'")
+plot(p2, style=plot.style_line, color=color.aqua, transp=0, show_last=1, offset=-1, title="Fib dashed Line '0.618'")
+plot(p2, style=plot.style_line, color=color.aqua, transp=0, show_last=1, offset=-4, title="Fib dashed Line '0.618'")
+plot(p2, style=plot.style_line, color=color.aqua, transp=0, show_last=1, offset=-7, title="Fib dashed Line '0.618'")
+
+plot(p3, style=plot.style_line, color=color.lime, transp=0, show_last=1, offset=2, title="Fib dashed Line '0.5'")
+plot(p3, style=plot.style_line, color=color.lime, transp=0, show_last=1, offset=-1, title="Fib dashed Line '0.5'")
+plot(p3, style=plot.style_line, color=color.lime, transp=0, show_last=1, offset=-4, title="Fib dashed Line '0.5'")
+plot(p3, style=plot.style_line, color=color.lime, transp=0, show_last=1, offset=-7, title="Fib dashed Line '0.5'")
+
+plot(p4, style=plot.style_line, color=color.yellow, transp=0, show_last=1, offset=2, title="Fib dashed Line '0.382'")
+plot(p4, style=plot.style_line, color=color.yellow, transp=0, show_last=1, offset=-1, title="Fib dashed Line '0.382'")
+plot(p4, style=plot.style_line, color=color.yellow, transp=0, show_last=1, offset=-4, title="Fib dashed Line '0.382'")
+plot(p4, style=plot.style_line, color=color.yellow, transp=0, show_last=1, offset=-7, title="Fib dashed Line '0.382'")
+
+plot(p5, style=plot.style_line, color=color.red, transp=0, show_last=1, offset=2, title="Fib dashed Line '0.236'")
+plot(p5, style=plot.style_line, color=color.red, transp=0, show_last=1, offset=-1, title="Fib dashed Line '0.236'")
+plot(p5, style=plot.style_line, color=color.red, transp=0, show_last=1, offset=-4, title="Fib dashed Line '0.236'")
+plot(p5, style=plot.style_line, color=color.red, transp=0, show_last=1, offset=-7, title="Fib dashed Line '0.236'")
+
+plot(p6, style=plot.style_line, color=color.white, transp=0, show_last=1, offset=2, title="Fib dashed Line '0'")
+plot(p6, style=plot.style_line, color=color.white, transp=0, show_last=1, offset=-1, title="Fib dashed Line '0'")
+plot(p6, style=plot.style_line, color=color.white, transp=0, show_last=1, offset=-4, title="Fib dashed Line '0'")
+plot(p6, style=plot.style_line, color=color.white, transp=0, show_last=1, offset=-7, title="Fib dashed Line '0'")
+
+plot(p_7, style=plot.style_line, color=color.maroon, transp=0, show_last=1, offset=-1, title="Fib dashed Line '-0.618'")
+plot(p_7, style=plot.style_line, color=color.maroon, transp=0, show_last=1, offset=-4, title="Fib dashed Line '-0.618'")
+plot(p_7, style=plot.style_line, color=color.maroon, transp=0, show_last=1, offset=-7, title="Fib dashed Line '-0.618'")
+
+plot(p_8, style=plot.style_line, color=color.purple, transp=0, show_last=1, offset=-1, title="Fib dashed Line '-1'")
+plot(p_8, style=plot.style_line, color=color.purple, transp=0, show_last=1, offset=-4, title="Fib dashed Line '-1'")
+plot(p_8, style=plot.style_line, color=color.purple, transp=0, show_last=1, offset=-7, title="Fib dashed Line '-1'")
+
+plotshape(ll + ((hh - ll) * 2) ? p_2 : na, text="2", location=location.absolute, color=color.black, transp=0, textcolor=color.purple, style=shape.cross, size=size.tiny, show_last=1, offset=3, title="Text Fib '2'")
+plotshape(ll + ((hh - ll) * 1.618) ? p_1 : na, text="1.618", location=location.absolute, color=color.black, transp=0, textcolor=color.maroon, style=shape.cross, size=size.tiny, show_last=1, offset=3, title="Text Fib '1.618'")
+plotshape(ll + ((hh - ll) * 1) ? p0 : na, text="1", location=location.absolute, color=color.black, transp=0, textcolor=color.white, style=shape.cross, size=size.tiny, show_last=1, offset=3, title="Text Fib '1'")
+plotshape(ll + ((hh - ll) * 0.786) ? p1 : na, text="0.786", location=location.absolute, color=color.black, transp=0, textcolor=color.blue, style=shape.cross, size=size.tiny, show_last=1, offset=3, title="Text Fib '0.786'")
+plotshape(ll + ((hh - ll) * 0.618) ? p2 : na, text="0.618", location=location.absolute, color=color.black, transp=0, textcolor=color.aqua, style=shape.cross, size=size.tiny, show_last=1, offset=3, title="Text Fib '0.618'")
+plotshape(ll + ((hh - ll) * 0.5) ? p3 : na, text="0.5", location=location.absolute, color=color.black, transp=0, textcolor=color.lime, style=shape.cross, size=size.tiny, show_last=1, offset=3, title="Text Fib '0.5'")
+plotshape(ll + ((hh - ll) * 0.382) ? p4 : na, text="0.382", location=location.absolute, color=color.black, transp=0, textcolor=color.yellow, style=shape.cross, size=size.tiny, show_last=1, offset=3, title="Text Fib '0.382'")
+plotshape(ll + ((hh - ll) * 0.236) ? p5 : na, text="0.236", location=location.absolute, color=color.black, transp=0, textcolor=color.red, style=shape.cross, size=size.tiny, show_last=1, offset=3, title="Text Fib '0.236'")
+plotshape(ll + ((hh - ll) * 0) ? p6 : na, text="0", location=location.absolute, color=color.black, transp=0, textcolor=color.white, style=shape.cross, size=size.tiny, show_last=1, offset=3, title="Text Fib '0'")
+plotshape(ll - ((hh - ll) * 0.618) ? p_7 : na, text="-0.618", location=location.absolute, color=color.black, transp=0, textcolor=color.maroon, style=shape.cross, size=size.tiny, show_last=1, offset=3, title="Text Fib '-0.618'")
+plotshape(ll - ((hh - ll) * 1) ? p_7 : na, text="-1", location=location.absolute, color=color.black, transp=0, textcolor=color.purple, style=shape.cross, size=size.tiny, show_last=1, offset=3, title="Text Fib '-1'")
+
+plotshape(ph, style=shape.triangledown, location=location.abovebar, color= color.red, size=size.small, offset=-Bars, title="Pivot High")
+plotshape(pl, style=shape.triangleup, location=location.belowbar, color= color.green, size=size.small, offset=-Bars, title="Pivot Low")

@@ -1,0 +1,520 @@
+// ------------------------------------------------------------------------------------
+// 
+//    Probability Distribution Histogram
+//    Version 1.0
+// 
+// ------------------------------------------------------------------------------------
+// 
+// Change log:
+// 
+//    Version 1.0
+//      - Initial release.
+// 
+// ------------------------------------------------------------------------------------
+// 
+// Licensed under CC BY-NC.
+// https://creativecommons.org/licenses/by-nc/4.0/
+// 
+// Copyright © Anton Berlin, 2021.
+// 
+// ------------------------------------------------------------------------------------
+
+//@version=4
+
+study(title = "Probability Distribution Histogram", shorttitle = "ProbDistHist", overlay = false, precision = 8)
+
+
+
+// ------------------------------------------------------------------------------------
+//    Constants
+// ------------------------------------------------------------------------------------
+//{
+
+var color CLR_TRANSP = color.rgb(0, 0, 0, 100)
+
+var int X_AXIS_LABEL_ROWS = 4
+var int Y_AXIS_LABEL_COLUMNS = 1
+var float COLUMN_WIDTH = 0
+
+var int END_IF = 0
+
+//} Constants
+
+
+
+// ------------------------------------------------------------------------------------
+//    Input
+// ------------------------------------------------------------------------------------
+//{
+
+// Groupings
+var string GRP_DATA = "Data"
+var string GRP_HIST = "Histogram"
+
+// Data transform methods
+var string TRANSFORM_NONE = "Raw Data (No Transformation)"
+var string TRANSFORM_DIFF = "Data Differencing"
+var string TRANSFORM_PERC_CHANGE = "%-Change"
+
+// Tooltips
+var string TT_USE_LOG = "It is recommended to use the log of the input data to get accurate results. " +
+     "You can untick this if your input data is already logarithmic."
+var string TT_DIFF_DATA = "To correctly plot the probability distribution of the data, the data must be stationary. " +
+     "One may therefore need to use this as a first step before plotting the data distribution. Differencing means to subtract the" +
+     "previous value from each value. For price data, you can usually do this or convert to %-change. Both work well, " +
+     "but for price data %-change form is preferred. This option is therefore chosen by default. If the data is already stationary," +
+     "one can set this to Raw Data instead, to leave the data as is."
+var string TT_TRIM = "This is usually not recommended. However, if there are obvious problems with the outliers in the data, " +
+     "sometimes it can help to trim some of the data from the data set."
+var string TT_TOP_ROW_PRECISION = "This controls how precise the top row X-Axis labels are (in terms of decimal places). " +
+     "If you can't see a difference in value between two or more bins, try increasing this value."
+
+// Input variables
+float src = input(close, "Input Data to Plot", group = GRP_DATA)
+var bool use_log = input(true, "Use Log of Data?", group = GRP_DATA, tooltip = TT_USE_LOG)
+var string data_transform_method = input(TRANSFORM_PERC_CHANGE, "Data Transformation Method", options = [TRANSFORM_NONE, TRANSFORM_DIFF, TRANSFORM_PERC_CHANGE], group = GRP_DATA, tooltip = TT_DIFF_DATA)
+var float trim_from_top = input(0, "% to Trim from the Top of the Data [0 to 50]", minval = 0, maxval = 50, step = 0.1, type = input.float, group = GRP_DATA, tooltip = TT_TRIM) / 100
+var float trim_from_bottom = input(0, "% to Trim from the Bottom of the Data [0 to 50]", minval = 0, maxval = 50, step = 0.1, type = input.float, group = GRP_DATA, tooltip = TT_TRIM) / 100
+
+var int bins = input(30, "Number of Bins [1 to 50]", minval = 1, maxval = 50, type = input.integer, group = GRP_HIST)
+var float rows = float(input(50, "Bar Resolution [1 to 50]", minval = 1, maxval = 50, type = input.integer, group = GRP_HIST))
+var float row_height = input(75, "Height (% of Panel) [33 to 100]", minval = 33, maxval = 100, type = input.float, group = GRP_HIST) / rows
+var color clr_hist = input(color.white, "Base Color", group = GRP_HIST)
+var color clr_distr_bar = input(color.new(color.blue, transp = 10), "Observed Distribution Bar Color", group = GRP_HIST)
+var bool show_norm = input(true, "Show Normal Distribution for Comparison?", group = GRP_HIST)
+var color clr_norm_bar = input(color.rgb(63, 63, 63, transp = 10), "Normal Distribution Bar Color", group = GRP_HIST)
+var color clr_lbl_pos_num = input(color.rgb(155, 255, 135, transp = 0), "Top Row X-Axis Label Color - Positive Values", group = GRP_HIST)
+var color clr_lbl_neg_num = input(color.rgb(255, 155, 135, transp = 0), "Top Row X-Axis Label Color - Negative Values", group = GRP_HIST)
+var string font_size = input(size.small, "Font Size", options = [size.small, size.tiny, size.auto], group = GRP_HIST)
+var int top_row_precision = input(4, "Top Row X-Axis Label Precision [0 to 10]", minval = 0, maxval = 10, group = GRP_HIST, tooltip = TT_TOP_ROW_PRECISION)
+
+// Colors based on "Base Color" (clr_hist) above
+var color clr_unfilled = color.new(clr_hist, transp = 95)
+var color clr_label_title = color.new(clr_hist, transp = 33)
+var color clr_text_fg = color.new(clr_hist, transp = 0)
+var color clr_text_bg = color.new(clr_hist, transp = 90)
+
+//} Input
+
+
+
+// ------------------------------------------------------------------------------------
+//    Declarations
+// ------------------------------------------------------------------------------------
+//{
+
+// Table used to plot the histogram
+var table tbl_hist = table.new(position = position.bottom_center, columns = bins + Y_AXIS_LABEL_COLUMNS, rows = int(rows) + X_AXIS_LABEL_ROWS, border_width = 0)
+
+// Variable to keep count of the number of NA values in the data set
+var int na_count = 0
+
+// Variable to keep track of how much to shift the data to always get positive values
+var float zero_point_shift = na
+
+// Arrays
+var float[] data_array = array.new_float(1, 0)   // The data set itself
+var int[] count_array = array.new_int(bins, 0)   // Data points per bin
+var float[] sum_array = array.new_float(bins, 0) // Sum per bin
+float[] p_array = array.copy(sum_array)          // Probability per bin
+
+// Min and max of the data set
+var float data_min = na
+var float data_max = na
+
+// Sum of squares for the data set
+var float sum_of_squares = na
+
+// Mean and standard deviation of the data set
+var float data_mean = na
+var float data_stdev = na
+
+// Width of the bins
+var float bin_width = na
+
+// Flag that is used when the bins have to be updated
+// 
+// Note: We make sure we start the script with the 'update_bins' set to 'true' so that we get the initial
+// 'data_min', 'data_max', 'bin_width' (etc) values when we reach the last bar for the first time
+var bool update_bins = true
+
+//} Declarations
+
+
+
+// ------------------------------------------------------------------------------------
+//    Functions
+// ------------------------------------------------------------------------------------
+//{
+
+// ------------------------------------------------------------------------------------
+//    Binary search. Returns the index of the 'array' element closest to the supplied 'value'.
+//    
+//    Parameters:
+//       array   The array id of the array to search
+//       value   The value to search for
+//    
+//    Originally coded by @MichelT: https://www.tradingview.com/script/61GmO1ro-Insertion-sort-and-binary-search/
+//    This function code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// ------------------------------------------------------------------------------------
+
+binary_search(array, value) =>
+//{
+    int index = -1
+    int left = 0
+    int right = array.size(array) - 1
+    
+    float cur_value = na
+    
+    for i = 0 to 50000
+    //{
+        if (left > right)
+            break
+        
+        index := floor((left + right) / 2)
+        cur_value := array.get(array, index)
+        
+        if (cur_value < value)
+            left += 1
+        else
+        //{
+            if (cur_value > value)
+                right -= 1
+            else
+            //{
+                break
+                END_IF
+            //}
+        //}
+    //}
+    
+    index
+//}
+
+// ------------------------------------------------------------------------------------
+//    Blend two colors and return the new color.
+//    
+//    Parameters:
+//       clr_a   The first color to blend
+//       clr_b   The second color to blend
+//    
+//    Original code from: http://www.java2s.com/Code/Java/2D-Graphics-GUI/Blendtwocolors.htm
+// ------------------------------------------------------------------------------------
+
+blend_colors(clr_a, clr_b) =>
+//{
+    float alpha_a = (100 - color.t(clr_a)) / 100
+    float alpha_b = (100 - color.t(clr_b)) / 100
+    float total_alpha = alpha_a + alpha_b
+    
+    float weight_a = alpha_a / total_alpha
+    float weight_b = alpha_b / total_alpha
+    
+    int r = round(weight_a * color.r(clr_a) + weight_b * color.r(clr_b))
+    int g = round(weight_a * color.g(clr_a) + weight_b * color.g(clr_b))
+    int b = round(weight_a * color.b(clr_a) + weight_b * color.b(clr_b))
+    int t = min(100, round(100 * (1 - max(alpha_a, alpha_b))))
+    
+    color.rgb(r, g, b, t)
+//}
+
+// ------------------------------------------------------------------------------------
+//    Normal distribution probability mass function. Returns the probability density
+//    of a value from a normal distribution with a given mean and standard deviation.
+//    
+//    Parameters:
+//       value   The value whose probability density we want to return
+//       mean    The mean of the data set
+//       stdev   The standard deviation of the data set
+// ------------------------------------------------------------------------------------
+
+norm_pdf(value, mean, stdev) =>
+//{
+    float result = na
+    float z = (value - mean) / stdev
+    
+    if (abs(z) >= 2 * sqrt(10E11))
+        0
+    else
+	    ((1 / sqrt(2 * math.pi)) * pow(math.e, -(pow(z, 2) / 2))) / 0.4
+//}
+
+// ------------------------------------------------------------------------------------
+//    Set the properties and text for the X-axis label cells in the table.
+//    
+//    Parameters:
+//       column        The column of the X-axis label
+//       label_row     The row of the X-axis label (can be between 0 and (X_AXIS_LABEL_ROWS - 1))
+//       label_text    The label text for the cell
+//       text_halign   The horizontal alignment for the label text in the cell
+//       text_clr      The color to use for the label text
+// ------------------------------------------------------------------------------------
+
+x_axis_label_cell(column, label_row, label_text, text_halign, text_clr) =>
+//{
+    int row = max(int(rows), min(int(rows) + label_row, int(rows) + X_AXIS_LABEL_ROWS - 1))
+    
+    table.cell_set_text(table_id = tbl_hist, column = column, row = row, text = label_text)
+    table.cell_set_text_color(table_id = tbl_hist, column = column, row = row, text_color = text_clr)
+    table.cell_set_text_halign(table_id = tbl_hist, column = column, row = row, text_halign = text_halign)
+    table.cell_set_bgcolor(table_id = tbl_hist, column = column, row = row, bgcolor = clr_text_bg)
+    table.cell_set_height(table_id = tbl_hist, column = column, row = row, height = 0)
+//}
+
+//} Functions
+
+
+
+// ------------------------------------------------------------------------------------
+//    Main code
+// ------------------------------------------------------------------------------------
+//{
+
+// Collect the data point, transform it to the desired form
+float data = na
+
+if (data_transform_method == TRANSFORM_PERC_CHANGE)
+    data := use_log ? log(src / src[1]) : src / src[1] - 1
+else if (data_transform_method == TRANSFORM_DIFF)
+    data := use_log ? log(src - src[1]) : src - src[1]
+else
+    data := use_log ? log(src) : src
+
+// Store the data point in the array, unless it's 'na'
+if (not na(data))
+//{
+    if (not barstate.islast)
+        array.push(data_array, data)
+    else
+    //{
+        if (data > data_max or data < data_min)
+            update_bins := true
+        
+        array.insert(data_array, binary_search(data_array, data), data)
+    //}
+    
+    END_IF
+//}
+// If the data was 'na', count it, so that we can see how many missing data points we found in the data
+else
+//{
+    na_count += 1
+    END_IF
+//}
+
+// Update the data size (number of data points in the data set)
+int data_size = array.size(data_array)
+
+// Calculate probabilities for each bin
+if (barstate.islast)
+//{
+    int bin = na
+    
+    // If this is the first time the script runs on the last bar (or if we get a new 'data_min' or 'data_max' and have to update the bins),
+    // we go through all data points and do the heavy lifting so that when we get new ticks, we only have to update the probability array ('p_array')
+    // 'count_array' and 'sum_array' instead of having to go through this entire process for every single new tick
+    if (update_bins)
+    //{
+        // Reset the flag
+        update_bins := false
+        
+        // Sort the data array in ascending order
+        array.sort(data_array, order.ascending)
+        
+        // Trim data if the user specified it
+        if ((trim_from_top > 0 or trim_from_bottom > 0))
+        //{
+            int elements_from_top = ceil(trim_from_top * data_size)
+            int elements_from_bottom = ceil(trim_from_bottom * data_size)
+            
+            data_array := array.slice(data_array, elements_from_bottom, data_size - elements_from_top - 1)
+            data_size := array.size(data_array)
+        //}
+        
+        // Collect values for 'data_min', 'data_max', 'bid_width'
+        data_min := array.min(data_array)
+        data_max := array.max(data_array)
+        bin_width := (data_max - data_min) / float(bins - 1)
+        
+        // Calculate how much to shift the data to get only positive values
+        zero_point_shift := data_min < 0 ? abs(data_min) : 0
+        
+        // Count how the data points are distributed between the bins and store the sums of the data for each bin
+        float data_point = na
+        
+        for i = 0 to data_size - 1
+        //{
+            data_point := array.get(data_array, i)
+            bin := min(max(0, floor((data_point + zero_point_shift) / bin_width)), bins - 1)
+            
+            array.set(count_array, bin, array.get(count_array, bin) + 1)
+            array.set(sum_array, bin, array.get(sum_array, bin) + data_point)
+        //}
+        
+        // Calculate the mean of the data set
+        data_mean := array.avg(data_array)
+        
+        // Calculate the standard deviation of the data set
+        float dev2 = na
+        
+        sum_of_squares := 0
+        
+        for i = 0 to data_size - 1
+        //{
+            data_point := array.get(data_array, i)
+            dev2 := pow(data_point - data_mean, 2)
+            sum_of_squares += dev2
+        //}
+        
+        data_stdev := sqrt(sum_of_squares / data_size)
+    //}
+    // If we're not updating the bins completely, simply update 'count_array' and 'sum_array', and calculate the new mean and standard deviation
+    else
+    //{
+        // Calculate which bin to update (i.e. which index of the bin arrays to use)
+        bin := min(max(0, floor((data + zero_point_shift) / bin_width)), bins - 1)
+        
+        // Update 'count_array' and 'sum_array'
+        array.set(count_array, bin, array.get(count_array, bin) + 1)
+        array.set(sum_array, bin, array.get(sum_array, bin) + data)
+        
+        // Calculate the mean of the data set
+        data_mean := array.sum(sum_array) / data_size
+        
+        // Update sum of squares
+        sum_of_squares += pow(data - data_mean, 2)
+        
+        // Calculate the standard deviation of the data set
+        data_stdev := sqrt(sum_of_squares / data_size)
+    //}
+    
+    // Update the probabilities for each bin (all the elements in 'p_array')
+    for i = 0 to bins - 1
+        array.set(p_array, i, array.get(count_array, i) / data_size)
+//}
+
+//} Main code
+
+
+
+// ------------------------------------------------------------------------------------
+//    Plotting
+// ------------------------------------------------------------------------------------
+//{
+
+// If this is the first time the script is run, create (and format the base for) all the cells of the table we use to build the histogram
+if (barstate.isfirst)
+//{
+    for row = 0 to int(rows) + X_AXIS_LABEL_ROWS - 1
+    //{
+        for column = 0 to Y_AXIS_LABEL_COLUMNS + bins - 1
+        //{
+            table.cell(
+                 table_id = tbl_hist,
+                 column = column,
+                 row = row,
+                 width = COLUMN_WIDTH,
+                 height = row_height,
+                 text = "x",
+                 text_color = CLR_TRANSP,
+                 text_size = font_size,
+                 bgcolor = clr_unfilled)
+        //}
+    //}
+    
+    // Set up the cells for the X-axis label titles (column 0)
+    x_axis_label_cell(0, 0, data_transform_method == TRANSFORM_PERC_CHANGE ? "%-Change" : "Data", text.align_left, clr_label_title)
+    x_axis_label_cell(0, 1, "Count", text.align_left, clr_label_title)
+    x_axis_label_cell(0, 2, "Probability Mass", text.align_left, clr_label_title)
+    x_axis_label_cell(0, 3, "Cumulative Density", text.align_left, clr_label_title)
+    
+    // Temporary preparation of the X-axis label cells for the first bar on the chart
+    // This state of the table will likely never be seen by the user, but should be there just in case
+    for column = 1 to 1 + bins - 1
+    //{
+        x_axis_label_cell(column, 0, tostring(column + 1), text.align_center, clr_text_fg)
+        x_axis_label_cell(column, 1, tostring(column + 1), text.align_center, clr_text_fg)
+        x_axis_label_cell(column, 2, tostring(column + 1), text.align_center, clr_text_fg)
+        x_axis_label_cell(column, 3, tostring(column + 1), text.align_center, clr_text_fg)
+    //}
+//}
+// If this is the latest bar of the chart (closed bar or live bar), update the histogram
+else if (barstate.islast)
+//{
+    float bin = na
+    float bin_value = na
+    float bin_pd_row = na
+    float bin_norm_pd_row = na
+    
+    color cell_bg_clr = na
+    
+    float pm = na // Probability mass
+    float cd = 0 // Cumulative density
+    
+    float max_pm = array.max(p_array)
+    float norm_pm = na
+    
+    int max_row_index = int(rows) - 1
+    
+    // Go through each column
+    for column = Y_AXIS_LABEL_COLUMNS to Y_AXIS_LABEL_COLUMNS + bins - 1
+    //{
+        bin := column - 1
+        
+        // Update the X-axis labels
+        bin_value := (data_min + bin * bin_width + bin_width / 2) * (data_transform_method == TRANSFORM_PERC_CHANGE ? 100 : 1)
+        
+        pm := array.get(p_array, int(bin))
+        cd += pm
+        
+        x_axis_label_cell(column, 0, tostring(round(bin_value, top_row_precision)) + (data_transform_method == TRANSFORM_PERC_CHANGE ? "%" : ""), text.align_center, bin_value > 0 ? clr_lbl_pos_num : bin_value < 0 ? clr_lbl_neg_num : clr_text_fg)
+        x_axis_label_cell(column, 1, tostring(array.get(count_array, int(bin))), text.align_center, clr_text_fg)
+        x_axis_label_cell(column, 2, tostring(pm * 100, "0.00") + "%", text.align_center, clr_text_fg)
+        x_axis_label_cell(column, 3, tostring(round(cd * 100, 2) == 100 and bin < bins - 1 ? 99.99 : cd * 100, "0.00") + "%", text.align_center, clr_text_fg)
+        
+        // If the box to show the normal distribution is ticked, calculate the normal distribution probability mass
+        // for the data set and fit it to the histogram
+        if (show_norm)
+            norm_pm := norm_pdf(bin_value / (data_transform_method == TRANSFORM_PERC_CHANGE ? 100 : 1), data_mean, data_stdev) * max_pm
+        
+        // Plot part of the distribution (actual and, if applicable, normal) by filling the right cells with the right colors in this column
+        bin_pd_row := min(rows, ceil(rows - (pm / max_pm) * rows))
+        bin_norm_pd_row := min(rows, ceil(rows - (norm_pm / max_pm) * rows))
+        
+        for row = 0 to max_row_index
+        //{
+            if (row >= bin_pd_row or row == max_row_index and pm > 0)
+            //{
+                if (row >= bin_norm_pd_row or row == max_row_index and norm_pm > 0)
+                    cell_bg_clr := blend_colors(clr_norm_bar, clr_distr_bar)
+                else
+                    cell_bg_clr := clr_distr_bar
+            //}
+            else
+            //{
+                if (row >= bin_norm_pd_row or row == max_row_index and norm_pm > 0)
+                    cell_bg_clr := clr_norm_bar
+                else
+                    cell_bg_clr := clr_unfilled
+            //}
+            
+            table.cell_set_bgcolor(table_id = tbl_hist, column = column, row = row, bgcolor = cell_bg_clr)
+        //}
+    //}
+//}
+
+//} Plotting
+
+
+
+// ------------------------------------------------------------------------------------
+//    Data Window
+// ------------------------------------------------------------------------------------
+//{
+
+plotchar(data_size, title = "Data points", char = "", color = na, location = location.top)
+plotchar(na_count, title = "Missing data points", char = "", color = na, location = location.top)
+plotchar(data_mean, title = "Mean", char = "", color = na, location = location.top)
+plotchar(data_stdev, title = "Standard deviation", char = "", color = na, location = location.top)
+
+//} Data Window

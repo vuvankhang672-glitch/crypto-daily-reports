@@ -1,0 +1,140 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © LonesomeTheBlue
+//
+//@version=4
+study("Divergence for many indicator v3", overlay=true, max_bars_back = 4000)
+lb = input(5, title="Left Bars", minval=1)
+rb = input(5, title="Right Bars", minval=1)
+shownum = input(true, title="Show Divergence Number")
+showpivot = input(false, title="Show Pivot Points")
+calcmacd = input(true, title="MACD")
+calcmacda = input(true, title="MACD Histogram")
+calcrsi = input(true, title="RSI")
+calcstoc = input(true, title="Stochastic")
+calccci = input(true, title="CCI")
+calcmom = input(true, title="Momentum")
+calcobv = input(true, title="OBV")
+calcdi = input(true, title="Diosc")
+calcvwmacd = input(true, title="VWmacd")
+calccmf = input(true, title="Chaikin Money Flow")
+tickness = input(2, title = "Line Tickness", minval = 1, maxval = 4)
+
+// RSI
+rsi = rsi(close, 14)
+// MACD
+[macd, signal, deltamacd] = macd(close, 12, 26, 9)
+// Momentum
+moment = mom(close, 10)
+// CCI
+cci = cci(close, 10)
+// OBV
+obv = cum(change(close) > 0 ? volume : change(close) < 0 ? -volume : 0 * volume)
+// Stoch
+stk = sma(stoch(close, high, low, 14), 3)
+// DIOSC
+DI = change(high) - (-change(low))
+trur = rma(tr, 14)
+diosc = fixnan(100 * rma(DI, 14) / trur)
+// volume weighted macd
+maFast = vwma(close, 12)
+maSlow = vwma(close, 26)
+vwmacd = maFast - maSlow
+// Chaikin money flow
+Cmfm = ((close-low) - (high-close)) / (high - low)
+Cmfv = Cmfm * volume
+cmf = sma(Cmfv, 21) / sma(volume,21)
+
+float top = na
+float bot = na
+top := pivothigh(lb, rb)
+bot := pivotlow(lb, rb)
+
+plotshape(top and showpivot, text="[PH]",  style=shape.labeldown, color=color.white, textcolor=color.black, location=location.abovebar, transp=0, offset = -rb)
+plotshape(bot and showpivot, text="[PL]",  style=shape.labeldown, color=color.white, textcolor=color.black, location=location.belowbar, transp=0, offset = -rb)
+
+topc = 0, botc = 0
+topc := top ? lb : nz(topc[1]) + 1
+botc := bot ? lb : nz(botc[1]) + 1
+
+// Negative Divergence (checking possible higher highs(lb=0))
+newtop = pivothigh(lb, 0) // check only left side
+emptyh = true
+if not na(newtop) and newtop > high[topc]   // there must not close price higher than the line between last PH and current high
+    diff = (newtop - high[topc]) / topc
+    hline = newtop - diff                   // virtual line to check there is no close price higher than it
+    for x = 1 to topc -1
+        if close[x] > hline
+            emptyh := false
+            break
+        hline := hline - diff
+else
+    emptyh := false
+    
+negdivergence = 0
+if emptyh and not na(newtop)
+    negdivergence := (calcrsi and rsi[topc] < rsi ? 1 : 0)
+    negdivergence := negdivergence + (calcmacd and macd[topc] > macd ? 1 : 0)
+    negdivergence := negdivergence + (calcmacda and deltamacd[topc] > deltamacd ? 1 : 0)
+    negdivergence := negdivergence + (calcmom and moment[topc] > moment ? 1 : 0)
+    negdivergence := negdivergence + (calccci and cci[topc] > cci ? 1 : 0)
+    negdivergence := negdivergence + (calcobv and obv[topc] > obv ? 1 : 0)
+    negdivergence := negdivergence + (calcstoc and stk[topc] > stk ? 1 : 0)
+    negdivergence := negdivergence + (calcdi and diosc[topc] > diosc ? 1 : 0)
+    negdivergence := negdivergence + (calcvwmacd and vwmacd[topc] > vwmacd ? 1 : 0)
+    negdivergence := negdivergence + (calccmf and cmf[topc] > cmf ? 1 : 0)
+
+newareah = false
+newareah := top ? false : nz(newareah[1], false)
+if negdivergence > 0
+    var line divlh = na
+    var label labh = na
+    if newareah                             // we remove old line until It reaches new pivot point (like animation ;)
+        line.delete(divlh)
+        label.delete(labh)
+    divlh := line.new(bar_index - topc, high[topc], bar_index, high, color = color.red, width = tickness)
+    if shownum
+        labh := label.new(bar_index, na, text=tostring(negdivergence), color= color.red, textcolor = color.white, style=label.style_labeldown, yloc=yloc.abovebar)
+    newareah := true 
+
+// Positive Divergence (checking possible Lower lows(lb=0))
+newbot = pivotlow(lb, 0) // check only left side
+emptyl = true
+if not na(newbot) and newbot < low[botc]    // there must not close price lower than the line between last PL and current low
+    diff = (newbot - low[botc]) / botc
+    lline = newbot - diff                   // virtual line to check there is no close price lower than it
+    for x = 1 to botc -1
+        if close[x] < lline
+            emptyl := false
+            break
+        lline := lline - diff
+else
+    emptyl := false
+    
+posdivergence = 0
+if emptyl and not na(newbot)
+    posdivergence := (calcrsi and rsi[topc] < rsi ? 1 : 0)
+    posdivergence := posdivergence + (calcmacd and macd[topc] < macd ? 1 : 0)
+    posdivergence := posdivergence + (calcmacda and deltamacd[topc] < deltamacd ? 1 : 0)
+    posdivergence := posdivergence + (calcmom and moment[topc] < moment ? 1 : 0)
+    posdivergence := posdivergence + (calccci and cci[topc] < cci ? 1 : 0)
+    posdivergence := posdivergence + (calcobv and obv[topc] < obv ? 1 : 0)
+    posdivergence := posdivergence + (calcstoc and stk[topc] < stk ? 1 : 0)
+    posdivergence := posdivergence + (calcdi and diosc[topc] < diosc ? 1 : 0)
+    posdivergence := posdivergence + (calcvwmacd and vwmacd[topc] < vwmacd ? 1 : 0)
+    posdivergence := posdivergence + (calccmf and cmf[topc] < cmf ? 1 : 0)
+
+newareal = false
+newareal := bot ? false : nz(newareal[1], false)
+if posdivergence > 0
+    var line divl = na
+    var label lab = na
+    if newareal                             // we remove old line until It reaches new pivot point (like animation ;)
+        line.delete(divl)
+        label.delete(lab)
+    divl := line.new(bar_index - botc, low[botc], bar_index, low, color = color.lime, width = tickness)
+    if shownum
+        lab := label.new(bar_index, na, text=tostring(posdivergence), color= color.lime, textcolor = color.black, style=label.style_labelup, yloc=yloc.belowbar)
+    newareal := true
+
+alertcondition(posdivergence > 0, title='Positive Divergence', message='Positive Divergence')
+alertcondition(posdivergence > 0, title='Negative Divergence', message='Negative Divergence')

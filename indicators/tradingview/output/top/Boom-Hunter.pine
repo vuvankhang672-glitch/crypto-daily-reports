@@ -1,0 +1,114 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © veryfid
+
+//@version=4
+
+
+study(title="Boom Hunter", shorttitle="Boom", overlay=false)
+
+//Inputs
+
+//Quotient
+LPPeriod = input(20, title = "Quotient | LPPeriod" , inline = "quotient")
+K1 = input(0.8, title = "K1", inline = "quotient")
+K2 = input(0.4, title = "K2", inline = "quotient")
+
+//Stoch RSI
+smoothK = input(3, "SRSI K", minval=1, inline = "srsi")
+smoothD = input(3, "SRSI D", minval=1, inline = "srsi")
+lengthRSI = input(14, "SRSI Length", minval=1, inline = "srsi2")
+lengthStoch = input(14, "SRSI Length", minval=1, inline = "srsi2")
+src9 = input(close, title="RSI Source", inline = "srsi")
+rsi1 = rsi(src9, lengthRSI)
+k9 = sma(stoch(rsi1, rsi1, rsi1, lengthStoch), smoothK)
+d9 = sma(k9, smoothD)
+
+showsignals = input(defval = true, title = "Show Alerts?")
+
+//EOT
+//Vars
+alpha1 = 0.00 
+HP = 0.00 
+a1 = 0.00 
+b1 = 0.00 
+c1 = 0.00 
+c2 = 0.00 
+c3 = 0.00 
+Filt = 0.00 
+Peak = 0.00
+X = 0.00 
+Quotient1 = 0.00 
+Quotient2 = 0.00
+pi = 2 * asin(1)
+
+//Highpass filter cyclic components
+//whose periods are shorter than 100 bars
+alpha1 := ( cos( .707 * 2 * pi / 100 ) + sin( .707 * 2 * pi / 100 ) - 1 ) / cos( .707 * 2 * pi / 100 ) 
+HP := ( 1 - alpha1 / 2 )*( 1 - alpha1 / 2 )*( close - 2 * nz(close[1]) + nz(close[2]) ) + 2 * ( 1 - alpha1 ) * nz(HP[1])  - ( 1 - alpha1 ) * ( 1 - alpha1 ) * nz(HP[2]) 
+
+//SuperSmoother Filter
+a1 := exp( -1.414 * pi / LPPeriod ) 
+b1 := 2 * a1 * cos( 1.414*pi / LPPeriod ) 
+c2 := b1 
+c3 := -a1 * a1 
+c1 := 1 - c2 - c3 
+Filt := c1 * ( HP + nz(HP[1]) ) / 2 + c2 * nz(Filt[1]) + c3 * nz(Filt[2]) 
+
+//Fast Attack - Slow Decay Algorithm
+Peak := .991 * nz(Peak[1]) 
+if abs( Filt ) > Peak  
+	Peak := abs( Filt ) 
+
+//Normalized Roofing Filter
+if Peak != 0  
+	X := Filt / Peak 
+
+Quotient1 := ( X + K1 ) / ( K1 * X + 1 ) 
+Quotient2 := ( X + K2 ) / ( K2 * X + 1 ) 
+
+long = false
+short = false
+
+long := crossover(Quotient1, -0.25)
+short := crossunder(Quotient2, 0.25)
+line1 = -0.9
+
+//Plot lines
+hline(20, linestyle=hline.style_solid, color=color.new(color.white, 70))
+hline(-40, linestyle=hline.style_solid, color=color.new(color.white, 70))
+hline(-10, linestyle=hline.style_dashed, color=color.new(color.white, 70))
+
+//Plot SRSI
+k99 = k9 - 60
+d99 = d9 - 60 
+plot(k99, "K", color=color.blue, linewidth = 2)
+plot(d99, "D", color=color.yellow, linewidth = 2)
+
+//Plot EOT
+q1 = Quotient1 * 90
+q2 = Quotient2 * 90
+Plot3 =  plot(q1, color=color.blue, linewidth =2, transp=10,title = "Quotient 1")
+Plot4 =  plot(q2, color=color.blue, linewidth =2, transp=10,title = "Quotient 2")
+fill(Plot3, Plot4, color=color.blue, transp=70, title = "Quotient Fill")
+
+//MA
+ema1 = ema(close,30)
+sma10 = sma(close, 10)
+sma30 = sma(close, 30)
+sma200 = sma(close,200)
+ema200 = ema(close,200)
+
+//Conditions
+smacross = crossover(sma10, sma30) and close > sma200 
+dump = k9 < 25 and crossunder(k9,d9) and close > ema1
+entry = crossunder(Quotient2, line1)
+color2 = Quotient1 <= -1 and Quotient2 <= -1
+exit = cross(Quotient1, Quotient2) and close > sma200 and Quotient1 > 0.5
+
+//Signals
+plotshape(showsignals ? dump : na, title="Dump Warning", location=location.bottom, style=shape.triangledown, size=size.tiny, color=color.red, transp=20, text = "Dump")
+plotshape(showsignals ? smacross : na, title="Dip Warning", location=location.bottom, style=shape.triangledown, size=size.tiny, color=color.red, transp=20, text ="dip")
+plotshape(showsignals ? entry : na, title="Entry Point Warning", location=location.top, style=shape.circle, size=size.tiny, color=color.lime, transp=20)
+plotshape(showsignals ? exit : na, title="Exit Warning", location=location.top, style=shape.circle, size=size.tiny, color=color.red, transp=20)
+
+

@@ -1,0 +1,392 @@
+// ─────────────────────────────────────────────────
+// Parabolic Move Detector [AGPro Series]
+//
+// Author  : AGProLabs | AGPro Series
+// Version : 1.5
+//
+// Detects parabolic price acceleration using a single clear metric: the
+// Parabolic Pace. Pace measures how many ATRs price has traveled per bar
+// over a configurable lookback window. When pace exceeds the threshold,
+// the asset is structurally moving parabolically. The tool identifies the
+// start bar, tracks move age, computes a 0-100 Acceleration Score,
+// classifies the lifecycle phase (Accelerating / Peaking / Decelerating /
+// Exhaustion), and contextualizes each move against the asset's own
+// historical parabolic statistics. Calibrated for crypto blow-off-tops,
+// altcoin pumps, memecoin parabolas and high-beta momentum events across
+// all timeframes.
+// ─────────────────────────────────────────────────
+
+//@version=6
+indicator("Parabolic Move Detector [AGPro Series]",
+     shorttitle       = "AG Pro PMD",
+     overlay          = true,
+     max_labels_count = 500,
+     max_boxes_count  = 100,
+     max_lines_count  = 100)
+
+// ─────────────────────────────────────────────────
+// INPUTS
+// ─────────────────────────────────────────────────
+grp1 = "Detection"
+lookback     = input.int(10,  "Pace Lookback (bars)",       minval = 5,  maxval = 50,  group = grp1, tooltip = "Window over which parabolic pace is measured. Shorter = reacts faster, longer = smoother. Default 10 is balanced for most timeframes.")
+paceThresh   = input.float(0.40, "Pace Threshold (ATR/bar)", minval = 0.20, maxval = 2.0, step = 0.05, group = grp1, tooltip = "A move qualifies as parabolic when average ATR/bar over the lookback exceeds this level. 0.40 = roughly 0.40 ATRs per bar sustained. Lower = more detections.")
+minBars      = input.int(3,   "Minimum Move Duration",      minval = 2,  maxval = 20,  group = grp1, tooltip = "Minimum bars the pace condition must sustain before confirmation. Filters single-bar spikes.")
+minMoveAtr   = input.float(2.0, "Minimum Event Size (ATR×)", minval = 0.5, maxval = 10.0, step = 0.1, group = grp1, tooltip = "A completed parabolic event must travel at least this many ATRs from start to peak to count in historical statistics. Filters micro-events.")
+cooldownBars = input.int(5,   "Post-Move Cooldown (bars)",  minval = 2,  maxval = 100, group = grp1, tooltip = "Minimum bars after a completed move before a new parabolic can be detected. Low values (3-5) allow back-to-back parabolic waves; higher values enforce cleaner separation.")
+
+grp2 = "Historical Stats"
+showProjection = input.bool(true, "Show Duration Projection",  group = grp2, tooltip = "Projects a dotted line forward based on the historical average parabolic duration for this asset.")
+projBars       = input.int(25,    "Projection Length (bars)",  minval = 5, maxval = 100, group = grp2, tooltip = "Forward projection length in bars.")
+
+grp3 = "Visuals"
+showZone       = input.bool(true, "Parabolic Zone Background", group = grp3, tooltip = "Gradient background on the active move. Intensity scales with Acceleration Score.")
+showAmbient    = input.bool(false, "Ambient Score Tint",       group = grp3, tooltip = "Subtle tint whenever Acceleration Score is elevated even outside a confirmed phase. Off by default to keep charts clean.")
+showStartLbl   = input.bool(true, "Parabolic Start Label",     group = grp3, tooltip = "Label marking the start bar of a confirmed parabolic move.")
+showExhaustLbl = input.bool(true, "Exhaustion Warning Label",  group = grp3, tooltip = "Label marking the bar where acceleration has structurally collapsed.")
+showPhaseLbl   = input.bool(true, "Phase Transition Labels",   group = grp3, tooltip = "Labels marking transitions to Peaking and Decelerating. Redundant labels within the confluence window are automatically suppressed.")
+
+grp4 = "Style"
+labelSize  = input.string("Normal",    "Label Size",       options = ["Tiny", "Small", "Normal", "Large", "Huge"], group = grp4)
+panelSize  = input.string("Normal",    "Panel Size",       options = ["Tiny", "Small", "Normal", "Large", "Huge"], group = grp4)
+helpSize   = input.string("Normal",    "Help Text Size",   options = ["Tiny", "Small", "Normal", "Large", "Huge"], group = grp4)
+panelLoc   = input.string("Top Right", "Panel Location",   options = ["Top Right", "Top Left", "Middle Right", "Middle Left", "Bottom Right", "Bottom Left"], group = grp4)
+panelTheme = input.string("Dark",      "Panel Theme",      options = ["Dark", "Light"], group = grp4)
+
+grp5 = "Alerts"
+alertOnStart   = input.bool(true, "Alert: Parabolic Start",       group = grp5)
+alertOnPeak    = input.bool(true, "Alert: Peaking Phase Reached", group = grp5)
+alertOnExhaust = input.bool(true, "Alert: Exhaustion Detected",   group = grp5)
+
+// ─────────────────────────────────────────────────
+// AGPro Color Palette
+// ─────────────────────────────────────────────────
+headerBg      = color.rgb(37, 99, 235)
+headerText    = color.rgb(245, 247, 250)
+panelBg       = panelTheme == "Dark" ? color.rgb(15, 23, 42)    : color.rgb(245, 247, 250)
+panelBorder   = panelTheme == "Dark" ? color.rgb(51, 65, 85)    : color.rgb(203, 213, 225)
+panelLabelCol = panelTheme == "Dark" ? color.rgb(148, 163, 184) : color.rgb(71, 85, 105)
+panelValueCol = panelTheme == "Dark" ? color.rgb(226, 232, 240) : color.rgb(15, 23, 42)
+bullColor     = color.rgb(34, 197, 166)
+bearColor     = color.rgb(244, 114, 182)
+neutralColor  = color.rgb(245, 189, 92)
+accentColor   = color.rgb(129, 140, 248)
+
+// ─────────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────────
+f_toSize(s) =>
+    s == "Tiny" ? size.tiny : s == "Small" ? size.small : s == "Large" ? size.large : s == "Huge" ? size.huge : size.normal
+
+f_toPos(loc) =>
+    loc == "Top Right" ? position.top_right : loc == "Top Left" ? position.top_left : loc == "Middle Right" ? position.middle_right : loc == "Middle Left" ? position.middle_left : loc == "Bottom Right" ? position.bottom_right : position.bottom_left
+
+lblSz  = f_toSize(labelSize)
+pnlSz  = f_toSize(panelSize)
+helpSz = f_toSize(helpSize)
+pnlPos = f_toPos(panelLoc)
+
+// ─────────────────────────────────────────────────
+// CORE : PARABOLIC PACE
+// ─────────────────────────────────────────────────
+// Pace = (price move over lookback) / (ATR × lookback)
+// This is literally "how many ATRs per bar is price moving".
+// Positive pace = directional up move. Negative = down move (not tracked as parabolic up-side).
+
+atr14     = ta.atr(14)
+netMove   = close - close[lookback]
+paceRaw   = (atr14 > 0 and lookback > 0) ? netMove / (atr14 * lookback) : 0.0
+paceAbs   = math.abs(paceRaw)
+paceUp    = paceRaw  // signed — used for direction check
+
+// Smoothed pace for stability
+paceSm    = ta.sma(paceRaw, 3)
+
+// Acceleration signal (first derivative of pace) — used for phase transitions
+paceDelta = paceSm - paceSm[3]
+
+// Core detection condition
+rawAccelCond = paceSm > paceThresh and paceUp > 0
+
+// Minimum-duration filter
+var int sustainedAccel = 0
+sustainedAccel := rawAccelCond ? nz(sustainedAccel[1]) + 1 : 0
+baseConfirmed  = sustainedAccel >= minBars
+
+// Cooldown tracking
+var int barsSinceLastEvent = 1000000
+barsSinceLastEvent := nz(barsSinceLastEvent[1]) + 1
+cooldownOk = barsSinceLastEvent >= cooldownBars
+
+accelConfirmed = baseConfirmed and cooldownOk
+
+// ─────────────────────────────────────────────────
+// ACCELERATION SCORE (0-100)
+// ─────────────────────────────────────────────────
+// Score is a direct, transparent function of pace:
+//   pace 0.30  -> ~20
+//   pace 0.60  -> ~40  (threshold default)
+//   pace 0.90  -> ~60
+//   pace 1.20  -> ~80
+//   pace 1.50+ -> 100
+
+paceScore = math.min(100.0, math.max(0.0, paceSm / 1.5 * 100.0))
+
+// Persistence bonus (capped) — rewards sustained upward momentum
+var int posMomentumStreak = 0
+posMomentumStreak := paceUp > 0 ? nz(posMomentumStreak[1]) + 1 : 0
+persistBonus = math.min(10.0, posMomentumStreak / 4.0)
+
+accelScore = math.min(100.0, math.max(0.0, paceScore + persistBonus))
+
+// ─────────────────────────────────────────────────
+// STATE MACHINE
+// ─────────────────────────────────────────────────
+// Phases: 0=Idle, 1=Accelerating, 2=Peaking, 3=Decelerating, 4=Exhaustion
+
+var int   phase          = 0
+var int   startBarIdx    = na
+var float peakScore      = 0.0
+var int   peakBarIdx     = na
+var float startPrice     = na
+var float moveStartPrice = na
+var int   prevPhase      = 0
+var bool  moveValid      = false
+
+phaseChanged = false
+newPhase     = phase
+
+if phase == 0 and accelConfirmed
+    newPhase       := 1
+    startBarIdx    := bar_index - minBars + 1
+    startPrice     := close[minBars - 1]
+    moveStartPrice := low[minBars - 1]
+    peakScore      := accelScore
+    peakBarIdx     := bar_index
+    moveValid      := false
+    phaseChanged   := true
+
+else if phase == 1
+    if accelScore > peakScore
+        peakScore  := accelScore
+        peakBarIdx := bar_index
+    if accelScore < peakScore * 0.80 and accelScore > 25
+        newPhase     := 2
+        phaseChanged := true
+    else if accelScore < peakScore * 0.40
+        newPhase     := 3
+        phaseChanged := true
+
+else if phase == 2
+    if accelScore < peakScore * 0.40
+        newPhase     := 3
+        phaseChanged := true
+    else if accelScore > peakScore
+        peakScore  := accelScore
+        peakBarIdx := bar_index
+
+else if phase == 3
+    // Require at least 6 bars elapsed from start before allowing Exhaustion
+    // This prevents flash transitions on fast moves that haven't fully developed.
+    canExhaust = not na(startBarIdx) and (bar_index - startBarIdx) >= 6
+    if canExhaust and paceDelta < 0 and paceSm < paceThresh * 0.5
+        newPhase     := 4
+        phaseChanged := true
+    else if accelScore < 10 and bar_index - peakBarIdx > 40
+        newPhase     := 0
+        phaseChanged := true
+
+else if phase == 4
+    if bar_index - peakBarIdx > 15 and accelScore < 12
+        newPhase     := 0
+        phaseChanged := true
+
+prevPhase := phase
+phase     := newPhase
+
+// Reset cooldown counter on cycle closure
+if prevPhase > 0 and phase == 0
+    barsSinceLastEvent := 0
+
+// ─────────────────────────────────────────────────
+// MOVE TRACKING (for stats validity)
+// ─────────────────────────────────────────────────
+var float moveHigh    = na
+var float moveLow     = na
+var float atrAtStart  = na
+
+if phase > 0
+    moveHigh := na(moveHigh) ? high : math.max(moveHigh, high)
+    if na(atrAtStart)
+        atrAtStart := atr14
+    if phase >= 2 and not moveValid and not na(moveStartPrice) and atrAtStart > 0
+        moveSize = moveHigh - moveStartPrice
+        if moveSize >= atrAtStart * minMoveAtr
+            moveValid := true
+    if phase >= 3
+        moveLow := na(moveLow) ? low : math.min(moveLow, low)
+
+// ─────────────────────────────────────────────────
+// HISTORICAL STATISTICS
+// ─────────────────────────────────────────────────
+var int   histEvents      = 0
+var float histDurationSum = 0.0
+var float histReversalSum = 0.0
+var float avgDuration     = 0.0
+var float avgReversal     = 0.0
+
+if prevPhase == 4 and phase == 0 and moveValid and not na(startBarIdx) and not na(peakBarIdx) and not na(moveHigh) and not na(moveLow) and moveHigh > 0
+    dur    = peakBarIdx - startBarIdx
+    revPct = (moveHigh - moveLow) / moveHigh * 100.0
+    if dur > 0 and revPct >= 0
+        histEvents      := histEvents + 1
+        histDurationSum := histDurationSum + dur
+        histReversalSum := histReversalSum + revPct
+        avgDuration     := histDurationSum / histEvents
+        avgReversal     := histReversalSum / histEvents
+
+// Reset move trackers when returning to Idle
+if prevPhase > 0 and phase == 0
+    moveHigh       := na
+    moveLow        := na
+    atrAtStart     := na
+    moveStartPrice := na
+
+// ─────────────────────────────────────────────────
+// DERIVED DISPLAY VALUES
+// ─────────────────────────────────────────────────
+barsSinceStart = not na(startBarIdx) and phase > 0 ? bar_index - startBarIdx : 0
+daysSinceStart = barsSinceStart > 0 ? math.round(barsSinceStart * timeframe.in_seconds() / 86400.0 * 100) / 100 : 0.0
+
+phaseStr = phase == 0 ? "Idle" : phase == 1 ? "Accelerating" : phase == 2 ? "Peaking" : phase == 3 ? "Decelerating" : "Exhaustion"
+phaseCol = phase == 0 ? panelLabelCol : phase == 1 ? bullColor : phase == 2 ? accentColor : phase == 3 ? neutralColor : bearColor
+
+moveChangePct = phase > 0 and not na(startPrice) and startPrice > 0 ? (close - startPrice) / startPrice * 100.0 : na
+
+// ─────────────────────────────────────────────────
+// VISUALS : BACKGROUND
+// ─────────────────────────────────────────────────
+zoneAlpha = (showZone and phase > 0 and phase < 4 ? math.max(72, math.round(94 - accelScore * 0.22)) : 100)
+zoneColor = (phase == 1 ? color.new(headerBg, zoneAlpha) : phase == 2 ? color.new(accentColor, zoneAlpha) : phase == 3 ? color.new(neutralColor, zoneAlpha) : na)
+
+ambientAlpha = (showAmbient and phase == 0 and accelScore > 20 ? math.max(90, math.round(97 - accelScore * 0.08)) : 100)
+ambientCol   = (showAmbient and phase == 0 and accelScore > 20 ? color.new(headerBg, ambientAlpha) : na)
+
+finalBg = (phase > 0 and phase < 4 and showZone ? zoneColor : ambientCol)
+bgcolor(finalBg, title = "Parabolic Zone")
+
+// ─────────────────────────────────────────────────
+// LABELS — with confluence suppression
+// ─────────────────────────────────────────────────
+var int lastLabelBar = -1000
+confluenceWin = 3
+
+if showStartLbl and phase == 1 and prevPhase == 0
+    startLow = low[minBars - 1]
+    label.new(startBarIdx, startLow - atr14 * 0.5,
+         text      = "Parabolic Start",
+         style     = label.style_label_up,
+         color     = bullColor,
+         textcolor = color.white,
+         size      = lblSz)
+    lastLabelBar := bar_index
+
+if showPhaseLbl and phaseChanged and phase == 2 and bar_index - lastLabelBar > confluenceWin
+    label.new(bar_index, high + atr14 * 0.3,
+         text      = "Peaking",
+         style     = label.style_label_down,
+         color     = accentColor,
+         textcolor = color.white,
+         size      = lblSz)
+    lastLabelBar := bar_index
+
+if showPhaseLbl and phaseChanged and phase == 3 and bar_index - lastLabelBar > confluenceWin
+    label.new(bar_index, high + atr14 * 0.3,
+         text      = "Decelerating",
+         style     = label.style_label_down,
+         color     = neutralColor,
+         textcolor = color.white,
+         size      = lblSz)
+    lastLabelBar := bar_index
+
+if showExhaustLbl and phaseChanged and phase == 4
+    offsetMult = bar_index - lastLabelBar <= confluenceWin ? 1.2 : 0.5
+    label.new(bar_index, high + atr14 * offsetMult,
+         text      = "Exhaustion",
+         style     = label.style_label_down,
+         color     = bearColor,
+         textcolor = color.white,
+         size      = lblSz)
+    lastLabelBar := bar_index
+
+// ─────────────────────────────────────────────────
+// FUTURE PROJECTION
+// ─────────────────────────────────────────────────
+var line projLine = na
+
+if barstate.islast and showProjection and phase > 0 and phase < 4 and avgDuration > 0 and not na(startBarIdx)
+    line.delete(projLine)
+    remainingBars = math.max(0, math.round(avgDuration) - barsSinceStart)
+    if remainingBars > 0
+        projEnd = bar_index + math.min(projBars, remainingBars)
+        projLine := line.new(bar_index, close, projEnd, close,
+             color  = accentColor,
+             style  = line.style_dotted,
+             width  = 2,
+             extend = extend.none)
+
+// ─────────────────────────────────────────────────
+// PANEL
+// ─────────────────────────────────────────────────
+var table panel = table.new(pnlPos, 2, 10, border_width = 1)
+
+if barstate.islast
+    table.clear(panel, 0, 0, 1, 9)
+
+    table.cell(panel, 0, 0, "AG Pro Parabolic Move Detector",
+         bgcolor     = headerBg,
+         text_color  = headerText,
+         text_size   = pnlSz,
+         text_halign = text.align_center)
+    table.merge_cells(panel, 0, 0, 1, 0)
+
+    table.cell(panel, 0, 1, "Phase",  bgcolor = panelBg, text_color = panelLabelCol, text_size = pnlSz, text_halign = text.align_left)
+    table.cell(panel, 1, 1, phaseStr, bgcolor = panelBg, text_color = phaseCol,      text_size = pnlSz, text_halign = text.align_right)
+
+    scoreColor = accelScore >= 60 ? bearColor : accelScore >= 35 ? neutralColor : accelScore >= 15 ? bullColor : panelValueCol
+    table.cell(panel, 0, 2, "Accel Score", bgcolor = panelBg, text_color = panelLabelCol, text_size = pnlSz, text_halign = text.align_left)
+    table.cell(panel, 1, 2, str.tostring(accelScore, "#.0") + " / 100", bgcolor = panelBg, text_color = scoreColor, text_size = pnlSz, text_halign = text.align_right)
+
+    table.cell(panel, 0, 3, "Pace (ATR/bar)", bgcolor = panelBg, text_color = panelLabelCol, text_size = pnlSz, text_halign = text.align_left)
+    table.cell(panel, 1, 3, str.tostring(paceSm, "#.##"), bgcolor = panelBg, text_color = panelValueCol, text_size = pnlSz, text_halign = text.align_right)
+
+    ageStr = phase > 0 ? str.tostring(barsSinceStart) + " bars / " + str.tostring(daysSinceStart, "#.##") + "d" : "—"
+    table.cell(panel, 0, 4, "Move Age", bgcolor = panelBg, text_color = panelLabelCol, text_size = pnlSz, text_halign = text.align_left)
+    table.cell(panel, 1, 4, ageStr,     bgcolor = panelBg, text_color = panelValueCol, text_size = pnlSz, text_halign = text.align_right)
+
+    moveStr = not na(moveChangePct) ? str.tostring(moveChangePct, "+#.##;-#.##") + " %" : "—"
+    moveCol = na(moveChangePct) ? panelValueCol : moveChangePct >= 0 ? bullColor : bearColor
+    table.cell(panel, 0, 5, "Move Change", bgcolor = panelBg, text_color = panelLabelCol, text_size = pnlSz, text_halign = text.align_left)
+    table.cell(panel, 1, 5, moveStr,       bgcolor = panelBg, text_color = moveCol,       text_size = pnlSz, text_halign = text.align_right)
+
+    peakStr = phase > 0 ? str.tostring(peakScore, "#.0") : "—"
+    table.cell(panel, 0, 6, "Peak Score", bgcolor = panelBg, text_color = panelLabelCol, text_size = pnlSz, text_halign = text.align_left)
+    table.cell(panel, 1, 6, peakStr,      bgcolor = panelBg, text_color = panelValueCol, text_size = pnlSz, text_halign = text.align_right)
+
+    durStr = histEvents > 0 ? str.tostring(avgDuration, "#.0") + " bars" : "n/a"
+    table.cell(panel, 0, 7, "Avg Duration", bgcolor = panelBg, text_color = panelLabelCol, text_size = pnlSz, text_halign = text.align_left)
+    table.cell(panel, 1, 7, durStr,         bgcolor = panelBg, text_color = panelValueCol, text_size = pnlSz, text_halign = text.align_right)
+
+    revStr = histEvents > 0 ? str.tostring(avgReversal, "#.0") + " %" : "n/a"
+    revCol = histEvents > 0 ? bearColor : panelValueCol
+    table.cell(panel, 0, 8, "Avg Reversal", bgcolor = panelBg, text_color = panelLabelCol, text_size = pnlSz, text_halign = text.align_left)
+    table.cell(panel, 1, 8, revStr,         bgcolor = panelBg, text_color = revCol,        text_size = pnlSz, text_halign = text.align_right)
+
+    table.cell(panel, 0, 9, "Historical Events", bgcolor = panelBg, text_color = panelLabelCol, text_size = pnlSz, text_halign = text.align_left)
+    table.cell(panel, 1, 9, str.tostring(histEvents), bgcolor = panelBg, text_color = panelValueCol, text_size = pnlSz, text_halign = text.align_right)
+
+// ─────────────────────────────────────────────────
+// ALERTS
+// ─────────────────────────────────────────────────
+alertcondition(alertOnStart   and phaseChanged and phase == 1, title = "Parabolic Start", message = "Parabolic move detected on {{ticker}} {{interval}} — acceleration confirmed.")
+alertcondition(alertOnPeak    and phaseChanged and phase == 2, title = "Peaking Phase",   message = "Parabolic move entering peaking phase on {{ticker}} {{interval}}.")
+alertcondition(alertOnExhaust and phaseChanged and phase == 4, title = "Exhaustion",      message = "Parabolic move exhaustion detected on {{ticker}} {{interval}}.")

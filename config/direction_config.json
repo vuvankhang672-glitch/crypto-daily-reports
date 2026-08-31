@@ -1,0 +1,21 @@
+{
+  "__meta__": {
+    "version": "2.1",
+    "description": "Direction classifier config - SPEC v2.1"
+  },
+  "thresholds": {
+    "weekly": {"tang": 0.03, "ngang_low": -0.03, "ngang_high": 0.03, "giam": -0.03},
+    "daily": {"tang": 0.03, "ngang_low": -0.03, "ngang_high": 0.03, "giam": -0.03},
+    "4h": {"tang": 0.02, "ngang_low": -0.02, "ngang_high": 0.02, "giam": -0.02}
+  },
+  "training": {
+    "lookahead_days": 5,
+    "min_samples": 50,
+    "cv_folds": 5,
+    "balance_classes": true
+  },
+  "calibration": {
+    "method": "sigmoid",
+    "cv": 3
+  }
+}

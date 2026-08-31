@@ -1,0 +1,47 @@
+// WaveTrend Oscillator with Buy/Sell Signals (by Krypt)
+//
+// based on T/V indicator code by LazyBear
+//
+study(title="WaveTrend Oscillator [Krypt]", shorttitle="WT_Krypt")
+n1 = input(10, "Channel Length")
+n2 = input(21, "Average Length")
+maperiod = input(4, title="SMA Period")
+ob = input(0.7, title="Overbought Level", minval=0.0)
+os = input(-0.7, title="Oversold Level", maxval=-0.0)
+showma = input(true, title="SMA Trendline")
+showhist = input(true, title="Histogram")
+
+// replacing standard 'hlc3' input with a slightly different formula 
+// for better indicator performance on highly volatile charts
+price = 0.25 * log(high) + 0.25 * log(low) + 0.5 * log(close)
+
+esa = ema(price, n1)
+d = ema(abs(price - esa), n1)
+ci = (d == 0) ? 0 : (price - esa) / d
+sig = ema(ci, n2)
+ma = sma(sig, maperiod)
+
+// create plots
+level_ob = sig > ob ? sig : ob
+level_os = sig < os ? sig : os
+
+lineSignal = plot(sig, color=black, style=line, title="Signal")
+plot(showma?ma:na, color=red, style=line, title="SMA")
+
+lineBuyBottom = plot(os, color=orange, transp=100, title="Buy")
+lineSellTop = plot(ob, color=green, transp=100, title="Sell")
+
+lineBuy = plot(series=level_os, color=orange, transp=100, title="Oversold contour")
+lineSell = plot(series=level_ob, color=green, transp=100, title="Overbought contour")
+
+hline(ob, color=green, linestyle=dotted, title="Overbought Level")
+hline(os, color=orange, linestyle=dotted, title="Oversold Level")
+
+fill(plot1=lineBuyBottom, plot2=lineBuy, color=orange, transp=50, title="Oversold area")
+fill(plot1=lineSell, plot2=lineSellTop, color=green, transp=50, title="Overbought area")
+
+plot(showhist ? sig - ma : na, color=sig > ma ? blue : red, style=area, transp=80, title="Histogram")
+
+offset = 0.09
+plot((showma and crossunder(sig, ma) and sig[1] >= ob) ? ma + offset : na, style=circles, color=blue, linewidth=4, title="Tops")
+plot((showma and crossover(sig, ma) and sig[1] <= os) ? ma - offset : na, style=circles, color=red, linewidth=4, title="Bottoms")

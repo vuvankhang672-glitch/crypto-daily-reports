@@ -1,0 +1,135 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © luminaryfi
+
+//@version=4
+study("Portfolio Metrics", precision=4, overlay=false)
+sym = input('SPX', title="benchmark index:", options=['SPX','NDX','DJI'])
+length = input(title="input length:", defval=252)
+type = input('returns', title="returns, log returns, geometric returns", options=["returns",'log','geometric'])
+rf = input('DTB3', title="select risk-free rate:", 
+     options=['DTB3','DGS2','DGS5','DGS10','DGS30'])
+disp = input("all", title="select display:", options=['alpha','beta','correlation','maxdd','maxgn','mean','stdev','variance','all'])
+bmla = security(sym, timeframe.period, close, lookahead=barmerge.lookahead_on)
+rfla = security(rf, timeframe.period, close, lookahead=barmerge.lookahead_on)
+     // SPX = s+p 500
+     // NDX = nasdaq 100
+     // DJI = dow jones 30
+     // DTB3 = 3-month treasury bill: secondary market rate
+     // DGS2 = 2-Year treasury bond: constant maturity rate
+     // DGS5 = 5-Year treasury bond: constant maturity rate
+     // DGS10 = 10-Year treasury bond: constant maturity rate
+     // DGS30 = 30-Year treasury bond: constant maturity rate
+     // beta = portfolio beta or 'β coefficient'
+     // stdev = portfolio standard deviation or 'σ'
+     // variance = portfolio variance or 'σ²'
+
+rtpl = log(close/close[1])
+rtbl = log(bmla/bmla[1])
+rpls = sum(rtpl,length)
+rbls = sum(rtbl,length)
+     // rtpl = portfolio log returns
+     // rtbl = market log returns
+     // rpls = sum of portfolio log returns
+     // rbls = sum of market log returns
+
+
+rtp = type=='returns' ? close/close[1]-1 :
+     type=='log' ? log(close/close[1]) :
+     type=='geometric' ? exp(rpls/rpls[1]): rpls 
+     // portfolio log returns
+     // geometric = exponent of sum of log returns portfolio
+
+rtbi = type=='returns' ? bmla/bmla[1]-1 :
+     type=='log' ? log(bmla/bmla[1]) :
+     type=='geometric' ? exp(rbls/rbls[1]) : rbls
+     // market log returns
+     // geometric = exponent of sum of log returns market
+
+rplo = lowest(rtp,length)
+rbilo = lowest(rtbi,length)
+     // lowest return of portfolio
+     // lowest return of market
+
+rphi = highest(rtp,length)
+rbihi = highest(rtp,length)
+     // highest return of portfolio
+     // highest return of market
+
+rpm = sma(rtp,length)
+rbim = sma(rtbi,length)
+     // mean of portfolio returns
+     // mean of market returns
+
+rpdd = rpm - rplo
+rbdd = rbim - rbilo
+     // mean - lowest of portfolio returns
+     // mean - lowest of market returns
+
+rpmg = rpm - (-rphi)
+rbmg = rbim - (-rbihi)
+     // mean + highest of portfolio returns
+     // mean + highest of market returns
+
+
+psigma = stdev(rtp,length)
+bsigma = stdev(rtbi,length)
+pvar = variance(rtp,length)
+bvar = variance(rtbi,length)
+corr = correlation(rtp,rtbi,length)
+correlation = corr
+     // psigma = portfolio/stock standard deviation
+     // bsigma = benchmark/market standard deviation
+     // pvar = portfolio/stock variance
+     // bvar = benchmark/market variance
+
+
+stdiv = psigma/ bsigma
+beta = corr* stdiv
+rpre = rfla - rtbi
+     // stdiv = portfolio stdev divided by benchmark stdev
+     // beta = correlation of portfolio to benchmark multiplied by stdiv
+     // rpre = 'risk premium'
+
+rskb = beta*rpre
+alphp = rfla - rskb
+alpha = rtp - alphp
+     // rskb = portfolio beta * risk premium
+     // alphp = risk-free lookahead - rskb
+     // alpha = portfolio return - alphp
+
+stdev = psigma
+variance = pvar
+mean = rpm
+maxdd = rpdd
+maxgn = rpmg
+     // variable switch
+
+
+plot(disp=='alpha' or disp=='all'?alpha:na, color=#459915, linewidth=1, title="αp")
+
+plot(disp=='mean' or disp=='all'?mean:na, color=#673ab7, linewidth=1, title="μp")
+
+plot(disp=='maxdd' or disp=='all'?maxdd:na, color=#d32f2f, linewidth=1, title="max.drawdown")
+
+plot(disp=='maxgn' or disp=='all'?maxgn:na, color=#1b5e20, linewidth=1, title="max.gain")
+
+plot(disp=='beta' or disp=='all'?beta:na, color=#2442c1, linewidth=1, title="βp")
+
+plot(disp=='correlation' or disp=='all'?correlation:na, color=#673ab7, linewidth=1, title="ρpm")
+
+plot(disp=='stdev' or disp=='all'?stdev:na, color=#e65100, linewidth=1, title="σp")
+
+plot(disp=='variance' or disp=='all'?variance:na, color=#f57f17, linewidth=1, title="σ²p")
+
+
+
+
+hline(1.250, color=color.white, linestyle=hline.style_dotted, linewidth=1)
+hline(1.000, color=color.white, linestyle=hline.style_dotted, linewidth=1)
+hline(0.750, color=color.white, linestyle=hline.style_dotted, linewidth=1)
+hline(0.500, color=color.white, linestyle=hline.style_dotted, linewidth=1)
+hline(0.250, color=color.white, linestyle=hline.style_dotted, linewidth=1)
+hline(0.000, color=color.white, linestyle=hline.style_dotted, linewidth=1)
+hline(-0.250, color=color.white, linestyle=hline.style_dotted, linewidth=1)
+hline(-0.500, color=color.white, linestyle=hline.style_dotted, linewidth=1)
+

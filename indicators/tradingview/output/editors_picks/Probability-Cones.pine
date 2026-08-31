@@ -1,0 +1,772 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © joebaus
+//@version=5
+
+// ———————————————————— Acknowledgements {
+// - Fortunate, a good friend who helped me significantly start my research.
+// - Telugu Traders Community, for their video on calculating cones.
+// - Savva Shanaev, for his NEDL tutorial on the Laplace distribution. 
+// - JeylaniB, for his Pine Script V5 extension for VS Studio Code.
+// - PineCoders and TradingView, for great Pine documentation and features.
+// }
+
+// ———————————————————— Indicator {
+indicator(
+  shorttitle	    = "Probability Cones", 
+  title     	    = "Probability Cones", 
+  max_lines_count   = 500,
+  max_bars_back     = 5000,
+  overlay   	    = true
+  )
+// }
+
+// ———————————————————— Constants {
+// All tooltip constants are prefixed with "T_".
+T_SRC 		= "The data source to use for calculating the probability cone."
+T_ORIGIN    = "Select the lookback sample method for the cone calculations."
+T_LOOKBACK 	= "The number of bars sampled for the probability calculations."
+T_FORECAST  = "The number of bars to project the probability cones forward."
+T_ANCHOR    = "The number of bars + or - to position the probability cones."
+T_MEAN      = "Select a mean calculation, or use the recommended auto mean."
+T_BARLOCK   = "Keeps the origin stationary at the last bar archor location."
+
+// All group constants are prefixed with "G_".
+G_SETTINGS	= "Cone Settings"
+G_ANCHOR	= "Anchor Settings ⚓"
+G_MEAN	    = "Mean Settings"
+G_CONE1_SETTINGS    = "First Cone's Settings"
+G_CONE2_SETTINGS    = "Second Cone's Settings"
+G_CONE3_SETTINGS    = "Third Cone's Settings"
+
+// Constants for i_distribution
+CALC_STANDARD       = "Standard"
+CALC_LAPLACE        = "Laplace"
+
+// Constants for f_lineStyle()
+LINE_STYLE_SOLID    = "Solid"
+LINE_STYLE_DASHED   = "Dashed"
+LINE_STYLE_DOTTED   = "Dotted"
+
+// Inline constants.
+INLINE_CONE_DEV     = "Cone Deviations"
+INLINE_CONE_STYLE   = "Cone Line Styles"
+INLINE_CONE_COLOR   = "Cone Line Colors"
+INLINE_CONE_WIDTH   = "Cone Line Widths"
+INLINE_FILL_COLOR   = "Fill Color"
+INLINE_FILL_BOOL    = "Fill Bool"
+INLINE_MEAN         = "Mean Settings"
+// }
+
+// ———————————————————— Inputs {
+
+// Here is how the cone variables are written:
+
+// Cone Order:  "first", "second", or "third" cone.
+// Position:    Upper "Up" or lower "Dn" line of the cone.
+// Attribute:   "Color", "Width", etc.
+
+// All inputs prefixed with "i_", all arrays prefixed with "a_".
+
+// ———————————————————— General Settings Inputs {
+i_src	    = input.source(
+  defval    = close, 
+  title     = "Source", 
+  tooltip   = T_SRC, 
+  group     = G_SETTINGS)
+
+i_distribution  = input.string(
+  defval    = CALC_STANDARD, 
+  title     = "Distribution", 
+  options   = [CALC_STANDARD, 
+               CALC_LAPLACE], 
+  tooltip   = T_ORIGIN, 
+  group     = G_SETTINGS) 
+
+i_lookBack  = input.int(
+  defval    = 500, 
+  title     = "Bar Lookback", 
+  minval    = 1, 
+  tooltip   = T_LOOKBACK, 
+  group     = G_SETTINGS)
+
+i_forecast  = input.int(
+  defval    = 30, 
+  title     = "Bar Forecast", 
+  minval    = 1, 
+  tooltip   = T_FORECAST, 
+  group     = G_SETTINGS)
+
+i_fillBool  = input.bool(
+  defval    = true, 
+  title     = "Enable Fills", 
+  group     = G_SETTINGS) 
+// }
+
+// ———————————————————— Anchor Settings {
+i_barLock   = input.bool(
+  defval    = false,
+  title     = "Anchor Cone",
+  tooltip   = T_BARLOCK,
+  group     = G_ANCHOR)
+
+i_originAnchor  = input.int(
+  defval    = 20, 
+  title     = "Bars Back to place cones", 
+  tooltip   = T_ANCHOR, 
+  group     = G_ANCHOR) 
+// }
+
+// ———————————————————— Mean Input Settings {
+i_muBool    = input.bool(
+  defval    = true,
+  title     = "Show Mean",
+  group     = G_MEAN)
+
+i_muColor   = input.color(
+  defval    = color.new(color.orange, 0), 
+  title     = "Color",
+  inline    = INLINE_MEAN,
+  group     = G_MEAN)
+
+i_muWidth   = input.int(
+  defval    = 2, 
+  title     = "Width", 
+  minval    = 1, 
+  maxval    = 4,  
+  group     = G_MEAN) 
+
+i_muLineStyle   = input.string(
+  defval    = LINE_STYLE_DOTTED, 
+  title     = "Line Style", 
+  options   = [LINE_STYLE_SOLID,
+               LINE_STYLE_DASHED,
+               LINE_STYLE_DOTTED],
+  group     = G_MEAN)
+// }
+
+// ———————————————————— First Cone's Input Settings {
+i_firstConeBool = input.bool(
+  defval    = true, 
+  title     = "Show First Cone", 
+  group     = G_CONE1_SETTINGS) 
+
+i_firstUpColor  = input.color(
+  defval    = color.new(color.green, 0), 
+  title     = "Up Cone Color",
+  inline    = INLINE_CONE_COLOR,
+  group     = G_CONE1_SETTINGS) 
+
+i_firstDnColor  = input.color(
+  defval    = color.new(color.green, 0), 
+  title     = "Dn Cone Color",
+  inline    = INLINE_CONE_COLOR,
+  group     = G_CONE1_SETTINGS) 
+
+i_firstUpDev    = input.float(
+  defval 	= 1, 
+  title		= "Deviation",
+  step      = 0.01,
+  inline    = INLINE_CONE_DEV,
+  group		= G_CONE1_SETTINGS)
+
+// Dn cone deviation inputs are positive, and made negative later.
+i_firstDnDev    = input.float(
+  defval 	= 1, 
+  title		= "Deviation",
+  step      = 0.01,
+  inline    = INLINE_CONE_DEV,
+  group		= G_CONE1_SETTINGS)
+
+i_firstUpLineStyle  = input.string(
+  defval    = LINE_STYLE_DOTTED, 
+  title     = "Line Style", 
+  options   = [LINE_STYLE_SOLID,
+               LINE_STYLE_DASHED,
+               LINE_STYLE_DOTTED],
+  inline    = INLINE_CONE_STYLE,
+  group     = G_CONE1_SETTINGS)
+
+i_firstDnLineStyle  = input.string(
+  defval    = LINE_STYLE_DOTTED, 
+  title     = "Line Style", 
+  options   = [LINE_STYLE_SOLID,
+               LINE_STYLE_DASHED,
+               LINE_STYLE_DOTTED],
+  inline    = INLINE_CONE_STYLE,
+  group     = G_CONE1_SETTINGS) 
+
+i_firstUpWidth  = input.int(
+  defval    = 2, 
+  title     = "Cone Width", 
+  minval    = 1, 
+  maxval    = 4,  
+  inline    = INLINE_CONE_WIDTH,
+  group     = G_CONE1_SETTINGS) 
+
+i_firstDnWidth  = input.int(
+  defval    = 2, 
+  title     = "Cone Width", 
+  minval    = 1, 
+  maxval    = 4,  
+  inline    = INLINE_CONE_WIDTH,
+  group     = G_CONE1_SETTINGS) 
+
+i_firstUpFillBool   = input.bool(
+  defval    = true, 
+  title     = "Show Up Fill", 
+  inline    = INLINE_FILL_BOOL,
+  group     = G_CONE1_SETTINGS) 
+
+i_firstDnFillBool   = input.bool(
+  defval    = true, 
+  title     = "Show Dn Fill", 
+  inline    = INLINE_FILL_BOOL,
+  group     = G_CONE1_SETTINGS) 
+
+i_firstUpFill   = input.color(
+  defval    = color.new(color.green, 95), 
+  title     = "Up Fill Color",
+  inline    = INLINE_FILL_COLOR,
+  group     = G_CONE1_SETTINGS) 
+
+i_firstDnFill   = input.color(
+  defval    = color.new(color.green, 95), 
+  title     = "Dn Fill Color",
+  inline    = INLINE_FILL_COLOR,
+  group     = G_CONE1_SETTINGS) 
+// }
+
+// ———————————————————— Second Cone's Style Input Settings {
+i_secondConeBool    = input.bool(
+  defval    = true, 
+  title     = "Show Second Cone", 
+  group     = G_CONE2_SETTINGS) 
+
+i_secondUpColor = input.color(
+  defval    = color.new(color.blue, 0), 
+  title     = "Up Cone Color",
+  inline    = INLINE_CONE_COLOR,
+  group     = G_CONE2_SETTINGS) 
+
+i_secondDnColor = input.color(
+  defval    = color.new(color.blue, 0), 
+  title     = "Dn Cone Color",
+  inline    = INLINE_CONE_COLOR,
+  group     = G_CONE2_SETTINGS) 
+
+i_secondUpDev   = input.float(
+  defval 	= 2, 
+  title		= "Deviation",
+  step      = 0.01,
+  inline    = INLINE_CONE_DEV,
+  group		= G_CONE2_SETTINGS)
+
+// Dn cone deviation inputs are positive, and made negative later.
+i_secondDnDev   = input.float(
+  defval 	= 2, 
+  title		= "Deviation",
+  step      = 0.01,
+  inline    = INLINE_CONE_DEV,
+  group		= G_CONE2_SETTINGS)
+
+i_secondUpLineStyle = input.string(
+  defval    = LINE_STYLE_DOTTED, 
+  title     = "Line Style", 
+  options   = [LINE_STYLE_SOLID,
+               LINE_STYLE_DASHED,
+               LINE_STYLE_DOTTED],
+  inline    = INLINE_CONE_STYLE,
+  group     = G_CONE2_SETTINGS)
+
+i_secondDnLineStyle = input.string(
+  defval    = LINE_STYLE_DOTTED, 
+  title     = "Line Style", 
+  options   = [LINE_STYLE_SOLID,
+               LINE_STYLE_DASHED,
+               LINE_STYLE_DOTTED],
+  inline    = INLINE_CONE_STYLE,
+  group     = G_CONE2_SETTINGS) 
+
+i_secondWidthUp = input.int(
+  defval    = 2, 
+  title     = "Cone Width", 
+  minval    = 1, 
+  maxval    = 4,  
+  inline    = INLINE_CONE_WIDTH,
+  group     = G_CONE2_SETTINGS) 
+
+i_secondDnWidth = input.int(
+  defval    = 2, 
+  title     = "Cone Width", 
+  minval    = 1, 
+  maxval    = 4,  
+  inline    = INLINE_CONE_WIDTH,
+  group     = G_CONE2_SETTINGS) 
+
+i_secondUpFillBool  = input.bool(
+  defval    = true, 
+  title     = "Show Up Fill", 
+  inline    = INLINE_FILL_BOOL,
+  group     = G_CONE2_SETTINGS) 
+
+i_secondDnFillBool  = input.bool(
+  defval    = true, 
+  title     = "Show Dn Fill", 
+  inline    = INLINE_FILL_BOOL,
+  group     = G_CONE2_SETTINGS) 
+
+i_secondUpFill  = input.color(
+  defval    = color.new(color.blue, 95), 
+  title     = "Fill Up Color",
+  inline    = INLINE_FILL_COLOR,
+  group     = G_CONE2_SETTINGS) 
+
+i_secondDnFill  = input.color(
+  defval    = color.new(color.blue, 95), 
+  title     = "Fill Dn Color",
+  inline    = INLINE_FILL_COLOR,
+  group     = G_CONE2_SETTINGS) 
+// }
+
+// ———————————————————— Third Cone's Style Input Settings {
+i_thirdConeBool = input.bool(
+  defval    = true, 
+  title     = "Show Third Cone", 
+  group     = G_CONE3_SETTINGS) 
+
+i_thirdUpColor  = input.color(
+  defval    = color.new(color.red, 0), 
+  title     = "Up Cone Color",
+  inline    = INLINE_CONE_COLOR,
+  group     = G_CONE3_SETTINGS) 
+
+i_thirdDnColor  = input.color(
+  defval    = color.new(color.red, 0), 
+  title     = "Dn Cone Color",
+  inline    = INLINE_CONE_COLOR,
+  group     = G_CONE3_SETTINGS) 
+
+i_thirdUpDev    = input.float(
+  defval 	= 3, 
+  title		= "Deviation",
+  step      = 0.01,
+  inline    = INLINE_CONE_DEV,
+  group		= G_CONE3_SETTINGS)
+
+// Dn cone deviation inputs are positive, made negative later.
+i_thirdDnDev    = input.float(
+  defval 	= 3, 
+  title		= "Deviation",
+  step      = 0.01,
+  inline    = INLINE_CONE_DEV,
+  group		= G_CONE3_SETTINGS)
+
+i_thirdUpLineStyle  = input.string(
+  defval    = LINE_STYLE_DOTTED, 
+  title     = "Line Style", 
+  options   = [LINE_STYLE_SOLID,
+               LINE_STYLE_DASHED,
+               LINE_STYLE_DOTTED],
+  inline    = INLINE_CONE_STYLE,
+  group     = G_CONE3_SETTINGS)
+
+i_thirdDnLineStyle  = input.string(
+  defval    = LINE_STYLE_DOTTED, 
+  title     = "Line Style", 
+  options   = [LINE_STYLE_SOLID,
+               LINE_STYLE_DASHED,
+               LINE_STYLE_DOTTED],
+  inline    = INLINE_CONE_STYLE,
+  group     = G_CONE3_SETTINGS) 
+
+i_thirdUpWidth  = input.int(
+  defval    = 2, 
+  title     = "Cone Width", 
+  minval    = 1, 
+  maxval    = 4,  
+  inline    = INLINE_CONE_WIDTH,
+  group     = G_CONE3_SETTINGS) 
+
+i_thirdDnWidth  = input.int(
+  defval    = 2, 
+  title     = "Cone Width", 
+  minval    = 1, 
+  maxval    = 4,  
+  inline    = INLINE_CONE_WIDTH,
+  group     = G_CONE3_SETTINGS) 
+
+i_thirdUpFillBool   = input.bool(
+  defval    = true, 
+  title     = "Show Up Fill", 
+  inline    = INLINE_FILL_BOOL,
+  group     = G_CONE3_SETTINGS) 
+
+i_thirdDnFillBool   = input.bool(
+  defval    = true, 
+  title     = "Show Dn Fill", 
+  inline    = INLINE_FILL_BOOL,
+  group     = G_CONE3_SETTINGS) 
+
+i_thirdUpFill   = input.color(
+  defval    = color.new(color.red, 95), 
+  title     = "Fill Up Color",
+  inline    = INLINE_FILL_COLOR,
+  group     = G_CONE3_SETTINGS) 
+
+i_thirdDnFill   = input.color(
+  defval    = color.new(color.red, 95), 
+  title     = "Fill Dn Color",
+  inline    = INLINE_FILL_COLOR,
+  group     = G_CONE3_SETTINGS) 
+// }
+
+// }
+
+// ———————————————————— Calculations {
+
+// ———————————————————— Array Index Variables {
+// coneForecast adds 1 to i_forecast.
+// This prevents an array from being a length making the forecast 1 bar short.
+coneForecast = i_forecast + 1
+
+// coneForecastIndex stops repetitition in "for" loops.
+// While i_forecast is equivalent, this variable is explicit for indexing.
+coneForecastIndex = coneForecast - 1
+// }
+
+// ———————————————————— Cone Origin Anchor Variables {
+// Barlock variable
+barLock = ta.valuewhen(barstate.isnew == true, bar_index, 0)
+
+// What bar index to start displaying the cones.
+originAnchor    = switch i_barLock
+    true => bar_index - i_originAnchor - (bar_index - barLock[1] - 1)
+    false => bar_index - i_originAnchor
+
+// Get the equivalent originAnchor value to use as a subscript[] for variables.
+originAnchorSub = switch i_barLock
+    true => i_originAnchor + (bar_index - barLock[1] - 1)
+    false => i_originAnchor
+// }
+
+// ———————————————————— Log Returns Variables {
+logReturns      = math.log(i_src / i_src[1])
+logReturnsMed   = ta.median(logReturns, i_lookBack)
+logReturnsAvg   = ta.sma(logReturns, i_lookBack) 
+logReturnsDev   = ta.stdev(logReturns, i_lookBack)
+// }
+
+// ———————————————————— Laplace Distribution Calculation {
+a_lambda = array.new_float(i_lookBack, na) 
+
+for i = 0 to i_lookBack - 1
+    _lambda = math.abs(logReturns[i] - logReturnsMed)  // Maximum Absolute Deviation
+    array.set(id = a_lambda, index = i, value = _lambda) 
+
+lambda = array.avg(id = a_lambda)
+
+laplaceVar = 2 * math.pow(lambda, 2)
+LaplaceDev = math.sqrt( laplaceVar)
+// }
+
+// ———————————————————— Devation and Mean Switches {
+devSelectUp = switch i_distribution
+    CALC_STANDARD       => logReturnsDev[originAnchorSub]
+    CALC_LAPLACE        => LaplaceDev[originAnchorSub]
+
+devSelectDn = switch i_distribution
+    CALC_STANDARD       => logReturnsDev[originAnchorSub]
+    CALC_LAPLACE        => LaplaceDev[originAnchorSub]
+
+// Based on i_distribution, select the mean.
+meanAuto    = switch i_distribution
+    CALC_STANDARD       => logReturnsAvg[originAnchorSub]
+    CALC_LAPLACE        => logReturnsMed[originAnchorSub] 
+// }
+
+// ———————————————————— a_conePeriod and a_conePeriodSqrt {
+// Holds an increasing int series: 1, 2, 3... up to coneForecast
+// This counts the number of bars to forecast the cones forward.
+a_conePeriod = array.new_int(size = coneForecast, initial_value = na)
+
+// Holds square root of a_conePeriod.
+a_conePeriodSqrt = array.new_float(size = coneForecast, initial_value = na)
+
+for i = 0 to coneForecastIndex
+    
+    int _conePeriod = na
+    _conePeriod  := i + 1
+    array.set(id = a_conePeriod, index = i, value = _conePeriod) 
+    
+    _conePeriodSqrt = math.sqrt(number = _conePeriod)
+    array.set(id = a_conePeriodSqrt, index = i, value = _conePeriodSqrt) 
+// }
+
+// ———————————————————— conePeriod and DevSqrt Arrays {
+a_conePeriodAvg = array.new_float(size = coneForecast, initial_value = na)
+
+// Arrays for the three cones.
+a_firstUpDevSqrt    = array.new_float(size = coneForecast, initial_value = na)
+a_firstDnDevSqrt    = array.new_float(size = coneForecast, initial_value = na)
+
+a_secondUpDevSqrt   = array.new_float(size = coneForecast, initial_value = na)
+a_secondDnDevSqrt   = array.new_float(size = coneForecast, initial_value = na)
+
+a_thirdUpDevSqrt    = array.new_float(size = coneForecast, initial_value = na)
+a_thirdDnDevSqrt    = array.new_float(size = coneForecast, initial_value = na)
+
+for i = 0 to coneForecastIndex
+    // Multiply the stdev of log returns by the sqrt of the cone period.
+
+    _conePeriodAvg = meanAuto * array.get(id = a_conePeriod, index = i)
+    array.set(id = a_conePeriodAvg, index = i, value = _conePeriodAvg) 
+
+    _firstUpDevSqrt = i_firstUpDev * devSelectUp * array.get(id = a_conePeriodSqrt, index = i)
+    array.set(id = a_firstUpDevSqrt,   index = i, value = _firstUpDevSqrt)
+
+    _firstDnDevSqrt = i_firstDnDev * devSelectDn * array.get(id = a_conePeriodSqrt, index = i)
+    array.set(id = a_firstDnDevSqrt,   index = i, value = _firstDnDevSqrt)
+
+    _secondUpDevSqrt = i_secondUpDev * devSelectUp * array.get(id = a_conePeriodSqrt, index = i)
+    array.set(id = a_secondUpDevSqrt,  index = i, value = _secondUpDevSqrt)
+
+    _secondDnDevSqrt = i_secondDnDev * devSelectDn * array.get(id = a_conePeriodSqrt, index = i)
+    array.set(id = a_secondDnDevSqrt,  index = i, value = _secondDnDevSqrt)
+
+    _thirdUpDevSqrt = i_thirdUpDev * devSelectUp * array.get(id = a_conePeriodSqrt, index = i)
+    array.set(id = a_thirdUpDevSqrt,   index = i, value = _thirdUpDevSqrt)
+
+    _thirdDnDevSqrt = i_thirdDnDev * devSelectDn * array.get(id = a_conePeriodSqrt, index = i)
+    array.set(id = a_thirdDnDevSqrt,   index = i, value = _thirdDnDevSqrt)
+// }
+
+// ———————————————————— Percent Arrays {
+a_firstUpPercent    = array.new_float(size = coneForecast, initial_value = na)
+a_firstDnPercent    = array.new_float(size = coneForecast, initial_value = na) 
+
+a_secondUpPercent   = array.new_float(size = coneForecast, initial_value = na)
+a_secondDnPercent   = array.new_float(size = coneForecast, initial_value = na) 
+
+a_thirdUpPercent    = array.new_float(size = coneForecast, initial_value = na)
+a_thirdDnPercent    = array.new_float(size = coneForecast, initial_value = na) 
+
+for i = 0 to coneForecastIndex
+
+    _firstUpPercent =   array.get(id = a_conePeriodAvg, index = i) +
+                      array.get(id = a_firstUpDevSqrt, index = i) 
+    array.set(id = a_firstUpPercent, index = i, value = _firstUpPercent)
+
+    _firstDnPercent =   array.get(id = a_conePeriodAvg, index = i) -
+                      array.get(id = a_firstDnDevSqrt, index = i) 
+    array.set(id = a_firstDnPercent, index = i, value = _firstDnPercent)
+
+    _secondUpPercent =   array.get(id = a_conePeriodAvg, index = i) +
+                      array.get(id = a_secondUpDevSqrt, index = i) 
+    array.set(id = a_secondUpPercent, index = i, value = _secondUpPercent)
+
+    _secondDnPercent =   array.get(id = a_conePeriodAvg, index = i) -
+                      array.get(id = a_secondDnDevSqrt, index = i) 
+    array.set(id = a_secondDnPercent, index = i, value = _secondDnPercent)
+
+    _thirdUpPercent =   array.get(id = a_conePeriodAvg, index = i) +
+                      array.get(id = a_thirdUpDevSqrt, index = i) 
+    array.set(id = a_thirdUpPercent, index = i, value = _thirdUpPercent)
+
+    _thirdDnPercent =   array.get(id = a_conePeriodAvg, index = i) -
+                      array.get(id = a_thirdDnDevSqrt, index = i) 
+    array.set(id = a_thirdDnPercent, index = i, value = _thirdDnPercent)
+// }
+
+// ———————————————————— Cone Value Arrays {
+a_meanValue     = array.new_float(size = coneForecast, initial_value = na)
+
+a_firstUpValue  = array.new_float(size = coneForecast, initial_value = na)
+a_firstDnValue  = array.new_float(size = coneForecast, initial_value = na) 
+
+a_secondUpValue = array.new_float(size = coneForecast, initial_value = na)
+a_secondDnValue = array.new_float(size = coneForecast, initial_value = na) 
+
+a_thirdUpValue  = array.new_float(size = coneForecast, initial_value = na)
+a_thirdDnValue  = array.new_float(size = coneForecast, initial_value = na) 
+
+for i = 0 to coneForecastIndex
+
+    _a_meanValue = i_src[originAnchorSub] * math.exp( array.get(id = a_conePeriodAvg, index = i) )
+    array.set(id = a_meanValue, index = i, value = _a_meanValue) 
+
+    _firstUpConeValue = i_src[originAnchorSub] * math.exp( array.get(id = a_firstUpPercent, index = i) )
+    array.set(id = a_firstUpValue, index = i, value = _firstUpConeValue) 
+    
+    _firstDnConeValue = i_src[originAnchorSub] * math.exp( array.get(id = a_firstDnPercent, index = i) )
+    array.set(id = a_firstDnValue, index = i, value = _firstDnConeValue) 
+
+    _secondUpConeValue = i_src[originAnchorSub] * math.exp( array.get(id = a_secondUpPercent, index = i) )
+    array.set(id = a_secondUpValue, index = i, value = _secondUpConeValue) 
+
+    _secondDnConeValue = i_src[originAnchorSub] * math.exp( array.get(id = a_secondDnPercent, index = i) )
+    array.set(id = a_secondDnValue, index = i, value = _secondDnConeValue) 
+
+    _thirdUpConeValue = i_src[originAnchorSub] * math.exp( array.get(id = a_thirdUpPercent, index = i) )
+    array.set(id = a_thirdUpValue, index = i, value = _thirdUpConeValue) 
+
+    _thirdDnConeValue = i_src[originAnchorSub] * math.exp( array.get(id = a_thirdDnPercent, index = i) )
+    array.set(id = a_thirdDnValue, index = i, value = _thirdDnConeValue) 
+// }
+
+// }
+
+// ———————————————————— Lines and Fills {
+
+// ———————————————————— Draw Functions {
+
+// ———————————————————— Line Style Function {
+f_lineStyle(_lineStyle) =>
+    _output = _lineStyle == LINE_STYLE_SOLID   ? line.style_solid  : 
+              _lineStyle == LINE_STYLE_DASHED  ? line.style_dashed : 
+              _lineStyle == LINE_STYLE_DOTTED  ? line.style_dotted : 
+              na
+    _output
+// }
+
+// ———————————————————— Cone Line Function {
+coneLine(_a_coneValue, _color, _style, _width, _cone_toggle) =>
+
+    // @param _a_coneValue
+    // @param _a_line2 is the second line's array for the fill function.
+    // @param _i_color is the color input for the fill function.
+
+    var _a_coneLine = array.new_line(size = coneForecast, initial_value = na)
+
+    // Once _coneUpLineArray is at _coneForecast size, delete and shift last line.
+
+    // Offset "i" to get the next _a_coneValue to use as y2 in _coneLine.
+    _a_x2Period     = array.new_int(size =  coneForecast, initial_value = na) 
+
+    // If the respective cone and line input toggles are on, display the line.
+    if _cone_toggle == true
+
+        // For loop to generate offset "i" array in _a_x2Period
+        for i = 0 to coneForecastIndex - 1  // Index is one shorter than "i".
+            _x2Period = i + 1               // Create offset index value from "i".
+            array.set(id = _a_x2Period, index = i, value = _x2Period)
+
+        for i = 0 to coneForecastIndex 
+
+            _coneX1  = originAnchor + i
+            _coneX2  = originAnchor + array.get(id = _a_x2Period, index = i)
+
+            line _coneLine = na
+
+            _coneLine   := line.new(
+              x1        = _coneX1, 
+              y1        = array.get(id = _a_coneValue, index = i ), 
+              x2        = _coneX2, 
+              y2        = array.get(id = _a_coneValue, index = array.get(id = _a_x2Period, index = i) ), 
+              xloc      = xloc.bar_index,
+              extend    = extend.none, 
+              color     = _color, 
+              style     = _style, 
+              width     = _width)
+            
+            array.push(id = _a_coneLine, value = _coneLine)
+
+            if array.size(id = _a_coneLine) > coneForecast
+                _ln = array.shift(id = _a_coneLine)
+                line.delete(id = _ln)   
+
+    _a_coneLine
+// }
+
+// ———————————————————— Cone Fill Function {
+f_coneFill(_a_line1, _a_line2, _i_color, _i_fill_bool) =>
+
+    // @param _a_line1 is the first line's array for the fill function.
+    // @param _a_line2 is the second line's array for the fill function.
+    // @param _i_color is the color input for the fill function.
+
+    _a_linefill = array.new_linefill()
+
+    if i_fillBool == true
+        if _i_fill_bool == true
+            for i = 0 to coneForecastIndex
+        
+                line _line1 = na
+                line _line2 = na
+                
+                _line1 := array.get(id = _a_line1, index = i) 
+                _line2 := array.get(id = _a_line2, index = i)
+        
+                _linefill = linefill.new(_line1, _line2, _i_color)
+        
+                array.push(id = _a_linefill, value = _linefill) 
+        
+                if array.size(id = _a_linefill) > coneForecast
+                    _ln = array.shift(id = _a_linefill)
+                    linefill.delete(id = _ln)   
+// }
+
+// }
+
+// ———————————————————— Draw Indicator {
+
+// ———————————————————— Draw Lines {
+meanLineDrawing = coneLine(
+  a_meanValue, 
+  i_muColor, 
+  f_lineStyle(i_muLineStyle), 
+  i_muWidth,
+  i_muBool)
+
+firstUpLine = coneLine(
+  a_firstUpValue, 
+  i_firstUpColor, 
+  f_lineStyle(i_firstUpLineStyle), 
+  i_firstUpWidth,
+  i_firstConeBool)
+
+firstDnLine = coneLine(
+  a_firstDnValue, 
+  i_firstDnColor, 
+  f_lineStyle(i_firstDnLineStyle), 
+  i_firstDnWidth,
+  i_firstConeBool)
+
+secondUpLine = coneLine(
+  a_secondUpValue, 
+  i_secondUpColor, 
+  f_lineStyle(i_secondUpLineStyle), 
+  i_secondWidthUp,
+  i_secondConeBool)
+
+secondDnLine = coneLine(
+  a_secondDnValue, 
+  i_secondDnColor, 
+  f_lineStyle(i_secondDnLineStyle), 
+  i_secondDnWidth,
+  i_secondConeBool)
+
+thirdUpLine = coneLine(
+  a_thirdUpValue, 
+  i_thirdUpColor, 
+  f_lineStyle(i_thirdUpLineStyle), 
+  i_thirdUpWidth,
+  i_thirdConeBool)
+
+thirdDnLine = coneLine(
+  a_thirdDnValue, 
+  i_thirdDnColor, 
+  f_lineStyle(i_thirdDnLineStyle), 
+  i_thirdDnWidth,
+  i_thirdConeBool)
+// }
+
+// ———————————————————— Draw Fills
+f_coneFill(meanLineDrawing, firstUpLine, i_firstUpFill, i_firstUpFillBool)
+f_coneFill(meanLineDrawing, firstDnLine, i_firstDnFill, i_firstDnFillBool)
+f_coneFill(firstUpLine, secondUpLine, i_secondUpFill, i_secondUpFillBool)
+f_coneFill(firstDnLine, secondDnLine, i_secondDnFill, i_secondDnFillBool)
+f_coneFill(secondUpLine, thirdUpLine, i_thirdUpFill, i_thirdUpFillBool)
+f_coneFill(secondDnLine, thirdDnLine, i_thirdDnFill, i_thirdDnFillBool)
+// }
+
+// }

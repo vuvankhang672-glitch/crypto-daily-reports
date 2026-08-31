@@ -1,0 +1,17 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © tvjvzl
+
+//@version=4
+study("Outlier Detector from Detrended Series with N-Sigma Conf. Int.")
+
+lag = input(1)
+source = input(close)
+dif = source - source[lag]
+periods = input(400, title = "Sample size - Back periods for std. deviation estimate") 
+std = stdev(dif, periods)
+plot(sqrt(periods/(periods-1))*(dif/std), color=color.purple, title = "Series")
+hline(+0.0, color=color.black, title = "Zero average")
+N = input(3)
+over = hline(N, color=color.green, linewidth=1, linestyle = hline.style_solid, title = "Upper limit")
+below = hline(-N, color=color.green, linewidth=1, linestyle=hline.style_solid, title = "Lower limit")
+fill(over, below, color=#9915FF, transp=80, title="Background")

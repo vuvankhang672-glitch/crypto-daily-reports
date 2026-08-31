@@ -1,0 +1,36 @@
+//@version=4
+study(title = "Sharktank - Pi Cycle", shorttitle = "🦈 Pi Cycle", overlay = true)
+
+// Inputs
+long_ma_days = input(defval = 350, title = "Long Moving Average")
+short_ma_days = input(defval = 111, title = "Short Moving Average")
+show_mas = input(defval = true, type = input.bool, title = "Show Moving Averages")
+show_normal_ma = input(defval = false, type = input.bool, title = "Show Normal Long Moving Average")
+ 
+// Getting the MA's
+long_ma  = security(syminfo.tickerid, "D", sma(close, long_ma_days) * 2)
+short_ma = security(syminfo.tickerid, "D", sma(close, short_ma_days))
+src = security(syminfo.tickerid, "D", close)
+
+// Calculation for when the MA's might cross
+difference = long_ma - short_ma
+long_increase = long_ma - long_ma[1]
+short_increase = short_ma - short_ma[1]
+difference_increase = long_increase - short_increase
+days_to_cross = difference / difference_increase
+days_to_cross_positive = days_to_cross < 0 ? days_to_cross * -1 : days_to_cross
+
+// Plot when the MA's might cross
+bgcolor(color = barstate.islast ? color.blue : na, offset = round(days_to_cross_positive), transp = 30)
+plotshape(barstate.islast ? close : na, style = shape.labeldown, size = size.normal, text = "Pi Cycle Date", color = color.red, textcolor = color.white, location = location.absolute, offset = round(days_to_cross_positive))
+
+// Plot the MAs
+plot(show_mas ? long_ma : na, color = color.green)
+plot(show_mas ? short_ma : na, color = color.orange)
+
+pi_cycle_top = crossunder(long_ma, short_ma) ? src + (src / 100 * 10) : na
+pi_cycle_down = crossover(long_ma, short_ma) ? src - (src / 100 * 70) : na
+
+// Show the Pi Cycle Top
+plotshape(pi_cycle_top, style = shape.labeldown, size = size.normal, text = "Pi Cycle Top", color = color.red, textcolor = color.white, location = location.absolute)
+bgcolor(crossunder(long_ma, short_ma) ? color.purple : na, transp = 60)

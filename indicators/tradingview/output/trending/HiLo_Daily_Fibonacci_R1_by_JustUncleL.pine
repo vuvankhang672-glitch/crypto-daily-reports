@@ -1,0 +1,91 @@
+//@version=2
+
+study(title="HiLo Daily Fibonacci R1 by JustUncleL", shorttitle="DAYFIBS", overlay=true)
+
+// By: JustUncleL
+// Date: 24-Feb-2017
+// Version: R1
+//
+// Description:
+//   Automatically draw Fibonacci levels based on the previous day's
+//   highest(100%) and lowest(0%) points.
+//   Timeframe is just a text string and is not checked, so needs to be a
+//   valid resolution eg: 60, 120, 240, 360, 480, 720, 1D, 1W, 1M, 2D, 2W, 3M
+//   LEVELS:
+//   - Green = 100% - 200% Levels
+//   - Blue  = 0 - 100% Levels
+//   - Red   = -100% - 0 Levels
+//
+//   Optionally display historical Daily Levels.
+//
+// Refrences:
+//   - Automatic Daily Fibonacci v# by JustUncleL
+//
+// Modifications:
+//   R1 - Original
+//
+
+AutoTimeFrame  = input(false)
+TimeFrame   = input('D',type=string,title="Timeframe For Fibonacci Levels" )
+pivotNow    = input(defval = true, title = "Only show most recent pivot set?", type = bool)
+ofs         = pivotNow ? -9999 : 0
+ext         = pivotNow ? true  : false
+
+// Calculate start point
+pivotTimeFrame = AutoTimeFrame? ismonthly ? '12M' : isweekly ? '3M' : isdaily ? '1M' : isintraday ? interval>=1? 'D' : TimeFrame : TimeFrame : TimeFrame
+
+//
+// Start Fib levels from Previous Day's High and Low 
+H1000 = security(tickerid, pivotTimeFrame, high[1])
+L0000 = security(tickerid, pivotTimeFrame, low[1])
+
+// Get Full range from previous Daily High and Low
+RANGE = H1000-L0000
+Z0000 = L0000
+
+// Calculate higher fib levels
+H1236 = H1000 + RANGE * 0.236
+H1382 = H1000 + RANGE * 0.382
+H1500 = H1000 + RANGE * 0.500
+H1618 = H1000 + RANGE * 0.618
+H1764 = H1000 + RANGE * 0.764
+H2000 = H1000 + RANGE
+
+// Calculate centre fib levels
+Z0236 = Z0000 + RANGE * 0.236
+Z0382 = Z0000 + RANGE * 0.382
+Z0500 = Z0000 + RANGE * 0.500
+Z0618 = Z0000 + RANGE * 0.618
+Z0764 = Z0000 + RANGE * 0.764
+
+// Calculate lower fib levels
+L_236 = L0000 - RANGE * 0.236
+L_382 = L0000 - RANGE * 0.382
+L_500 = L0000 - RANGE * 0.500
+L_618 = L0000 - RANGE * 0.618
+L_764 = L0000 - RANGE * 0.764
+L1000 = L0000 - RANGE
+
+
+plot( Z0236, title="23.6%", color=blue, style=linebr, linewidth=1, transp=40, trackprice = ext,offset=ofs)
+plot( Z0382, title="38.2%", color=blue, style=linebr, linewidth=1, transp=40, trackprice = ext,offset=ofs)
+plot( Z0500, title="50.0%", color=blue, style=linebr, linewidth=2, transp=40, trackprice = ext,offset=ofs)
+plot( Z0618, title="61.8%", color=blue, style=linebr, linewidth=1, transp=40, trackprice = ext,offset=ofs)
+plot( Z0764, title="76.4%", color=blue, style=linebr, linewidth=1, transp=40, trackprice = ext,offset=ofs)
+plot( H1000, title="Daily High 100.0%", color=green, style=linebr, linewidth=4, transp=20, trackprice = ext, offset=ofs)
+plot( L0000, title="Daily Low 0.0%", color=red, style=linebr, linewidth=4, transp=20, trackprice = ext,offset=ofs)
+plot( H1236, title="123.6%", color=green, style=linebr, linewidth=1, transp=40, trackprice = ext,offset=ofs)
+plot( H1382, title="138.2%", color=green, style=linebr, linewidth=1, transp=40, trackprice = ext,offset=ofs)
+plot( H1500, title="150.0%", color=green, style=linebr, linewidth=2, transp=40, trackprice = ext,offset=ofs)
+plot( H1618, title="161.8%", color=green, style=linebr, linewidth=1, transp=40, trackprice = ext,offset=ofs)
+plot( H1764, title="176.4%", color=green, style=linebr, linewidth=1, transp=40, trackprice = ext,offset=ofs)
+plot( H2000, title="200.0%", color=green, style=linebr, linewidth=2, transp=40, trackprice = ext,offset=ofs)
+plot( L_236, title="-23.6%", color=red, style=linebr, linewidth=1, transp=40, trackprice = ext,offset=ofs)
+plot( L_382, title="-38.2%", color=red, style=linebr, linewidth=1, transp=40, trackprice = ext,offset=ofs)
+plot( L_500, title="-50.0%", color=red, style=linebr, linewidth=2, transp=40, trackprice = ext,offset=ofs)
+plot( L_618, title="-61.8%", color=red, style=linebr, linewidth=1, transp=40, trackprice = ext,offset=ofs)
+plot( L_764, title="-76.4%", color=red, style=linebr, linewidth=1, transp=40, trackprice = ext,offset=ofs)
+plot( L1000, title="-100.0%", color=red, style=linebr, linewidth=2, transp=40, trackprice = ext,offset=ofs)
+
+//
+//EOF.

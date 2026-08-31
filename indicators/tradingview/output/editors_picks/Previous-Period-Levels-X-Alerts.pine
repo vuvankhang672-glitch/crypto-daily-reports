@@ -1,0 +1,414 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © JayRogers
+//
+//@version=4
+
+study(title = "Previous Period Levels - X Alerts", shorttitle = "PPL-X", overlay = true, format = format.price)
+
+// Code adapted, and extended from:
+//  - https://www.tradingview.com/pine-script-docs/en/v4/essential/Drawings.html
+//    https://www.tradingview.com/pine-script-docs/en/v4/essential/Drawings.html#examples-of-classic-indicators
+
+////////////////////////////////////////////////////////////////////////////////
+//
+// ====== ABOUT THIS INDICATOR
+//
+//  - A simple but highly customisable display of previous higher time-frame
+//    OHLC values, drawn using line.new and label.new. Nothing fancy yet but...
+//
+//  - Customised resolution input which excludes time frames lower than 1 hour
+//    while extending the common higher reference inputs to include:
+//
+//    • 6, and 12 Hour
+//    • 5 Day
+//    • 3, and 6 Month
+//    • 1 Year
+//
+//  - Alert conditions using an adjustable SMA to help reduce false positive
+//    spam.
+//
+//  - Full visual customisation options for (almost) every aspect, so it can be
+//    tuned to suit most individual preferences.
+//
+//  - In line with the miriad visual customisation options is the ability to
+//    change the display format of the Labels, to show more or less information
+//    and, even disable them altogether.
+//
+// ====== REASON FOR STUDY
+//
+//  - To practice advanced user input option handling to allow for a full visual
+//    customisation experience without stepping outside of, or interfering with,
+//    the intended function of the indicator.
+//
+//  - Provide reasonably clear code commenting and structure in order to be
+//    useful as a potential learning aid for others, and future reference for
+//    myself.
+//
+// ====== DISCLAIMER
+//
+//    Any trade decisions you make are entirely your own responsibility.
+//    I've made an effort to squash all the bugs, but you never know!
+//
+////////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////
+//                            ====== INPUTS ======                            //
+////////////////////////////////////////////////////////////////////////////////
+
+// -- resolution options.
+i_res0 = "1 Hour",      i_res1 = "2 Hour",      i_res2 = "3 Hour"
+i_res3 = "4 Hour",      i_res4 = "6 Hour",      i_res5 = "12 Hour"
+i_res6 = "1 Day",       i_res7 = "5 Day",       i_res8 = "1 Week"
+i_res9 = "1 Month",     i_res10 = "3 Month",    i_res11 = "6 Month"
+i_res12 = "1 Year"
+// -- resolutions dropdown list.
+INP_resolution = input(i_res10,     "Reference Resolution", options = [
+  i_res0, i_res1, i_res2, i_res3,
+  i_res4, i_res5, i_res6, i_res7,
+  i_res8, i_res9, i_res10, i_res11,
+  i_res12
+  ])
+
+// -- alert source options.
+i_alert0 = "DISABLED",  i_alert1 = "Open",      i_alert2 = "High",
+i_alert3 = "Low",       i_alert4 = "Close",     i_alert5 = "HL2",
+i_alert6 = "HLC3",      i_alert7 = "OHLC4"
+// -- alert sources dropdown list.
+INP_alertSource = input(i_alert1,   "Alert SMA",            options = [
+  i_alert0, i_alert1, i_alert2,
+  i_alert3, i_alert4, i_alert5,
+  i_alert6, i_alert7
+  ])
+INP_alertLen    = input(3,          "Alert SMA Smoothing",  type = input.integer, minval = 1)
+
+// -- line inputs visibility
+INP_showOpen    = input(true,       "Show Open",            type = input.bool)
+INP_showHigh    = input(true,       "Show High",            type = input.bool)
+INP_showLow     = input(true,       "Show Low",             type = input.bool)
+INP_showClose   = input(true,       "Show Close",           type = input.bool)
+
+// -- line style options.
+i_line0 = "Solid", i_line1 = "Dotted", i_line2 = "Dashed"
+// -- line styles dropdown list.
+INP_lineStyle   = input(i_line0,    "Line Style",           options = [
+  i_line0, i_line1, i_line2
+  ])
+INP_lineWidth   = input(2,          "Line Thickness",       type = input.integer)
+INP_lineColour  = input(#ffb74d,    "Line Colour",          type = input.color)
+
+// -- label formatting options.
+i_format0 = "DISABLED"
+i_format1 = "1M C"
+i_format2 = "1M C • Price"
+i_format3 = "1M Close"
+i_format4 = "1M Close • Price"
+i_format5 = "1 Month C"
+i_format6 = "1 Month C • Price"
+i_format7 = "1 Month Close"
+i_format8 = "1 Month Close • Price"
+// -- label format dropdown list.
+INP_labelFormat = input(i_format1,  "Label Text Format",    options = [
+  i_format0, i_format1, i_format2,
+  i_format3, i_format4, i_format5,
+  i_format6, i_format7, i_format8
+  ])
+
+// -- string variables for label style options.
+i_label0 = "None", i_label1 = "Up", i_label2 = "Down", i_label3 = "Left"
+i_label4 = "Right", i_label5 = "Center", i_label6 = "Lower Left"
+i_label7 = "Lower Right", i_label8 = "Upper Left", i_label9 ="Upper Right"
+// -- label styles dropdown list.
+INP_labelStyle  = input(i_label4,   "Label Style",          options = [
+  i_label0, i_label1, i_label2,
+  i_label3, i_label4, i_label5,
+  i_label6, i_label7, i_label8,
+  i_label9
+  ])
+// -- label sizes dropdown list.
+INP_labelSize   = input(size.normal,"Label Size",           options = [
+  size.tiny, size.small, size.normal,
+  size.large, size.huge, size.auto
+  ])
+INP_labelColBG  = input(#131722,    "Label Colour",         type = input.color)
+INP_labelColTxt = input(#ffb74d,    "Label Text Colour",    type = input.color)
+
+////////////////////////////////////////////////////////////////////////////////
+//                          ====== FUNCTIONS ======                           //
+////////////////////////////////////////////////////////////////////////////////
+
+f_getResolution() =>
+    // () resolver for custom resolution input selection, converts input to
+    //    useable return string for security, output is also used for less
+    //    verbose label text options.
+    // Dependencies:
+    //  - INP_resolution
+    //  - i_res1, i_res2, i_res3, i_res4, i_res5, i_res6
+    //  - i_res7, i_res8, i_res9, i_res10, i_res11, i_res12
+    //  * i_res0 excluded as it's a token placeholder for default "60"
+    _v      = INP_resolution
+    // we leave 60 (1 hour) out of the challenge sets, as it will be our default
+    _cs0    = _v == i_res1 ? "120" : _v == i_res2 ? "180"  : _v == i_res3 ? "240"  : ""
+    _cs1    = _v == i_res4 ? "360" : _v == i_res5 ? "720"  : _v == i_res6 ? "1D"   : ""
+    _cs2    = _v == i_res7 ? "5D"  : _v == i_res8 ? "1W"   : _v == i_res9 ? "1M"   : ""
+    _cs3    = _v == i_res10 ? "3M" : _v == i_res11 ? "6M"  : _v == i_res12 ? "12M" : ""
+    // return either a valid result from a challenge set, or default to the 60
+    return  =_cs0 != "" ? _cs0 : _cs1 != "" ? _cs1 : _cs2 != "" ? _cs2 : _cs3 != "" ? _cs3 : "60"
+
+f_getAlertSource() =>
+    // () resolver for custom alert SMA source input selection, can return 'na'
+    //    for use as boolean check if "DISABLED" selected, or series.
+    // Dependencies:
+    //  - INP_alertSource
+    //  - i_alert1, i_alert2, i_alert3, i_alert4, i_alert5, i_alert6, i_alert7
+    //  * i_alert0 excluded as it's a token placeholder for "DISABLED"
+    _v      = INP_alertSource
+    // we leave out i_alert0, as 'na' is used in case of "DISABLED" selection
+    _cs0    = _v == i_alert1 ? open  : _v == i_alert2 ? high : _v == i_alert3 ? low  : na
+    _cs1    = _v == i_alert4 ? close : _v == i_alert5 ? hl2  : _v == i_alert6 ? hlc3 : na
+    _cs2    = _v == i_alert7 ? ohlc4 : na
+    // if "DISABLED" selected and no source picked, defaults to na
+    return  = not na(_cs0) ? _cs0 : not na(_cs1) ? _cs1 : not na(_cs2) ? _cs2 : na
+
+f_getLineStyle() =>
+    // () resolver for custom line style input selection, returns a usable
+    //    line style type.
+    // Dependencies:
+    //  - INP_lineStyle
+    //  - i_line1, i_line2
+    //  * i_line0 omitted as we default to "Solid" anyway
+    _v      = INP_lineStyle
+    // assign line style types to more readable, argument friendly variables
+    _solid  = line.style_solid
+    _dotted = line.style_dotted
+    _dashed = line.style_dashed
+    // as we only have a few, we can simply return the direct argument result
+    return  = _v == i_line1 ? _dotted : _v == i_line2 ? _dashed : _solid
+
+f_getLabelStyle() =>
+    // () resolver for custom label style input selection, returns a usable
+    //    label style type.
+    // Dependencies:
+    //  - INP_labelStyle
+    //  - i_label1, i_label2, i_label3, i_label4, i_label5
+    //  - i_label6, i_label7, i_label8, i_label9
+    //  * i_label0 omitted as we default to label.style_none
+    _v      = INP_labelStyle
+    // assign label style types to more readable, argument friendly variables
+    _style0 = label.style_none,             _style1 = label.style_label_up
+    _style2 = label.style_label_down,       _style3 = label.style_label_left
+    _style4 = label.style_label_right,      _style5 = label.style_label_center
+    _style6 = label.style_label_lower_left, _style7 = label.style_label_lower_right
+    _style8 = label.style_label_upper_left, _style9 = label.style_label_upper_right
+    // see if we get a result from the input challenge sets
+    _cs0    = _v == i_label1 ? _style1 : _v == i_label2 ? _style2 : _v == i_label3 ? _style3 : na
+    _cs1    = _v == i_label4 ? _style4 : _v == i_label5 ? _style5 : _v == i_label6 ? _style6 : na
+    _cs2    = _v == i_label7 ? _style7 : _v == i_label8 ? _style8 : _v == i_label9 ? _style9 : na
+    // return result from sets, or default to _style0 (label.style_none)
+    return  = not na(_cs0) ? _cs0 : not na(_cs1) ? _cs1 : not na(_cs2) ? _cs2 : _style0
+
+f_lineSetup(_lineID, _extend) =>
+    // () line properties setup.
+    // Dependencies:
+    //  - INP_lineColour, INP_lineWidth
+    //  - f_getLineStyle()
+    line.set_x2(_lineID, bar_index)
+    if _extend
+        line.set_extend(_lineID, extend.right)
+    else
+        line.set_extend(_lineID, extend.none)
+    line.set_color(_lineID, INP_lineColour)
+    line.set_style(_lineID, f_getLineStyle())
+    line.set_width(_lineID, INP_lineWidth)
+
+f_getLabelText(_series, _textSourceLong, _textSourceShort) =>
+    // () text formatting for label format input selection, returns string
+    // Dependencies:
+    //  - INP_labelFormat, INP_resolution
+    //  - i_format1, i_format2, i_format3, i_format4
+    //  - i_format5, i_format6, i_format7, i_format8
+    //  * i_format0 is omitted here, it is used for boolean check prior to the
+    //    execution of f_labelSetup()
+    //  - f_getResolution()
+    _v              = INP_labelFormat
+    // verbose or shorthand period display text?
+    _periodVerbose  = _v == i_format5 ? true : _v == i_format6 ? true : _v == i_format7 ? true : _v == i_format8 ? true : false
+    // verbose or shorthand source display text?
+    _sourceVerbose  = _v == i_format3 ? true : _v == i_format4 ? true : _v == i_format7 ? true : _v == i_format8 ? true : false
+    // do or do not show price?
+    _priceShow      = _v == i_format2 ? true : _v == i_format4 ? true : _v == i_format6 ? true : _v == i_format8 ? true : false
+    // choose dropdown input text, or use security() compatible shorthand?
+    _periodString   = _periodVerbose ? INP_resolution : f_getResolution()
+    // choose full source name, or shorthand?
+    _sourceString   = _sourceVerbose ? _textSourceLong : _textSourceShort
+    _priceString    = tostring(_series)
+    // concatenate string parts
+    _labelString    = _periodString + " "
+    _labelString    := _labelString + _sourceString + " "
+    if _priceShow
+        _labelString := _labelString + " • " + _priceString
+    return          = _labelString
+
+f_labelSetup(_series, _textSourceLong, _textSourceShort) =>
+    // () label properties setup.
+    // Dependencies:
+    //  - INP_labelColBG, INP_labelColTxt, INP_labelSize
+    //  - f_getLabelText(), f_getLabelStyle()
+    _textString = f_getLabelText(_series, _textSourceLong, _textSourceShort)
+    // collect the style inputs
+    _colour     = INP_labelColBG
+    _style      = f_getLabelStyle()
+    _textColour = INP_labelColTxt
+    _size       = INP_labelSize
+    // print the label
+    label.new(x = bar_index, y = _series, text = _textString, color = _colour, style = _style, textcolor = _textColour, size = _size)
+
+// () security wrapper function
+// we have to use lookahead_on here in order to extend lines properly
+f_timeSeries(_series) => security(syminfo.tickerid,
+  f_getResolution(), _series[1], barmerge.gaps_off, barmerge.lookahead_on)
+
+// () boolean check for drawing
+f_lineShow(_show, _series) => _show and _series[1] != _series
+
+// () boolean check for end of chart line extention
+f_extendBeyond(_opt, _line) => not na(_line) and line.get_x2(_line) != bar_index
+
+////////////////////////////////////////////////////////////////////////////////
+//                  ====== SERIES, LINES and LABELS ======                    //
+////////////////////////////////////////////////////////////////////////////////
+
+// -- OHCL Series setup
+_prevOpen   = f_timeSeries(open)
+_prevHigh   = f_timeSeries(high)
+_prevLow    = f_timeSeries(low)
+_prevClose  = f_timeSeries(close)
+
+// -- OHLC Lines initiation
+var line _openLine      = na
+var line _highLine      = na
+var line _lowLine       = na
+var line _closeLine     = na
+
+// -- OHLC Labels initiation
+var label _openLabel    = na
+var label _highLabel    = na
+var label _lowLabel     = na
+var label _closeLabel   = na
+
+// -- sma for alert filtering
+_alertSMA = sma(f_getAlertSource(), INP_alertLen)
+
+////////////////////////////////////////////////////////////////////////////////
+//                           ====== DRAWING ======                            //
+////////////////////////////////////////////////////////////////////////////////
+
+// line and label for previous Open
+if f_lineShow(INP_showOpen, _prevOpen)
+    // cleanup old lines and labels
+    if barstate.isnew
+        line.delete(_openLine)
+        label.delete(_openLabel)
+    // create new line and adjust settings
+    _openLine := line.new(bar_index, _prevOpen, bar_index, _prevOpen)
+    f_lineSetup(_openLine, false)
+    // create new label if label format input is not set to "DISABLED"
+    if INP_labelFormat != i_format0
+        _openLabel := f_labelSetup(_prevOpen, "Open", "O")
+// line and label for previous High
+if f_lineShow(INP_showHigh, _prevHigh)
+    // cleanup old lines and labels
+    if barstate.isnew
+        line.delete(_highLine)
+        label.delete(_highLabel)
+    // create new line and adjust settings
+    _highLine := line.new(bar_index, _prevHigh, bar_index, _prevHigh)
+    f_lineSetup(_highLine, false)
+    // create new label if label format input is not set to "DISABLED"
+    if INP_labelFormat != i_format0
+        _highLabel := f_labelSetup(_prevHigh, "High", "H")
+// line and label for previous Low
+if f_lineShow(INP_showLow, _prevLow)
+    // cleanup old lines and labels
+    if barstate.isnew
+        line.delete(_lowLine)
+        label.delete(_lowLabel)
+    // create new line and adjust settings
+    _lowLine := line.new(bar_index, _prevLow, bar_index, _prevLow)
+    f_lineSetup(_lowLine, false)
+    // create new label if label format input is not set to "DISABLED"
+    if INP_labelFormat != i_format0
+        _lowLabel := f_labelSetup(_prevLow, "Low", "L")
+// line and label for previous Close
+if f_lineShow(INP_showClose, _prevClose)
+    // cleanup old lines and labels
+    if barstate.isnew
+        line.delete(_closeLine)
+        label.delete(_closeLabel)
+    // create new line and adjust settings
+    _closeLine := line.new(bar_index, _prevClose, bar_index, _prevClose)
+    f_lineSetup(_closeLine, false)
+    // create new label if label format input is not set to "DISABLED"
+    if INP_labelFormat != i_format0
+        _closeLabel := f_labelSetup(_prevClose, "Close", "C")
+
+// extend previous open beyond chart
+if f_extendBeyond(INP_showOpen, _openLine)
+    f_lineSetup(_openLine, true)
+// extend previous high beyond chart
+if f_extendBeyond(INP_showHigh, _highLine)
+    f_lineSetup(_highLine, true)
+// extend previous low beyond chart
+if f_extendBeyond(INP_showLow, _lowLine)
+    f_lineSetup(_lowLine, true)
+// extend previous close beyond chart
+if f_extendBeyond(INP_showClose, _closeLine)
+    f_lineSetup(_closeLine, true)
+
+////////////////////////////////////////////////////////////////////////////////
+//                    ====== ALERTS FUNCTIONALITY ======                      //
+////////////////////////////////////////////////////////////////////////////////
+
+f_crossAlertLabel(_level, _direction) =>
+    _colour = _direction ? color.green : color.red
+    return  = label.new(bar_index, _level, color = _colour, style = label.style_xcross, size = size.tiny)
+
+f_crossUpAlert(_show, _level, _series) =>
+    // () alert cross up condition.
+    // is the level being used? crossed over? yes|no|no
+    _crossed    = _show ? crossover(_series, _level) ? true : false : false
+    // simple filter for eroneous cross alerts at period change
+    _filter     = not change(time(f_getResolution()))
+    // -- Alert Labels initiation and creation
+    var label _upLabel = na
+    if not na(f_getAlertSource()) and _crossed and _filter
+        _upLabel := f_crossAlertLabel(_level, true)
+    return = _crossed
+
+f_crossDownAlert(_show, _level, _series) =>
+    // () alert cross down condition.
+    // is the level being used? crossed under? yes|no|no
+    _crossed    = _show ? crossunder(_series, _level) ? true : false : false
+    // simple filter for eroneous cross alerts at period change
+    _filter     = not change(time(f_getResolution()))
+    // -- Alert Labels initiation and creation
+    var label _downLabel = na
+    if not na(f_getAlertSource()) and _crossed and _filter
+        _downLabel := f_crossAlertLabel(_level, false)
+    return = _crossed
+
+// -- basic plot for alert sma
+plot(_alertSMA) // plot does not get drawn if "na" (disabled option selected)
+
+// -- OHLC Crossover Alert messaging setup
+alertcondition(f_crossUpAlert(INP_showOpen, _prevOpen, _alertSMA),      title = "PPL X-Over Open",      message = "PPL X Alert: SMA crossed over Previous Open Level")
+alertcondition(f_crossUpAlert(INP_showHigh, _prevHigh, _alertSMA),      title = "PPL X-Over High",      message = "PPL X Alert: SMA crossed over Previous High Level")
+alertcondition(f_crossUpAlert(INP_showLow, _prevLow, _alertSMA),        title = "PPL X-Over Low",       message = "PPL X Alert: SMA crossed over Previous Low Level")
+alertcondition(f_crossUpAlert(INP_showClose, _prevClose, _alertSMA),    title = "PPL X-Over Close",     message = "PPL X Alert: SMA crossed over Previous Close Level")
+
+// -- OHLC Crossunder Alert messaging setup
+alertcondition(f_crossDownAlert(INP_showOpen, _prevOpen, _alertSMA),    title = "PPL X-Under Open",     message = "PPL X Alert: SMA crossed under Previous Open Level")
+alertcondition(f_crossDownAlert(INP_showHigh, _prevHigh, _alertSMA),    title = "PPL X-Under High",     message = "PPL X Alert: SMA crossed under Previous High Level")
+alertcondition(f_crossDownAlert(INP_showLow, _prevLow, _alertSMA),      title = "PPL X-Under Low",      message = "PPL X Alert: SMA crossed under Previous Low Level")
+alertcondition(f_crossDownAlert(INP_showClose, _prevClose, _alertSMA),  title = "PPL X-Under Close",    message = "PPL X Alert: SMA crossed under Previous Close Level")
+
+// ====== PEANUT

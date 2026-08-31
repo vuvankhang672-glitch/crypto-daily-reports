@@ -1,0 +1,37 @@
+//@version=3
+study("ma5", overlay=true)
+
+len1 = input(5)
+len2 = input(20)
+len3 = input(60)
+len4 = input(180)
+len5 = input(365)
+
+ma_num = input(0, type=integer, minval=0, maxval=4, title='0:sma 1:ema 2:rma 3:wma 4:vwma')
+
+mma(len) => 
+    ma =close
+    if ma_num == 0
+        ma:=sma(close,len)
+    if ma_num==1
+        ma:=ema(close,len)
+    if ma_num==2
+        ma:=rma(close,len)
+    if ma_num==3
+        ma:=wma(close,len)
+    if ma_num==4
+        ma:=vwma(close,len)
+    ma
+
+ma1 = mma(len1)
+ma2 = mma(len2)
+ma3 = mma(len3)
+ma4 = mma(len4)
+ma5 = mma(len5)
+
+lw = 3
+plot(ma1, color=blue, linewidth=lw)
+plot(ma2, color=red, linewidth=lw)
+plot(ma3, color=green, linewidth=lw)
+plot(ma4, color=purple, linewidth=lw)
+plot(ma5, color=#999900, linewidth=lw)

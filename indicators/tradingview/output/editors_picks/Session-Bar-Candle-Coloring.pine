@@ -1,0 +1,576 @@
+// This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © n00btraders
+
+//@version=6
+indicator(title = "Session Bar/Candle Coloring", shorttitle = "Bar Color", overlay = true, behind_chart = false)
+
+
+
+// ------------------------------ CONSTANTS ------------------------------
+const int       MAX_TRANSPARENCY                          = 100
+
+const string    FIVE_MINUTE_TIMEFRAME                     = "5"
+const string    ONE_MINUTE_TIMEFRAME                      = "1"
+
+const string    INPUT_GROUP_SESSION                       = "User-Defined Session"
+const string    INPUT_GROUP_COLORS                        = "Colors"
+const string    INPUT_GROUP_BARS                          = "Bars / Candles"
+
+const string    CHART_STYLE_BARS                          = "Bars"
+const string    CHART_STYLE_CANDLES                       = "Candles"
+const string    CHART_STYLE_OTHER                         = "Other"
+
+const color     DEFAULT_BULLISH_COLOR                     = color.green
+const color     DEFAULT_BEARISH_COLOR                     = color.red
+const color     DEFAULT_BACKGROUND_COLOR                  = color.new(color.blue, 90)
+
+const string    BAR_OPEN_IN_SESSION                       = "Open"
+const string    BAR_CLOSE_IN_SESSION                      = "Close"
+const string    ALL_INTRABARS_IN_SESSION                  = "Entire Bar"
+const string    ANY_INTRABAR_IN_SESSION                   = "Any 1m Intrabar"
+
+const string    CHART_STYLE_TOOLTIP                       = "Select whether the chart is using\nbars or candlesticks (or neither)\n\n"
+                                                             + "   ├\n   │      ←   bar\n   ┤\n\n\n"
+                                                             + "    │\n    █      ←   candlestick\n    │\n "
+const string    SESSION_TOOLTIP                           = "Define a time window in the selected timezone\n\n"
+                                                             + "Note: the timezone list shows the\nUTC offsets in Standard Time (SDT),\n"
+                                                             + "but Daylight Saving Time (DST) will\nautomatically be applied if necessary\n\n\n"
+                                                             + "Use the individual checkboxes below to select which days to apply the specified time window"
+const string    COLOR_BASED_ON_PREVIOUS_CLOSE_TOOLTIP     = "Enable this option to compare the current bar's\nclose value to the previous bar's close value\n"
+                                                             + "(instead of the current bar's open value)\nfor determining the bullish or bearish state"
+const string    OVERRIDE_BODY_COLOR_TOOLTIP               = "Enable this option to replace the color of the body instead of overlaying the new color on top\n\n"
+                                                             + "Note: the difference will be noticeable when increasing the transparency of the body colors.\n"
+                                                             + "Also, this will only affect Bar or Candle charts\n(no effect for other chart styles)"
+const string    BAR_IN_SESSION_DETERMINATION_TOOLTIP      = "Used to determine if a bar/candle is considered to reside within the user-defined session\n\n\n"
+                                                             + "Bar color will be modified if:\n⸻⸻⸻⸻⸻\n"
+                                                             + "[𝗢𝗽𝗲𝗻]  the opening time of the bar is in session\n\n"
+                                                             + "[𝗖𝗹𝗼𝘀𝗲]  the last tick of the bar is in session\n\n"
+                                                             + "[𝗘𝗻𝘁𝗶𝗿𝗲 𝗕𝗮𝗿]  the entire bar, from open to close,\nis in session\n\n"
+                                                             + "[𝗔𝗻𝘆 𝟭𝗺 𝗜𝗻𝘁𝗿𝗮𝗯𝗮𝗿]  any portion of the bar is in session (open, close, or anything in between)"
+const string    INVERT_SELECTED_BARS_TOOLTIP              = "Enable this option to instead modify the bars\nthat were OUTSIDE of the user-defined session"
+
+
+// @enum  Timezone list from TradingView chart settings.
+enum Timezone
+    UTC                                                   = "UTC"
+    EXCHANGE                                              = "Exchange"
+    HONOLULU                                              = "(UTC-10) Honolulu"
+    ANCHORAGE                                             = "(UTC-9) Anchorage"
+    JUNEAU                                                = "(UTC-9) Juneau"
+    LOS_ANGELES                                           = "(UTC-8) Los Angeles"
+    VANCOUVER                                             = "(UTC-8) Vancouver"
+    DENVER                                                = "(UTC-7) Denver"
+    PHOENIX                                               = "(UTC-7) Phoenix"
+    CHICAGO                                               = "(UTC-6) Chicago"
+    MEXICO_CITY                                           = "(UTC-6) Mexico City"
+    SAN_SALVADOR                                          = "(UTC-6) San Salvador"
+    BOGOTA                                                = "(UTC-5) Bogota"
+    LIMA                                                  = "(UTC-5) Lima"
+    NEW_YORK                                              = "(UTC-5) New York"
+    TORONTO                                               = "(UTC-5) Toronto"
+    CARACAS                                               = "(UTC-4) Caracas"
+    SANTIAGO                                              = "(UTC-4) Santiago"
+    BUENOS_AIRES                                          = "(UTC-3) Buenos Aires"
+    SAO_PAULO                                             = "(UTC-3) Sao Paulo"
+    AZORES                                                = "(UTC-1) Azores"
+    DUBLIN                                                = "(UTC) Dublin"
+    LISBON                                                = "(UTC) Lisbon"
+    LONDON                                                = "(UTC) London"
+    REYKJAVIK                                             = "(UTC) Reykjavik"
+    AMSTERDAM                                             = "(UTC+1) Amsterdam"
+    BELGRADE                                              = "(UTC+1) Belgrade"
+    BERLIN                                                = "(UTC+1) Berlin"
+    BRATISLAVA                                            = "(UTC+1) Bratislava"
+    BRUSSELS                                              = "(UTC+1) Brussels"
+    BUDAPEST                                              = "(UTC+1) Budapest"
+    CASABLANCA                                            = "(UTC+1) Casablanca"
+    COPENHAGEN                                            = "(UTC+1) Copenhagen"
+    LAGOS                                                 = "(UTC+1) Lagos"
+    LUXEMBOURG                                            = "(UTC+1) Luxembourg"
+    MADRID                                                = "(UTC+1) Madrid"
+    MALTA                                                 = "(UTC+1) Malta"
+    OSLO                                                  = "(UTC+1) Oslo"
+    PARIS                                                 = "(UTC+1) Paris"
+    PRAGUE                                                = "(UTC+1) Prague"
+    ROME                                                  = "(UTC+1) Rome"
+    STOCKHOLM                                             = "(UTC+1) Stockholm"
+    TUNIS                                                 = "(UTC+1) Tunis"
+    VIENNA                                                = "(UTC+1) Vienna"
+    WARSAW                                                = "(UTC+1) Warsaw"
+    ZURICH                                                = "(UTC+1) Zurich"
+    ATHENS                                                = "(UTC+2) Athens"
+    BUCHAREST                                             = "(UTC+2) Bucharest"
+    CAIRO                                                 = "(UTC+2) Cairo"
+    HELSINKI                                              = "(UTC+2) Helsinki"
+    JERUSALEM                                             = "(UTC+2) Jerusalem"
+    JOHANNESBURG                                          = "(UTC+2) Johannesburg"
+    NICOSIA                                               = "(UTC+2) Nicosia"
+    RIGA                                                  = "(UTC+2) Riga"
+    TALLINN                                               = "(UTC+2) Tallinn"
+    VILNIUS                                               = "(UTC+2) Vilnius"
+    BAHRAIN                                               = "(UTC+3) Bahrain"
+    ISTANBUL                                              = "(UTC+3) Istanbul"
+    KUWAIT                                                = "(UTC+3) Kuwait"
+    MOSCOW                                                = "(UTC+3) Moscow"
+    NAIROBI                                               = "(UTC+3) Nairobi"
+    QATAR                                                 = "(UTC+3) Qatar"
+    RIYADH                                                = "(UTC+3) Riyadh"
+    TEHRAN                                                = "(UTC+3:30) Tehran"
+    DUBAI                                                 = "(UTC+4) Dubai"
+    MUSCAT                                                = "(UTC+4) Muscat"
+    ASHGABAT                                              = "(UTC+5) Ashgabat"
+    ASTANA                                                = "(UTC+5) Astana"
+    KARACHI                                               = "(UTC+5) Karachi"
+    COLOMBO                                               = "(UTC+5:30) Colombo"
+    KOLKATA                                               = "(UTC+5:30) Kolkata"
+    KATHMANDU                                             = "(UTC+5:45) Kathmandu"
+    DHAKA                                                 = "(UTC+6) Dhaka"
+    YANGON                                                = "(UTC+6:30) Yangon"
+    BANGKOK                                               = "(UTC+7) Bangkok"
+    HO_CHI_MINH                                           = "(UTC+7) Ho Chi Minh"
+    JAKARTA                                               = "(UTC+7) Jakarta"
+    CHONGQING                                             = "(UTC+8) Chongqing"
+    HONG_KONG                                             = "(UTC+8) Hong Kong"
+    KUALA_LUMPUR                                          = "(UTC+8) Kuala Lumpur"
+    MANILA                                                = "(UTC+8) Manila"
+    PERTH                                                 = "(UTC+8) Perth"
+    SHANGHAI                                              = "(UTC+8) Shanghai"
+    SINGAPORE                                             = "(UTC+8) Singapore"
+    TAIPEI                                                = "(UTC+8) Taipei"
+    SEOUL                                                 = "(UTC+9) Seoul"
+    TOKYO                                                 = "(UTC+9) Tokyo"
+    ADELAIDE                                              = "(UTC+9:30) Adelaide"
+    BRISBANE                                              = "(UTC+10) Brisbane"
+    SYDNEY                                                = "(UTC+10) Sydney"
+    NORFOLK_ISLAND                                        = "(UTC+11) Norfolk Island"
+    NEW_ZEALAND                                           = "(UTC+12) New Zealand"
+    CHATHAM_ISLANDS                                       = "(UTC+12:45) Chatham Islands"
+    TOKELAU                                               = "(UTC+13) Tokelau"
+
+// @enum               An enum type for the style of chart being used to display price action.
+// @field BAR          Bar chart.
+// @field CANDLESTICK  Japanese candlestick chart.
+// @field OTHER        Any other chart style besides bar and candlestick.
+enum ChartStyle
+    BAR
+    CANDLESTICK
+    OTHER
+
+// @enum           An enum type representing the bullish or bearish state of a bar/candle.
+// @field BULLISH  A bullish bar.
+// @field BEARISH  A bearish bar.
+// @field NEUTRAL  An indecision bar.
+enum BarDirection
+    BULLISH
+    BEARISH
+    NEUTRAL
+
+
+
+// ------------------------------ INPUTS ------------------------------
+string    chartStyleInput                 = input.string (CHART_STYLE_CANDLES,       "Chart Style",                         inline = "00", options = [CHART_STYLE_BARS, CHART_STYLE_CANDLES, CHART_STYLE_OTHER], tooltip = CHART_STYLE_TOOLTIP)
+
+string    sessionInput                    = input.session("0000-0000",               "Session",                             inline = "01", group = INPUT_GROUP_SESSION, tooltip = SESSION_TOOLTIP)
+Timezone  timezoneInput                   = input.enum   (Timezone.NEW_YORK,         " ",                                   inline = "01", group = INPUT_GROUP_SESSION)
+bool      sundayInput                     = input.bool   (true,                      "Sun ",                                inline = "02", group = INPUT_GROUP_SESSION)
+bool      mondayInput                     = input.bool   (true,                      "Mon ",                                inline = "02", group = INPUT_GROUP_SESSION)
+bool      tuesdayInput                    = input.bool   (true,                      "Tue ",                                inline = "02", group = INPUT_GROUP_SESSION)
+bool      wednesdayInput                  = input.bool   (true,                      "Wed ",                                inline = "02", group = INPUT_GROUP_SESSION)
+bool      thursdayInput                   = input.bool   (true,                      "Thu ",                                inline = "02", group = INPUT_GROUP_SESSION)
+bool      fridayInput                     = input.bool   (true,                      "Fri ",                                inline = "02", group = INPUT_GROUP_SESSION)
+bool      saturdayInput                   = input.bool   (true,                      "Sat",                                 inline = "02", group = INPUT_GROUP_SESSION)
+
+bool      colorBasedOnPreviousCloseInput  = input.bool   (false,                     "Color bars based on previous close",  inline = "03", group = INPUT_GROUP_COLORS, tooltip = COLOR_BASED_ON_PREVIOUS_CLOSE_TOOLTIP)
+bool      enableBodyInput                 = input.bool   (true,                      "Body",                                inline = "04", group = INPUT_GROUP_COLORS)
+color     bullishBodyColorInput           = input.color  (DEFAULT_BULLISH_COLOR,     "       ⇧",                            inline = "04", group = INPUT_GROUP_COLORS)
+color     bearishBodyColorInput           = input.color  (DEFAULT_BEARISH_COLOR,     " ⇩",                                  inline = "04", group = INPUT_GROUP_COLORS)
+color     neutralBodyColorInput           = input.color  (DEFAULT_BULLISH_COLOR,     " ⇆",                                  inline = "04", group = INPUT_GROUP_COLORS)
+bool      enableBorderInput               = input.bool   (true,                      "Borders",                             inline = "05", group = INPUT_GROUP_COLORS)
+color     bullishBorderColorInput         = input.color  (DEFAULT_BULLISH_COLOR,     "     ⇧",                              inline = "05", group = INPUT_GROUP_COLORS)
+color     bearishBorderColorInput         = input.color  (DEFAULT_BEARISH_COLOR,     " ⇩",                                  inline = "05", group = INPUT_GROUP_COLORS)
+color     neutralBorderColorInput         = input.color  (DEFAULT_BULLISH_COLOR,     " ⇆",                                  inline = "05", group = INPUT_GROUP_COLORS)
+bool      enableWickInput                 = input.bool   (true,                      "Wick",                                inline = "06", group = INPUT_GROUP_COLORS)
+color     bullishWickColorInput           = input.color  (DEFAULT_BULLISH_COLOR,     "        ⇧",                           inline = "06", group = INPUT_GROUP_COLORS)
+color     bearishWickColorInput           = input.color  (DEFAULT_BEARISH_COLOR,     " ⇩",                                  inline = "06", group = INPUT_GROUP_COLORS)
+color     neutralWickColorInput           = input.color  (DEFAULT_BULLISH_COLOR,     " ⇆",                                  inline = "06", group = INPUT_GROUP_COLORS)
+bool      enableBackgroundInput           = input.bool   (false,                     "Background",                          inline = "07", group = INPUT_GROUP_COLORS)
+color     bullishBackgroundColorInput     = input.color  (DEFAULT_BACKGROUND_COLOR,  " ⇧",                                  inline = "07", group = INPUT_GROUP_COLORS)
+color     bearishBackgroundColorInput     = input.color  (DEFAULT_BACKGROUND_COLOR,  " ⇩",                                  inline = "07", group = INPUT_GROUP_COLORS)
+color     neutralBackgroundColorInput     = input.color  (DEFAULT_BACKGROUND_COLOR,  " ⇆",                                  inline = "07", group = INPUT_GROUP_COLORS)
+bool      overrideBodyColorInput          = input.bool   (false,                     "Override previous body color",        inline = "08", group = INPUT_GROUP_COLORS, tooltip = OVERRIDE_BODY_COLOR_TOOLTIP)
+
+string    barInSessionDeterminationInput  = input.string (BAR_OPEN_IN_SESSION,       "Portion of bar in session",           inline = "09", group = INPUT_GROUP_BARS, options = [BAR_OPEN_IN_SESSION, BAR_CLOSE_IN_SESSION, ALL_INTRABARS_IN_SESSION, ANY_INTRABAR_IN_SESSION], tooltip = BAR_IN_SESSION_DETERMINATION_TOOLTIP)
+bool      invertSelectedBarsInput         = input.bool   (false,                     "Invert selected bars",                inline = "10", group = INPUT_GROUP_BARS, tooltip = INVERT_SELECTED_BARS_TOOLTIP)
+
+
+
+// ------------------------------ FUNCTIONS ------------------------------
+
+// @type          A custom type representing the new color scheme to use for a bar.
+// @field body    The main bar color.
+// @field border  The border color (candlesticks only).
+// @field wick    The wick color (candlesticks only).
+// @field bg      The background color.
+type BarColorScheme
+    color body
+    color border
+    color wick
+    color bg
+
+
+// @function  Determines the chart style that is being used.
+// @returns   A ChartStyle enum value.
+getChartStyle() =>
+    ChartStyle default = switch chartStyleInput
+        CHART_STYLE_BARS    => ChartStyle.BAR
+        CHART_STYLE_CANDLES => ChartStyle.CANDLESTICK
+        CHART_STYLE_OTHER   => ChartStyle.OTHER
+
+    switch
+        chart.is_standard   => default  // for standard charts, pine script does not provide a way to inspect the exact chart type being used, so just apply the user's choice
+        chart.is_heikinashi => ChartStyle.CANDLESTICK
+        chart.is_renko      => default == ChartStyle.CANDLESTICK ? ChartStyle.CANDLESTICK : ChartStyle.OTHER    // allow candlestick style because it can have a cool nesting effect
+        chart.is_linebreak  => default == ChartStyle.CANDLESTICK ? ChartStyle.CANDLESTICK : ChartStyle.OTHER    // allow candlestick style because it can have a cool nesting effect
+        chart.is_kagi       => default == ChartStyle.BAR         ? ChartStyle.BAR         : ChartStyle.OTHER    // allow bar style because it can have a cool nesting effect
+        chart.is_pnf        => ChartStyle.OTHER
+        chart.is_range      => default                                                                          // Range charts can use either bars or candles, so just apply the user's choice
+        => ChartStyle.OTHER
+
+
+// @function  Validates the indicator settings and creates an error message for invalid inputs.
+//
+// Verifies:
+//     1. At least 1 day of the week is selected for the user-defined session.
+//     2. At least 1 part of a bar/candle will be modified.
+//     3. At least 1 enabled color will not be fully transparent.
+//
+// If any of the above are not true, then the indicator will effectively be disabled because no bar will be modified,
+// therefore an error message is created to avoid potential confusion on why the indicator is not changing any bar colors.
+validateInputs() =>
+    array<bool> selectedDaysOfWeek = array.from(sundayInput, mondayInput, tuesdayInput, wednesdayInput, thursdayInput, fridayInput, saturdayInput)
+    if not array.some(selectedDaysOfWeek)
+        runtime.error("𝗦𝗲𝗹𝗲𝗰𝘁 𝗮𝘁 𝗹𝗲𝗮𝘀𝘁 𝟭 𝗱𝗮𝘆 𝗼𝗳 𝘄𝗲𝗲𝗸")
+
+
+    map<string, bool> enabledColorsMap = map.new<string, bool>()        // key = region of bar to modify,  value = true if enabled in settings
+    map.put(enabledColorsMap, "Body", enableBodyInput)
+    if getChartStyle() == ChartStyle.CANDLESTICK    // only candlestick charts need to validate if borders & wicks are enabled/disabled since they are not applicable to other chart styles
+        map.put(enabledColorsMap, "Borders", enableBorderInput)
+        map.put(enabledColorsMap, "Wick", enableWickInput)
+    map.put(enabledColorsMap, "Background", enableBackgroundInput)
+
+    if not array.some(map.values(enabledColorsMap))
+        runtime.error("𝗧𝗼𝗴𝗴𝗹𝗲 𝗮𝘁 𝗹𝗲𝗮𝘀𝘁 𝟭 𝗼𝗽𝘁𝗶𝗼𝗻 𝗳𝗿𝗼𝗺: " + str.tostring(map.keys(enabledColorsMap)))
+
+
+    map<string, bool> transparentColorsMap = map.new<string, bool>()    // key = region of bar to modify,  value = true if fully transparent colors
+    map.put(transparentColorsMap, "Body",       MAX_TRANSPARENCY == math.min(color.t(bullishBodyColorInput),       color.t(bearishBodyColorInput),       color.t(neutralBodyColorInput)))
+    map.put(transparentColorsMap, "Borders",    MAX_TRANSPARENCY == math.min(color.t(bullishBorderColorInput),     color.t(bearishBorderColorInput),     color.t(neutralBorderColorInput)))
+    map.put(transparentColorsMap, "Wick",       MAX_TRANSPARENCY == math.min(color.t(bullishWickColorInput),       color.t(bearishWickColorInput),       color.t(neutralWickColorInput)))
+    map.put(transparentColorsMap, "Background", MAX_TRANSPARENCY == math.min(color.t(bullishBackgroundColorInput), color.t(bearishBackgroundColorInput), color.t(neutralBackgroundColorInput)))
+
+    // "Body" is allowed to be fully transparent in the following case because the transparent color can still create a visible change in the chart
+    bool barcolorFunctionUtilized = getChartStyle() == ChartStyle.OTHER or overrideBodyColorInput   // `barcolor()` function at the end of the script
+    if barcolorFunctionUtilized
+        map.put(transparentColorsMap, "Body", false)
+
+    for key in transparentColorsMap.keys()
+        if not map.get(enabledColorsMap, key)   // if not applicable to current chart style or explicitly disabled by the user, then its transparency values do not need to be validated
+            map.remove(transparentColorsMap, key)
+
+    if array.every(transparentColorsMap.values())
+        runtime.error("𝗜𝗻𝗰𝗿𝗲𝗮𝘀𝗲 𝗼𝗽𝗮𝗰𝗶𝘁𝘆 𝗼𝗳 𝗮𝗻𝘆 𝗰𝗼𝗹𝗼𝗿 𝗳𝗿𝗼𝗺: " + str.tostring(map.keys(transparentColorsMap)))
+
+
+// @function  Creates a map of the configured color schemes.
+// @returns   A mapping of bar directions to bar color schemes.
+buildColorSchemeMap() =>
+    BarColorScheme bullishColorScheme = BarColorScheme.new(
+       body   = enableBodyInput       ? bullishBodyColorInput       : na,
+       border = enableBorderInput     ? bullishBorderColorInput     : na,
+       wick   = enableWickInput       ? bullishWickColorInput       : na,
+       bg     = enableBackgroundInput ? bullishBackgroundColorInput : na)
+    BarColorScheme bearishColorScheme = BarColorScheme.new(
+       body   = enableBodyInput       ? bearishBodyColorInput       : na,
+       border = enableBorderInput     ? bearishBorderColorInput     : na,
+       wick   = enableWickInput       ? bearishWickColorInput       : na,
+       bg     = enableBackgroundInput ? bearishBackgroundColorInput : na)
+    BarColorScheme neutralColorScheme = BarColorScheme.new(
+       body   = enableBodyInput       ? neutralBodyColorInput       : na,
+       border = enableBorderInput     ? neutralBorderColorInput     : na,
+       wick   = enableWickInput       ? neutralWickColorInput       : na,
+       bg     = enableBackgroundInput ? neutralBackgroundColorInput : na)
+
+    map<BarDirection, BarColorScheme> colorSchemeMap = map.new<BarDirection, BarColorScheme>()
+    map.put(colorSchemeMap, BarDirection.BULLISH, bullishColorScheme)
+    map.put(colorSchemeMap, BarDirection.BEARISH, bearishColorScheme)
+    map.put(colorSchemeMap, BarDirection.NEUTRAL, neutralColorScheme)
+    colorSchemeMap
+
+
+// @function       Builds the session string to be used for verifying if a bar is within the user-defined session.
+// @param session  (simple string) Session input string in "hhmm-hhmm" format.
+// @param sun      (simple bool) Whether the session is valid on Sundays.
+// @param mon      (simple bool) Whether the session is valid on Mondays.
+// @param tue      (simple bool) Whether the session is valid on Tuesdays.
+// @param wed      (simple bool) Whether the session is valid on Wednesdays.
+// @param thu      (simple bool) Whether the session is valid on Thursdays.
+// @param fri      (simple bool) Whether the session is valid on Fridays.
+// @param sat      (simple bool) Whether the session is valid on Saturdays.
+// @returns        String representing the user-defined session.
+buildUserDefinedSession(simple string session, simple bool sun, simple bool mon, simple bool tue, simple bool wed, simple bool thu, simple bool fri, simple bool sat) =>
+    string sessionStart = str.substring(session, 0, 4)
+    string sessionEnd = str.substring(session, 5, 9)
+
+    array<int> days = array.new<int>()
+    if sun
+        days.push(dayofweek.sunday)
+    if mon
+        days.push(dayofweek.monday)
+    if tue
+        days.push(dayofweek.tuesday)
+    if wed
+        days.push(dayofweek.wednesday)
+    if thu
+        days.push(dayofweek.thursday)
+    if fri
+        days.push(dayofweek.friday)
+    if sat
+        days.push(dayofweek.saturday)
+
+    str.format("{0}-{1}:{2}", sessionStart, sessionEnd, days.join(""))
+
+
+// @function       Determines the lower timeframe that should be used to request intrabar data.
+// @param session  (simple string) Session input string in "hhmm-hhmm" format.
+// @returns        The timeframe to use for `request.security_lower_tf()`.
+getIntrabarTimeframe(simple string session) =>
+    string sessionStartMinuteLastDigit = str.substring(session, 3, 4)
+    string sessionEndMinuteLastDigit = str.substring(session, 8, 9)
+
+    bool sessionMultipleOf5 = (sessionStartMinuteLastDigit == "0" or sessionStartMinuteLastDigit == "5") and (sessionEndMinuteLastDigit == "0" or sessionEndMinuteLastDigit == "5")
+    bool timeframeMultipleOf5 = timeframe.in_seconds(timeframe.period) % timeframe.in_seconds(FIVE_MINUTE_TIMEFRAME) == 0
+
+    // if possible, use the 5-minute timeframe over the 1-minute timeframe because it will allow more bars on the chart to be covered
+    string intrabarTimeframe = sessionMultipleOf5 and timeframeMultipleOf5 ? FIVE_MINUTE_TIMEFRAME : ONE_MINUTE_TIMEFRAME
+
+    // requested lower timeframe cannot be a higher resolution than the current timeframe
+    timeframe.in_seconds(timeframe.period) <= timeframe.in_seconds(intrabarTimeframe) ? timeframe.period : intrabarTimeframe
+
+
+// @function        Used to produce an IANA time zone database name that can be passed as a `timezone` parameter.
+// @param timezone  (simple Timezone) The user-selected timezone.
+// @returns         IANA time zone database name.
+getTimezoneName(simple Timezone timezone) =>
+    switch timezone
+        Timezone.UTC             => "UTC"
+        Timezone.EXCHANGE        => syminfo.timezone
+        Timezone.HONOLULU        => "Pacific/Honolulu"
+        Timezone.ANCHORAGE       => "America/Anchorage"
+        Timezone.JUNEAU          => "America/Juneau"
+        Timezone.LOS_ANGELES     => "America/Los_Angeles"
+        Timezone.VANCOUVER       => "America/Vancouver"
+        Timezone.DENVER          => "America/Denver"
+        Timezone.PHOENIX         => "America/Phoenix"
+        Timezone.CHICAGO         => "America/Chicago"
+        Timezone.MEXICO_CITY     => "America/Mexico_City"
+        Timezone.SAN_SALVADOR    => "America/El_Salvador"
+        Timezone.BOGOTA          => "America/Bogota"
+        Timezone.LIMA            => "America/Lima"
+        Timezone.NEW_YORK        => "America/New_York"
+        Timezone.TORONTO         => "America/Toronto"
+        Timezone.CARACAS         => "America/Caracas"
+        Timezone.SANTIAGO        => "America/Santiago"
+        Timezone.BUENOS_AIRES    => "America/Argentina/Buenos_Aires"
+        Timezone.SAO_PAULO       => "America/Sao_Paulo"
+        Timezone.AZORES          => "Atlantic/Azores"
+        Timezone.DUBLIN          => "Europe/Dublin"
+        Timezone.LISBON          => "Europe/Lisbon"
+        Timezone.LONDON          => "Europe/London"
+        Timezone.REYKJAVIK       => "Atlantic/Reykjavik"
+        Timezone.AMSTERDAM       => "Europe/Amsterdam"
+        Timezone.BELGRADE        => "Europe/Belgrade"
+        Timezone.BERLIN          => "Europe/Berlin"
+        Timezone.BRATISLAVA      => "Europe/Bratislava"
+        Timezone.BRUSSELS        => "Europe/Brussels"
+        Timezone.BUDAPEST        => "Europe/Budapest"
+        Timezone.CASABLANCA      => "Africa/Casablanca"
+        Timezone.COPENHAGEN      => "Europe/Copenhagen"
+        Timezone.LAGOS           => "Africa/Lagos"
+        Timezone.LUXEMBOURG      => "Europe/Luxembourg"
+        Timezone.MADRID          => "Europe/Madrid"
+        Timezone.MALTA           => "Europe/Malta"
+        Timezone.OSLO            => "Europe/Oslo"
+        Timezone.PARIS           => "Europe/Paris"
+        Timezone.PRAGUE          => "Europe/Prague"
+        Timezone.ROME            => "Europe/Rome"
+        Timezone.STOCKHOLM       => "Europe/Stockholm"
+        Timezone.TUNIS           => "Africa/Tunis"
+        Timezone.VIENNA          => "Europe/Vienna"
+        Timezone.WARSAW          => "Europe/Warsaw"
+        Timezone.ZURICH          => "Europe/Zurich"
+        Timezone.ATHENS          => "Europe/Athens"
+        Timezone.BUCHAREST       => "Europe/Bucharest"
+        Timezone.CAIRO           => "Africa/Cairo"
+        Timezone.HELSINKI        => "Europe/Helsinki"
+        Timezone.JERUSALEM       => "Asia/Jerusalem"
+        Timezone.JOHANNESBURG    => "Africa/Johannesburg"
+        Timezone.NICOSIA         => "Asia/Nicosia"
+        Timezone.RIGA            => "Europe/Riga"
+        Timezone.TALLINN         => "Europe/Tallinn"
+        Timezone.VILNIUS         => "Europe/Vilnius"
+        Timezone.BAHRAIN         => "Asia/Bahrain"
+        Timezone.ISTANBUL        => "Europe/Istanbul"
+        Timezone.KUWAIT          => "Asia/Kuwait"
+        Timezone.MOSCOW          => "Europe/Moscow"
+        Timezone.NAIROBI         => "Africa/Nairobi"
+        Timezone.QATAR           => "Asia/Qatar"
+        Timezone.RIYADH          => "Asia/Riyadh"
+        Timezone.TEHRAN          => "Asia/Tehran"
+        Timezone.DUBAI           => "Asia/Dubai"
+        Timezone.MUSCAT          => "Asia/Muscat"
+        Timezone.ASHGABAT        => "Asia/Ashgabat"
+        Timezone.ASTANA          => "Asia/Almaty"
+        Timezone.KARACHI         => "Asia/Karachi"
+        Timezone.COLOMBO         => "Asia/Colombo"
+        Timezone.KOLKATA         => "Asia/Kolkata"
+        Timezone.KATHMANDU       => "Asia/Kathmandu"
+        Timezone.DHAKA           => "Asia/Dhaka"
+        Timezone.YANGON          => "Asia/Yangon"
+        Timezone.BANGKOK         => "Asia/Bangkok"
+        Timezone.HO_CHI_MINH     => "Asia/Ho_Chi_Minh"
+        Timezone.JAKARTA         => "Asia/Jakarta"
+        Timezone.CHONGQING       => "Asia/Chongqing"
+        Timezone.HONG_KONG       => "Asia/Hong_Kong"
+        Timezone.KUALA_LUMPUR    => "Asia/Kuala_Lumpur"
+        Timezone.MANILA          => "Asia/Manila"
+        Timezone.PERTH           => "Australia/Perth"
+        Timezone.SHANGHAI        => "Asia/Shanghai"
+        Timezone.SINGAPORE       => "Asia/Singapore"
+        Timezone.TAIPEI          => "Asia/Taipei"
+        Timezone.SEOUL           => "Asia/Seoul"
+        Timezone.TOKYO           => "Asia/Tokyo"
+        Timezone.ADELAIDE        => "Australia/Adelaide"
+        Timezone.BRISBANE        => "Australia/Brisbane"
+        Timezone.SYDNEY          => "Australia/Sydney"
+        Timezone.NORFOLK_ISLAND  => "Pacific/Norfolk"
+        Timezone.NEW_ZEALAND     => "Pacific/Auckland"
+        Timezone.CHATHAM_ISLANDS => "Pacific/Chatham"
+        Timezone.TOKELAU         => "Pacific/Kanton"
+
+
+// @function  Determines whether the current bar is bullish or bearish.
+// @returns   A BarDirection enum value.
+getBarDirection() =>
+    float previousValueForComparison = colorBasedOnPreviousCloseInput ? nz(close[1], open) : open   // using nz() function because close[1] is `na` on the very first bar
+    switch
+        close >  previousValueForComparison => BarDirection.BULLISH
+        close <  previousValueForComparison => BarDirection.BEARISH
+        close == previousValueForComparison => BarDirection.NEUTRAL
+
+
+
+// ------------------------------ CALCULATIONS ------------------------------
+if barstate.isfirst
+    validateInputs()
+
+
+// using `var` to avoid recomputing these constant values on each new bar
+var ChartStyle chartStyle = getChartStyle()
+var map<BarDirection, BarColorScheme> colorSchemeMap = buildColorSchemeMap()
+
+var string session = buildUserDefinedSession(sessionInput, sundayInput, mondayInput, tuesdayInput, wednesdayInput, thursdayInput, fridayInput, saturdayInput)
+var string tz = getTimezoneName(timezoneInput)
+
+var simple string request_security_lower_tf = getIntrabarTimeframe(sessionInput)
+
+// Value for `calc_bars_count` parameter to restrict the number of historical data points accessed from the lower timeframe.
+// This is used for optimization purposes by setting it to a low value when the intrabar data is not needed.
+// Note: a value of `na` does not restrict the historical data; it will use however many bars are available.
+var simple int calc_bars_count =
+         timeframe.in_seconds(timeframe.period) <= timeframe.in_seconds(request_security_lower_tf)  // If this condition is true, each request will return a single intrabar,
+                                                                                                    // so there is not much performance gains from changing `calc_bars_count`.
+         or (barInSessionDeterminationInput != BAR_OPEN_IN_SESSION and timeframe.isintraday)        // If this condition is true, the lower timeframe data will be utilized,
+                                                                                                    // so `calc_bars_count` cannot be set to a very low value.
+         ? na : 10
+
+
+
+// method to detect if the `time` of the current bar belongs to a specific time period (https://www.tradingview.com/pine-script-docs/concepts/sessions/#using-session-strings)
+bool barOpenInSession = not na(time("", session, tz))
+
+
+// this is the main variable that will be used to control whether a bar's color and/or background should be modified
+bool modifyCurrentBar = if barInSessionDeterminationInput == BAR_OPEN_IN_SESSION
+
+    barOpenInSession        // This is the only `barInSessionDeterminationInput` option that does not require access to the intrabars,
+                            // so the calculation is placed in its own separate `if` block for optimization purposes.
+
+else
+
+    // Array that stores a boolean for each 5- or 1-minute bar within the current bar; used to determine which intrabars are inside the user-defined session.
+    // The returned array will not be `na`, and neither will the values inside the array be `na`, so only the size of the array needs to be validated.
+    // Note: the lower timeframe context still runs even if this `else` block never executes, therefore the `calc_bars_count` is used for optimization.
+    array<bool> intrabars = request.security_lower_tf(syminfo.tickerid, request_security_lower_tf, barOpenInSession, calc_bars_count = calc_bars_count)
+
+    // There is no built-in method to detect whether the `time_close` of the current bar belongs to a specific time period, so this is a workaround.
+    // Note: checks `barstate.isconfirmed` to avoid false positives on a realtime bar that is not closed yet.
+    // E.g., `intrabars` array = [true, true, true] on a 4-minute chart where only 3 minutes have passed for the latest bar;
+    // the `barCloseInSession` value would be true if `barstate.isconfirmed` was not checked, even though the 4th and final intrabar might end up have a value of [false].
+    bool barCloseInSession = barstate.isconfirmed and array.size(intrabars) > 0 and array.last(intrabars)
+
+    switch barInSessionDeterminationInput
+        BAR_CLOSE_IN_SESSION     => barCloseInSession
+        ALL_INTRABARS_IN_SESSION => barOpenInSession and barCloseInSession and array.every(intrabars)
+        ANY_INTRABAR_IN_SESSION  => barOpenInSession or barCloseInSession or array.some(intrabars)  // Note: using only `array.some()` would be sufficient for recent bars,
+                                                                                                    // but not for very old bars that might not have any available intrabars.
+
+
+if invertSelectedBarsInput
+    modifyCurrentBar := not modifyCurrentBar
+
+if not timeframe.isintraday
+    modifyCurrentBar := false   // indicator is disabled on Daily or higher timeframes
+
+
+
+[bodyColor, borderColor, wickColor, bgColor] = if modifyCurrentBar
+    BarColorScheme colors = map.get(colorSchemeMap, getBarDirection())
+    [colors.body, colors.border, colors.wick, colors.bg]
+else
+    [na, na, na, na]            // (minor optimization) no need to retrieve the colors if the current bar will not be modified
+
+
+
+bool plotBar        = chartStyle == ChartStyle.BAR
+bool plotCandle     = chartStyle == ChartStyle.CANDLESTICK
+bool changeBarColor = chartStyle == ChartStyle.OTHER or overrideBodyColorInput
+
+
+
+// ------------------------------ VISUALS ------------------------------
+plotbar(
+   modifyCurrentBar and plotBar ? open : na,
+   high,
+   low,
+   close,
+   color = overrideBodyColorInput ? na : bodyColor,
+   editable = false,
+   display = display.pane,
+   force_overlay = true)
+
+plotcandle(
+   modifyCurrentBar and plotCandle ? open : na,
+   high,
+   low,
+   close,
+   color = overrideBodyColorInput ? na : bodyColor,
+   bordercolor = borderColor,
+   wickcolor = wickColor,
+   editable = false,
+   display = display.pane,
+   force_overlay = true)
+
+barcolor(modifyCurrentBar and changeBarColor ? bodyColor : na, editable = false)
+
+bgcolor(modifyCurrentBar ? bgColor : na, editable = false, force_overlay = true)

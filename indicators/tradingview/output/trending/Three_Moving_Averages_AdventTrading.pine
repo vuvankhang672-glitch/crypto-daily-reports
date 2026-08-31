@@ -1,0 +1,16 @@
+//@version=1
+//@Author: AdventTrading
+
+study(title="Triple Moving Average", shorttitle="TEMA", overlay=true)
+len = input(50, minval=1, title="Length")
+len2 = input(100, minval=1, title="Length2")
+len3 = input(200, minval=1, title="Length3")
+src = input(close, title="Source")
+src2 = input(close, title="Source2")
+src3 = input(close, title="Source3")
+out = ema(src, len)
+out2 = ema(src2, len2)
+out3 = ema(src3, len3)
+plot(out, title="EMA", color=red)
+plot(out2, title="EMA2", color=green)
+plot(out3, title="EMA3", color=blue)

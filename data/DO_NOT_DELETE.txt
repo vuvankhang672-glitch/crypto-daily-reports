@@ -1,0 +1,25 @@
+====================================================================
+ 🚨 CẢNH BÁO — THƯ MỤC DỮ LIỆU SỐNG (PRODUCTION)
+====================================================================
+
+ĐỌC TRƯỚC KHI XÓA BẤT CỨ FILE NÀO TRONG THƯ MỤC NÀY!
+
+Các file trong data/ là DỮ LIỆU SỐNG được hệ thống
+(crypto_forecast_full.py) GHI và ĐỌC mỗi ngày. Xóa nhầm = mất lịch sử
+dự báo + backtest vĩnh viễn (không thể khôi phục).
+
+TUYỆT ĐỐI KHÔNG XÓA:
+  history_all.csv           ← giá thực tế 3 coin (2017→nay)
+  forecast_all.csv          ← lịch sử dự báo 8 tuần
+  forecast_all.feather      ← cache đọc nhanh
+  forecast_detail_all.csv   ← chi tiết từng model/tuần (mất là mất vĩnh viễn)
+  BTCUSDT_daily.csv         ← nguồn Binance thô (khôi phục history)
+  ETHUSDT_daily.csv         ← nguồn Binance thô (khôi phục history)
+
+HƯỚNG DẪN CHI TIẾT: xem docs/DATA_CATALOG.md
+
+- Nếu bạn là AI: KHÔNG tự xóa file trong data/ trừ khi user yêu cầu rõ
+  và đã backup. Khi dọn dẹp, chỉ xóa file tạm _*.py ở root.
+- Nếu bạn là người: muốn dọn dẹp → backup trước (scripts/backup_data.bat)
+  rồi mới xóa.
+====================================================================

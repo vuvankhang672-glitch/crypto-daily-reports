@@ -1,0 +1,34 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © RicardoSantos
+
+//@version=4
+study(title="Function - Sorted Indices")
+
+ma1 = 55, ma2 = 66, ma3 = 44, ma4 = 77, ma5 = 600, ma6 = 700
+
+//indices = array.new_int(0)
+values = array.from(ma1, ma2, ma3, ma4, ma5, ma6)
+
+f_sort_indices(_array)=>
+    _size = array.size(_array)
+    _copy = array.copy(_array)
+    _indices = array.new_int(0)
+    for _i = 0 to _size - 1
+        array.push(_indices, _i)
+    
+    _tempv = int(na), _tempi = int(na)
+    for _i = 0 to _size - 2
+        _ai = array.get(_copy, _i), _iai = array.get(_indices, _i)
+        for _j = _i + 1 to _size - 1
+            _aj = array.get(_copy, _j), _iaj = array.get(_indices, _j)
+            if _aj < _ai
+                _tempv := _aj, _tempi := _iaj
+                array.set(_copy, _j, _ai), array.set(_indices, _j, _i)
+                array.set(_copy, _i, _tempv), array.set(_indices, _i, _tempi)
+                
+            
+    [_indices, _copy]
+                
+if barstate.islast
+    [indices, sorted] = f_sort_indices(values)
+    label.new(bar_index, 0., str.format('Original: {0}\nSorted: {1}\nIndices: {2}', tostring(values), tostring(sorted), tostring(indices)))

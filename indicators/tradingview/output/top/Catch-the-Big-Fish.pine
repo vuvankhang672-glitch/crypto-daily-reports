@@ -1,0 +1,57 @@
+// © SushilKothawade
+
+//@version=4
+strategy("Catch the Big Fish", overlay=true)
+
+multiplier = input(9, title="Volume multiplier")
+duration = input(150, title="Volume SMA duration")
+heavyVolume = volume > (sma(volume, duration) * multiplier)
+
+calcLongBrkOut()=> 
+
+    x = 0.0
+    
+    if (heavyVolume and close < open)
+        x := high
+    else if (x[1] > 0)
+        x := x[1]
+
+    x
+    
+calcShortBrkOut()=> 
+
+    x = 0.0
+    
+    if (heavyVolume and close > open)
+        x := low
+    else if (x[1] > 0)
+        x := x[1]
+
+    x
+   
+   
+longBrkOutVal = calcLongBrkOut()
+shortBrkOutVal = calcShortBrkOut()
+   
+buyLbl = "Go long"
+// sellLbl = "Sell the long"
+slLong = "SL - Low of prev candle"
+
+shortLbl = "Go short"
+// coverLbl = "Cover the short"
+slShort = "SL = High of prev candle"
+
+longBrkOut = longBrkOutVal > 0 and close[1] >= longBrkOutVal and low[1] <= longBrkOutVal and close >= close[1] and close[1] >= open[1] and close >= open[1]
+shortBrkOut = shortBrkOutVal > 0 and close[1] <= shortBrkOutVal and high[1] >= shortBrkOutVal and close <= close[1] and close[1] <= open[1] and close <= open[1]
+
+alertcondition(condition=longBrkOut, message="Go long")
+     
+plotshape( longBrkOut ? 1 : na, style = shape.labeldown , color = color.teal , location = location.abovebar, size = size.small, text = buyLbl, textcolor=color.white)
+plotshape( longBrkOut ? 1 : na , style = shape.labelup , color = color.orange , location = location.belowbar , size = size.tiny, text = slLong,  textcolor=color.white)
+// plotshape( shortBrkOutVal != shortBrkOutVal[1] and shortBrkOutVal > 0 ? 1 : na , style = shape.labeldown , color = color.blue , location = location.abovebar , size = size.small, text = sellLbl,  textcolor=color.white)
+
+alertcondition(condition=shortBrkOut, message="Go short")
+
+plotshape( shortBrkOut ? 1 : na, style = shape.labelup , color = color.red , location = location.belowbar, size = size.small, text = shortLbl, textcolor=color.white)
+plotshape( shortBrkOut ? 1 : na , style = shape.labeldown , color = color.maroon , location = location.abovebar , size = size.tiny, text = slShort,  textcolor=color.white)
+// plotshape( longBrkOutVal != longBrkOutVal[1] and longBrkOutVal > 0 ? 1 : na , style = shape.labelup , color = color.purple , location = location.belowbar , size = size.small, text = coverLbl,  textcolor=color.white)

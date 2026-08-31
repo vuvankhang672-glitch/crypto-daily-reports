@@ -1,0 +1,134 @@
+//@version=4
+
+// Created by Stanley Bostich
+// please feel free to make copy's - this was intended to be the foundation for additional indicators.
+
+
+study("Dot Dynamics", overlay=false)
+
+// general settings
+
+showHistogram = input(true, title="Show Histogram?")
+showColoredBars = input(false, title="Show Colored Bars?")
+histogramLineWidth = input(2, title="Histogram Line Width")
+
+// *********** CLOUD ****************
+
+conversionPeriods = input(9, minval=1, title="Conversion Line Periods")
+basePeriods = input(26, minval=1, title="Base Line Periods")
+laggingSpan2Periods = input(52, minval=1, title="Lagging Span 2 Periods")
+displacement = input(26, minval=1, title="Displacement")
+
+donchian(len) =>
+    avg(lowest(len), highest(len))
+
+t = donchian(conversionPeriods)
+k = donchian(basePeriods)
+l1 = avg(t, k)
+l2 = donchian(laggingSpan2Periods)
+
+
+aboveT = close > t ? 1 : 0
+aboveK = close > k  ? 1 : 0
+aboveL1 = close >= l1[displacement - 1]  ? 1 : 0
+aboveL2 = open >= l2[displacement - 1]  ? 1 : 0
+
+
+
+plotshape(aboveT == 1 ? -22 : 30, style=shape.circle, location=location.absolute, color=color.aqua)
+plotshape(aboveK == 1 ? -23 : 29, style=shape.circle, location=location.absolute, color=#ff96f8)
+
+
+plotshape(aboveL1 == 1 ? -24 : 28, style=shape.circle, location=location.absolute, offset=displacement-1, color=color.red)
+plotshape(aboveL2 == 1 ? -25 : 27, style=shape.circle, location=location.absolute, color=color.green)
+
+
+// ************** 200 ZLEMA **************
+
+// Credit:  ZLMA function by LazyBear
+
+
+length200=input(200)
+src200=close
+ema1_200=ema(src200, length200)
+ema2_200=ema(ema1_200, length200)
+d200=ema1_200-ema2_200
+zlema200=ema1_200+d200
+
+above200 = close > zlema200 ? 1 : 0
+below200 = close < zlema200 ? 1 : 0
+
+plotshape(above200 ? -30 : 22, style=shape.circle, location=location.absolute, color=#ff9696) // salmon
+
+
+// ************** 99 ZLEMA **************
+length=input(99)
+src99=close
+ema1=ema(src99, length)
+ema2=ema(ema1, length)
+d=ema1-ema2
+zlema=ema1+d
+
+above99 = close > zlema  ? 1 : 0
+below99 = close < zlema  ? 1 : 0
+
+plotshape(above99 == 1 ? -29 : 23, style=shape.circle, location=location.absolute, color=#969bff) // lavendar
+
+
+
+// ************** PLOTS **************
+h1 = hline(-20, color=#006e23, linestyle=hline.style_solid)
+h2 = hline(-32, color=#006e23, linestyle=hline.style_solid)
+h3 = hline(-27, color=#006e23, linestyle=hline.style_dashed)
+
+h4 = hline(32, color=#6e0000, linestyle=hline.style_solid) 
+h5 = hline(20, color=#6e0000, linestyle=hline.style_solid)
+h6 = hline(25, color=#6e0000, linestyle=hline.style_dashed)
+
+fill(h1, h2, color=color.green)
+fill(h4, h5, color=color.red)
+
+
+
+aboveCount = aboveT + aboveK + aboveL1 + aboveL2 + above99 + above200
+belowCount = 6-aboveCount
+
+green1 = #02bf02
+green2 = #009100
+green3 = #006300
+green4 = #013b01
+
+red1 = #de0000
+red2 = #B20000
+red3 = #8C0000
+red4 = #630000
+red5 = #3b0000
+
+yellow1 = #fffb00
+yellow2 = #c9c602
+yellowToGreen1 = #d0ff00
+yellowToGreen2 = #aeff00
+yellowToGreen3 = #8ee600
+yellowToRed1 = #ffd500
+yellowToRed2 = #ffa200
+yellowToRed3 = #f76700
+
+
+aCol = belowCount >= 6 ? red1: belowCount >= 4 ? red2 : belowCount >= 2 ? red3 : red4
+bCol = belowCount >= 6 ? green4: belowCount >= 4 ? green3 : belowCount >= 2 ? green2 : green1
+
+plot( showHistogram ? aboveCount * 2 : 0, color=bCol, style=plot.style_histogram, linewidth=histogramLineWidth)
+plot( showHistogram ? -belowCount * 2 : 0, color=aCol, style=plot.style_histogram, linewidth=histogramLineWidth)
+
+dotDensityAbove(range) => 
+    var dotCount = 0
+    for i = 0 to range
+        dotCount := dotCount + aboveCount[i]
+        
+    dotCount
+
+showColoredB() => showColoredBars
+barCol = aboveCount >= 6 ? green1 : aboveCount == 5 ? green3 : aboveCount == 4 ? yellowToGreen2 : aboveCount == 4 ? yellow1 : aboveCount == 3 ? yellowToRed2 : aboveCount == 2 ? yellowToRed3 : aboveCount == 1 ? red1 : red3
+barcolor(color=showColoredBars ? barCol : na)
+
+

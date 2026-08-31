@@ -1,0 +1,8 @@
+//@version=3
+study("EMAs_Editor",overlay=true)
+plot(ema(close,50),color = blue, title = '50 EMA')
+plot(ema(close,26),color = green, title = '26 EMA')
+plot(ema(close,200),color = red, title = '200 EMA')
+plot(sma(close,50),color = aqua, title = '50 MA')
+plot(sma(close,200),color = red, title = '200 MA')
+plot(ema(close,12),color = yellow, title = '12 EMA')

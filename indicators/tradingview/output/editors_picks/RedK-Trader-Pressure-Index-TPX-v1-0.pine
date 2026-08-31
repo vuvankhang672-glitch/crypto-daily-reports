@@ -1,0 +1,46 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © RedKTrader
+
+//@version=4
+study("RedK Trader Pressure Index (TPX)", shorttitle="RedK_TPX v1.0", overlay=false, resolution="")
+
+// Inputs
+length   = input(title = "Avg Length",   defval=7, minval=1)
+smooth   = input(title = "Smoothing",    defval=3, minval=1)
+
+// ****    CLevel is the "critical or control" level, whoever builds pressure that exceeds that level will be in control
+clevel   = input(title = "Control Level",    defval=30, minval=5, maxval=100, step=5)
+
+//Calculations
+//R is the 2-bar range used as "baseline" or denominator 
+R        = highest(2) - lowest(2)
+
+// Bull pressure is represented by how far they can pull the high and the low of previous bar up relative to the 2-bar range
+hiup     = max(change(high),0)
+loup     = max(change(low),0)
+bulls    = (hiup + loup) / R * 100
+avgbulls = wma(bulls, length)
+
+// Bear pressure is represented by how far they can push the high and the low of previous bar down relative to the 2-bar range
+hidn     = min(change(high),0)
+lodn     = min(change(low),0) 
+bears    = -1 * (hidn + lodn) / R * 100     //convert to positive value
+avgbears = wma(bears, length)
+
+net      = avgbulls - avgbears
+TPX      = wma(net, smooth)                 // final smoothing
+
+//colors & plots
+col_bulls = #33ff00
+col_bears = #ff1111
+col_level = #ffee00    
+col_TPXup = color.white , col_TPXdn = color.gray
+TPXBullish= TPX > 0
+
+hline(  0,                                 color = col_level, linestyle = hline.style_solid,  linewidth = 1, editable = false)
+hline(clevel,  title = "Control Level",    color = col_level, linestyle = hline.style_dotted, linewidth = 2)
+
+plot(avgbulls, title = "Bull Pressure",    color = col_bulls,  style=plot.style_area,  linewidth = 3, transp = 40)
+plot(avgbears, title = "Bear Pressure",    color = col_bears,  style=plot.style_area,  linewidth = 3, transp = 60)
+plot(TPX,      title = "Net Pressure",     color = TPXBullish ? col_TPXup : col_TPXdn, linewidth = 3)
+

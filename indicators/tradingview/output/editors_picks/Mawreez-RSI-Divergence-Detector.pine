@@ -1,0 +1,98 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Mawreez
+
+//@version=4
+study("Mawreez' RSI Divergence Detector", precision=2)
+
+// Inputs
+src = input(close, title="Source", type=input.source)
+rsi_len = input(14, title="RSI Length", minval=1, type=input.integer)
+min_div_len = input(3, title="Minimum Divergence Length", minval=3, type=input.integer)
+max_div_len = input(28, title="Maximum Divergence Length", minval=3, type=input.integer)
+
+//// Normalization mechanic
+// Make the change in price comparable to the change in oscillator value
+// Project into 0-100 range using basic stoch with length 100
+// Note: any length will do, longer is better but won't work on young tickers
+proj(s) => stoch(s, s, s, 100)
+
+//// Cross detection mechanic
+// Crosses up or down j steps back
+cross_up(s, m, j)   => s - (j - 1) * m > s[j - 1] and s - j * m < s[j]
+cross_down(s, m, j) => s - (j - 1) * m < s[j - 1] and s - j * m > s[j]
+any_cross(s, len) =>
+    
+    // Slope of line going through s and s[len]
+    m = (s - s[len]) / len
+    
+    // Return true if the line through s and s[len] crossed s
+    result = false
+    for i = 1 to len
+        if cross_up(s, m, i) or cross_down(s, m, i)
+            result := true
+            break
+    result
+
+//// Divergence metric (single length)
+div(osc, len) =>
+    dsrc = src - src[len]
+    dosc = osc - osc[len]
+    
+    // If changes are both negative or both positive, there is no divergence
+    // In addition, ignore lines that cross their series
+    if sign(dsrc) == sign(dosc) or any_cross(src, len) or any_cross(osc, len)
+        0
+        
+    // Normalize changes with different signs as the divergence metric
+    // Note: this may exceed 100
+    else
+        (proj(abs(dsrc)) + proj(abs(dosc)))
+
+//// Divergence type (single length)
+NONE = 0
+BULLS = 1
+BEARS = 2
+HBULLS = 3
+HBEARS = 4
+div_type(osc, len) =>
+    dsrc = src - src[len]
+    dosc = osc - osc[len]
+    
+    if sign(dsrc) == sign(dosc) or any_cross(src, len) or any_cross(osc, len)
+        NONE
+    else
+        if sign(dsrc) == 1 and sign(dosc) == -1
+            if change(src) < 0
+                HBULLS
+            else
+                BEARS
+        else
+            if change(src) < 0
+                BULLS
+            else
+                HBEARS
+    
+//// Oscillator of choice
+osc = rsi(src, rsi_len)
+
+//// Divergence metric (sum of single length metrics over all lengths)
+total_div = 0.0
+for l = min_div_len - 1 to max_div_len - 1
+    total_div := total_div + div(osc, l)
+total_div := total_div / (max_div_len - min_div_len + 1)
+
+//// Divergence type (first type found over all lengths)
+// One may simply prove by exhaustion that only one type of divergence can be
+// present at a single point in time for any length
+winner = NONE
+for l = min_div_len - 1 to max_div_len - 1
+    winner := div_type(osc, l)
+    if winner == BULLS or winner == BEARS or winner == HBULLS or winner == HBEARS
+        break
+
+//// Color based on type of divergence
+// #9fff00 is a lime/light green color, #ffc0cb is dark pink
+clr = winner == NONE ? color.white : winner == BULLS ? color.green : winner == BEARS ? color.maroon : winner == HBULLS ? #9fff00 : #e75480
+
+//// Plot as a histogram
+plot(total_div, style=plot.style_columns, color=clr)

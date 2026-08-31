@@ -1,0 +1,205 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © dgtrd
+
+//@version=4
+study("Analog/Digital World Clock by DGT", shorttitle="Clock by DGT", max_lines_count=56)
+
+UTC = input(3, minval = -12, maxval = 14)
+
+f_whatIsTheTime(_utc) =>
+    tn = _utc * 3600000 + timenow
+    [floor(tn / 3600000) % 24, floor(tn / 60000) % 60, floor(tn / 1000) % 60]
+
+t       = time
+l       = 15
+var y2  = array.new_float()
+var utc = array.new_string()
+
+if barstate.isfirst
+    angle = 6
+    for i = 0 to l - 1
+        array.push(y2, tan(i * angle * 2.0 * asin(1.0) / 180))
+    array.push(y2, 13), array.push(utc, "IDLW"), array.push(utc, "KINGMAN REEF"), array.push(utc, "HONOLULU"), array.push(utc, "ALASKA"), array.push(utc, "LOS ANGELES"), array.push(utc, "YUKON"), array.push(utc, "MEXICO CITY"), array.push(utc, "NEW YORK"), array.push(utc, "SANTIAGO"), array.push(utc, "BUENOS AIRES"), array.push(utc, "SGSSI"), array.push(utc, "GREENLAND"), array.push(utc, "LONDON"), array.push(utc, "ROME"), array.push(utc, "CAIRO"), array.push(utc, "ISTANBUL"), array.push(utc, "DUBAI"), array.push(utc, "KARACHI"), array.push(utc, "ALMATY"), array.push(utc, "JAKARTA"), array.push(utc, "SHANGHAI"), array.push(utc, "TOKYO"), array.push(utc, "SYDNEY"), array.push(utc, "MAGADAN"), array.push(utc, "FIJI"), array.push(utc, "SAMOA"), array.push(utc, "KIRIBATI")
+
+//------------------------------------------------------------------------------
+// digital clock
+
+f_digitalDisplay(_utc)=> 
+    [h, m, s] = f_whatIsTheTime(_utc)
+    st = s < 10 ? '0' + tostring(s) : tostring(s)
+    mt = m < 10 ? '0' + tostring(m) : tostring(m)
+    ht = h < 10 ? '0' + tostring(h) : tostring(h)
+    array.get(utc, 12 + _utc) + '\n' + ht + ':' + mt + ':' + st
+
+label utcLabelX = label.new(t, 20, text=f_digitalDisplay(UTC), color=#00000000, xloc=xloc.bar_time, textcolor=color.lime, size=size.small), label.set_x(utcLabelX, label.get_x(utcLabelX) - l * round(change(t))), label.delete(utcLabelX[1])
+label utcLabel1 = label.new(t, 12, text=f_digitalDisplay(8)  , color=#00000000, xloc=xloc.bar_time, textcolor=color.aqua, size=size.small), label.set_x(utcLabel1, label.get_x(utcLabel1) - 7 * round(change(t))), label.delete(utcLabel1[1])
+label utcLabel2 = label.new(t, 0 , text=f_digitalDisplay(-5) , color=#00000000, xloc=xloc.bar_time, textcolor=color.aqua, size=size.small), label.set_x(utcLabel2, label.get_x(utcLabel2) - l * round(change(t))), label.delete(utcLabel2[1])
+label utcLabel3 = label.new(t, 12, text=f_digitalDisplay(0)  , color=#00000000, xloc=xloc.bar_time, textcolor=color.aqua, size=size.small), label.set_x(utcLabel3, label.get_x(utcLabel3) - 25 * round(change(t))), label.delete(utcLabel3[1])
+
+//------------------------------------------------------------------------------
+// analog clock 
+
+var lns = array.new_line()
+
+// clean up
+if change(time) and array.size(lns) > 0
+    for i = 1 to array.size(lns)
+        lns1 = array.shift(lns), line.delete(lns1)
+
+// circle
+if barstate.islast
+    for i = 0 to l - 1
+        array.push(lns, line.new(t[l + i], l + sqrt(pow(l, 2) - pow(i, 2))    , t[l + i + 1], l + sqrt(pow(l, 2) - pow(i + 1, 2))    , xloc.bar_time, extend.both, color.aqua  , line.style_dotted, 1))
+    for i = 0 to l - 1
+        array.push(lns, line.new(t[l + i], l - sqrt(pow(l, 2) - pow(i, 2))    , t[l + i + 1], l - sqrt(pow(l, 2) - pow(i + 1, 2))    , xloc.bar_time, extend.both, color.yellow, line.style_dotted, 1))
+    for i = 1 to l - 1
+        array.push(lns, line.new(t[i + 1], l + sqrt(pow(l, 2) - pow(l - i, 2)), t[i]        , l + sqrt(pow(l, 2) - pow(l - i + 1, 2)), xloc.bar_time, extend.both, color.orange, line.style_dotted, 1))
+    for i = 1 to l - 1
+        array.push(lns, line.new(t[i + 1], l - sqrt(pow(l, 2) - pow(l - i, 2)), t[i]        , l - sqrt(pow(l, 2) - pow(l - i + 1, 2)), xloc.bar_time, extend.both, color.lime  , line.style_dotted, 1))
+
+// what is the time ?
+[hou, min, sec] = f_whatIsTheTime(UTC)
+
+// analog clock - seconds
+
+if sec < 16
+    array.push(lns, line.new(t[l], l, t[l - sec]    , 2 * l - array.get(y2, sec) - 2        , xloc.bar_time, extend.none, color.red , line.style_solid, 1))
+else if sec < 31 and sec > 15
+    array.push(lns, line.new(t[l], l, t[sec - l]    , array.get(y2, 2 * l - sec) + 2        , xloc.bar_time, extend.none, color.red , line.style_solid, 1))
+else if sec < 46 and sec > 30 
+    array.push(lns, line.new(t[l], l, t[sec - l]    , array.get(y2, sec - 2 * l) + 2        , xloc.bar_time, extend.none, color.red , line.style_solid, 1))
+else if sec > 45
+    array.push(lns, line.new(t[l], l, t[5 * l - sec], 2 * l - array.get(y2, 4 * l - sec) - 2, xloc.bar_time, extend.none, color.red , line.style_solid, 1))
+
+// analog clock - minutes 
+
+if min < 16
+    array.push(lns, line.new(t[l], l, t[l - min]    , 2 * l - array.get(y2, min) - 2        , xloc.bar_time, extend.none, color.aqua, line.style_solid, 3))
+else if min < 31 and min > 15
+    array.push(lns, line.new(t[l], l, t[min - l]    , array.get(y2, 2 * l - min) + 2        , xloc.bar_time, extend.none, color.aqua, line.style_solid, 3))
+else if min < 46 and min > 30 
+    array.push(lns, line.new(t[l], l, t[min - l]    , array.get(y2, min - 2 * l) + 2        , xloc.bar_time, extend.none, color.aqua, line.style_solid, 3))
+else if min > 45
+    array.push(lns, line.new(t[l], l, t[5 * l - min], 2 * l - array.get(y2, 4 * l - min) - 2, xloc.bar_time, extend.none, color.aqua, line.style_solid, 3))
+
+// analog clock - hours // attempted to made the clock proportional with price chart, with a small circle but in this case hour calculation does not seem programatically nice   
+
+if hou == 0 or hou == 12
+    if min < 16
+        array.push(lns, line.new(t[l], l, t[l - 0]    , 1.60 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 31 and min > 15
+        array.push(lns, line.new(t[l], l, t[l - 1]    , 1.58 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 46 and min > 30 
+        array.push(lns, line.new(t[l], l, t[l - 2]    , 1.56 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min > 45
+        array.push(lns, line.new(t[l], l, t[l - 2]    , 1.53 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+
+if hou == 1 or hou == 13
+    if min < 16
+        array.push(lns, line.new(t[l], l, t[l - 3]    , 1.50 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 31 and min > 15
+        array.push(lns, line.new(t[l], l, t[l - 3]    , 1.45 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 46 and min > 30 
+        array.push(lns, line.new(t[l], l, t[l - 4]    , 1.40 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min > 45
+        array.push(lns, line.new(t[l], l, t[l - 4]    , 1.35 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+
+if hou == 2 or hou == 14
+    if min < 16
+        array.push(lns, line.new(t[l], l, t[l - 5]    , 1.30 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 31 and min > 15
+        array.push(lns, line.new(t[l], l, t[l - 5]    , 1.25 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 46 and min > 30 
+        array.push(lns, line.new(t[l], l, t[l - 5]    , 1.20 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min > 45
+        array.push(lns, line.new(t[l], l, t[l - 5]    , 1.15 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+
+if hou == 3 or hou == 15
+    if min < 16
+        array.push(lns, line.new(t[l], l, t[l - 6]    , 1.00 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 31 and min > 15
+        array.push(lns, line.new(t[l], l, t[l - 6]    , 0.95 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 46 and min > 30 
+        array.push(lns, line.new(t[l], l, t[l - 6]    , 0.90 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min > 45
+        array.push(lns, line.new(t[l], l, t[l - 6]    , 0.85 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+
+if hou == 4 or hou == 16
+    if min < 16
+        array.push(lns, line.new(t[l], l, t[l - 7]    , 0.80 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 31 and min > 15
+        array.push(lns, line.new(t[l], l, t[l - 7]    , 0.75 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 46 and min > 30 
+        array.push(lns, line.new(t[l], l, t[l - 6]    , 0.70 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min > 45
+        array.push(lns, line.new(t[l], l, t[l - 6]    , 0.65 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+
+if hou == 5 or hou == 17
+    if min < 16
+        array.push(lns, line.new(t[l], l, t[l - 5]    , 0.60 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 31 and min > 15
+        array.push(lns, line.new(t[l], l, t[l - 4]    , 0.50 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 46 and min > 30 
+        array.push(lns, line.new(t[l], l, t[l - 3]    , 0.40 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min > 45
+        array.push(lns, line.new(t[l], l, t[l - 2]    , 0.30 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+
+if hou == 6 or hou == 18
+    if min < 16
+        array.push(lns, line.new(t[l], l, t[l + 0]    , 0.30 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 31 and min > 15
+        array.push(lns, line.new(t[l], l, t[l + 1]    , 0.32 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 46 and min > 30 
+        array.push(lns, line.new(t[l], l, t[l + 2]    , 0.34 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min > 45
+        array.push(lns, line.new(t[l], l, t[l + 3]    , 0.37 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+
+if hou == 7 or hou == 19
+    if min < 16
+        array.push(lns, line.new(t[l], l, t[l + 5]    , 0.40 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 31 and min > 15
+        array.push(lns, line.new(t[l], l, t[l + 5]    , 0.45 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 46 and min > 30 
+        array.push(lns, line.new(t[l], l, t[l + 6]    , 0.50 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min > 45
+        array.push(lns, line.new(t[l], l, t[l + 6]    , 0.60 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+
+if hou == 8 or hou == 20
+    if min < 16
+        array.push(lns, line.new(t[l], l, t[l + 7]    , 0.70 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 31 and min > 15
+        array.push(lns, line.new(t[l], l, t[l + 8]    , 0.75 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 46 and min > 30 
+        array.push(lns, line.new(t[l], l, t[l + 9]    , 0.80 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min > 45
+        array.push(lns, line.new(t[l], l, t[l + 9]    , 0.90 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+
+if hou == 9 or hou == 21
+    if min < 16
+        array.push(lns, line.new(t[l], l, t[l + 10]   , 1.00 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 31 and min > 15
+        array.push(lns, line.new(t[l], l, t[l + 10]   , 1.10 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 46 and min > 30 
+        array.push(lns, line.new(t[l], l, t[l + 9]    , 1.20 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min > 45
+        array.push(lns, line.new(t[l], l, t[l + 9]    , 1.30 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+
+if hou == 10 or hou == 22
+    if min < 16
+        array.push(lns, line.new(t[l], l, t[l + 8]    , 1.35 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 31 and min > 15
+        array.push(lns, line.new(t[l], l, t[l + 7]    , 1.40 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 46 and min > 30 
+        array.push(lns, line.new(t[l], l, t[l + 6]    , 1.45 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min > 45
+        array.push(lns, line.new(t[l], l, t[l + 5]    , 1.50 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+
+if hou == 11 or hou == 23
+    if min < 16
+        array.push(lns, line.new(t[l], l, t[l + 4]    , 1.55 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 31 and min > 15
+        array.push(lns, line.new(t[l], l, t[l + 3]    , 1.60 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min < 46 and min > 30 
+        array.push(lns, line.new(t[l], l, t[l + 2]    , 1.65 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))
+    else if min > 45
+        array.push(lns, line.new(t[l], l, t[l + 1]    , 1.70 * l , xloc.bar_time, extend.none, color.aqua, line.style_solid, 5))

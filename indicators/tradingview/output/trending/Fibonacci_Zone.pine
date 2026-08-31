@@ -1,0 +1,13 @@
+//@version=3
+study("Fibonacci Zone", overlay=true)
+per=21
+hl=highest(high,per) //High Line
+ll=lowest(low,per)   //Low Line
+dist=hl-ll          //range of the channel    
+hf=hl-dist*0.242     //High Fib
+cfh=hl-dist*0.382    //Center Fib High
+cfl=hl-dist*0.618    //Center Fib Low
+lf=hl-dist*0.764     //Low Fib
+fill(plot(hl), plot(hf), color = #00FFFF)
+fill(plot(cfh), plot(cfl), color = gray)
+fill(plot(lf), plot(ll), color=orange)

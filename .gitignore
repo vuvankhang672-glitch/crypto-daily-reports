@@ -1,0 +1,38 @@
+# Environment variables
+.env
+
+# Configuration files
+config.json
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment
+venv/
+ENV/
+env/
+.venv/
+.conda/
+
+# Logs
+*.log
+
+# Data files (if they are large and not needed in repo)
+# Uncomment if you want to ignore CSV files in data/
+# data/*.csv
+
+# Backup directories
+backup_*/
+
+# Outputs (if they are generated)
+outputs/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

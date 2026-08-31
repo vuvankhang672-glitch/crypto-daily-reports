@@ -1,0 +1,62 @@
+//@version=2
+study(title="[ST] obv adl combination v4", shorttitle="[ST] obv/adl combo v4", precision=0)
+// OBV takes difference between old close and new close and multiplies by volume without considering high and low.
+// Accum/dist takes difference between close and high and low without considering previous close or open.
+// This is attempt to combine both so relative motion between candles is detected and volume direction is assigned based relative to movement within a candle.
+// + and - depends if close is above previous close (+ if above, - if below)
+// Maximum upward volume counts if close = high and previous close = low, this makes multiplier 1 and thus entire volume is counted upwards
+// Maximum downward volume counts if close = low and previous close = high, this makes multiplier -1 and thus entire volume is counted downwards.
+// Zero volume movement occurs when close = previous close.
+// Half upward volume movement occurs if close-previous_close is half the range from high-low.
+
+//Updates
+// Open used instead of previous close due to issues with grabbing previous close on some charts. This seems more accurate for gaps without volume.
+// Multiply by ohcl4 to get volume in bitcoin - this way volume is in terms of something more stable overtime
+
+
+obv_btc = nz(volume * (close - open)/(high-low) * hlc3)
+
+//obv = volume * (close - open)/(high-low)
+
+//eachpoint = volume * ((close - nz(close[1]))/(high-low) )
+
+all_obvbtc = cum(obv_btc)
+
+//all_obv = cum(obv)
+
+
+//eachpoint2 = volume * ((close - nz(close[1]))/(high-low) )
+
+//allpoints2 = cum(eachpoint2)
+
+showobv = input(title="Show obv?", defval = true)
+plot(showobv?all_obvbtc:na, title='obvadl (btc)', transp=0, color=#000000, linewidth=2)
+//plot(all_obv, title='obvadl (coin)', transp=0, color=#FF0000, linewidth=2)
+
+showema = input(title="Show ema?", defval = false)
+emalength = input(title="ema length", defval = 24)
+plot(showema? ema(all_obvbtc, emalength) : na, style=circles, linewidth = 1, color = blue, transp = 0) 
+
+showrsi = input(title="Show rsi of obv?", defval = false)
+rsilength = input(title="rsi length", defval = 14)
+plot(showrsi? rsi(all_obvbtc, rsilength) : na, style=line, linewidth = 1, color = green, transp = 0)
+
+showtopextremes = input(title="show top extreme levels?", defval = false)
+showbottomextremes = input(title="show bottom extreme levels?", defval = false)
+highlightbreakouts = input(title="highlight breakouts?", defval = true)
+toplookback = input(title="top extreme lookback?", defval = 500)
+bottomlookback = input(title="bottom extreme lookback?", defval = 500)
+
+
+highs = highest(all_obvbtc, toplookback)
+lows = lowest(all_obvbtc, bottomlookback)
+
+plot(showtopextremes? highs:na, style=circles, linewidth = 1, color = black)
+plot(showbottomextremes? lows:na, style=circles, linewidth = 1, color = black)
+
+plot(highlightbreakouts and highs>fixnan(highs[1])? highs:na, style=circles, linewidth = 4, color = lime, transp = 50)
+plot(highlightbreakouts and lows<fixnan(lows[1])? lows:na, style=circles, linewidth = 4, color = orange, transp = 50)
+
+
+//gh
+//plot(allpoints2, title='obv-ad2', transp=0, color=#000000, linewidth=1)

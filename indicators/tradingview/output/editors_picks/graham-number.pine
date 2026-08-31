@@ -1,0 +1,12 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Pleadian
+
+//@version=4
+study("Graham Number")
+
+eps = financial(syminfo.tickerid, "EARNINGS_PER_SHARE_BASIC", "TTM")
+bookvalueprshare = financial(syminfo.tickerid, "BOOK_VALUE_PER_SHARE", "FY")
+
+GrahamNumber = sqrt(22.5*eps*bookvalueprshare)
+
+plot(GrahamNumber)

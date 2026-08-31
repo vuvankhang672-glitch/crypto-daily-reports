@@ -1,0 +1,266 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © inno14
+
+//@version=4
+study("Volume Scale by Price (VSP)", overlay=true)
+
+num_hist=input(2,minval=0,maxval=2,title="Number of histogram")
+vol_size=input(10,minval=2,title="Line width")
+
+
+//===Ratio===\\
+vol_ratio=input(0.2,title="Volume scale ratio",minval=0.01,step=0.01)
+dt=time[1]-time[2]
+const=volume[1]*vol_ratio
+
+//===Color===\\
+vol_col_inpt=input(title="Histogram color", defval="aqua", options=["aqua","black","blue","fuchsia","gray","green","lime","maroon","navy","olive","orange","red","silver","teal","white","yellow"])
+transp_inpt=65
+vol_col= 
+       vol_col_inpt=="aqua"?color.new(color.aqua,transp_inpt):
+       vol_col_inpt=="black"?color.new(color.black,transp_inpt):
+       vol_col_inpt=="blue"?color.new(color.blue,transp_inpt):
+       vol_col_inpt=="fuchsia"?color.new(color.fuchsia,transp_inpt):
+       vol_col_inpt=="gray"?color.new(color.gray,transp_inpt):
+       vol_col_inpt=="green"?color.new(color.green,transp_inpt):
+       vol_col_inpt=="lime"?color.new(color.lime,transp_inpt):
+       vol_col_inpt=="maroon"?color.new(color.maroon,transp_inpt):
+       vol_col_inpt=="navy"?color.new(color.navy,transp_inpt):
+       vol_col_inpt=="olive"?color.new(color.olive,transp_inpt):
+       vol_col_inpt=="orange"?color.new(color.orange,transp_inpt):
+       vol_col_inpt=="red"?color.new(color.red,transp_inpt):
+       vol_col_inpt=="silver"?color.new(color.silver,transp_inpt):
+       vol_col_inpt=="teal"?color.new(color.teal,transp_inpt):
+       vol_col_inpt=="white"?color.new(color.white,transp_inpt):
+       vol_col_inpt=="yellow"?color.new(color.yellow,transp_inpt):
+       color.new(color.aqua,transp_inpt)
+
+//Hist 1
+if(num_hist>=1)
+//Anchor 1
+    xloc_anchor_1=time[1]+2*dt
+
+//Volume scale
+    v0=round(volume[0]/const)
+    v1=round(volume[1]/const)
+    v2=round(volume[2]/const)
+    v3=round(volume[3]/const)
+    v4=round(volume[4]/const)
+    v5=round(volume[5]/const)
+    v6=round(volume[6]/const)
+    v7=round(volume[7]/const)
+    v8=round(volume[8]/const)
+    v9=round(volume[9]/const)
+    v10=round(volume[10]/const)
+    v11=round(volume[11]/const)
+    v12=round(volume[12]/const)
+    v13=round(volume[13]/const)
+    v14=round(volume[14]/const)
+    v15=round(volume[15]/const)
+    v16=round(volume[16]/const)
+    v17=round(volume[17]/const)
+    v18=round(volume[18]/const)
+    v19=round(volume[19]/const)
+    v20=round(volume[20]/const)
+
+//===Volume length\\
+    xloc_0=time[1]-v0*dt
+    xloc_1=time[1]-v1*dt
+    xloc_2=time[1]-v2*dt
+    xloc_3=time[1]-v3*dt
+    xloc_4=time[1]-v4*dt
+    xloc_5=time[1]-v5*dt
+    xloc_6=time[1]-v6*dt
+    xloc_7=time[1]-v7*dt
+    xloc_8=time[1]-v8*dt
+    xloc_9=time[1]-v9*dt
+    xloc_10=time[1]-v10*dt
+    xloc_11=time[1]-v11*dt
+    xloc_12=time[1]-v12*dt
+    xloc_13=time[1]-v13*dt
+    xloc_14=time[1]-v14*dt
+    xloc_15=time[1]-v15*dt
+    xloc_16=time[1]-v16*dt
+    xloc_17=time[1]-v17*dt
+    xloc_18=time[1]-v18*dt
+    xloc_19=time[1]-v19*dt
+    xloc_20=time[1]-v20*dt
+
+//===Plot Volume Scale by Price (VSP)\\
+    l0 = line.new(xloc_anchor_1, close[0], xloc_0, close[0], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l0[1])
+
+    l1 = line.new(xloc_anchor_1, close[1], xloc_1, close[1], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l1[1])
+
+    l2 = line.new(xloc_anchor_1, close[2], xloc_2, close[2], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l2[1])
+
+    l3 = line.new(xloc_anchor_1, close[3], xloc_3, close[3], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l3[1])
+
+    l4 = line.new(xloc_anchor_1, close[4], xloc_4, close[4], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l4[1])
+
+    l5 = line.new(xloc_anchor_1, close[5], xloc_5, close[5], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l5[1])
+
+    l6 = line.new(xloc_anchor_1, close[6], xloc_6, close[6], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l6[1])
+
+    l7 = line.new(xloc_anchor_1, close[7], xloc_7, close[7], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l7[1])
+
+    l8 = line.new(xloc_anchor_1, close[8], xloc_8, close[8], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l8[1])
+
+    l9 = line.new(xloc_anchor_1, close[9], xloc_9, close[9], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l9[1])
+
+    l10 = line.new(xloc_anchor_1, close[10], xloc_10, close[10], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l10[1])
+
+    l11 = line.new(xloc_anchor_1, close[11], xloc_11, close[11], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l11[1])
+
+    l12 = line.new(xloc_anchor_1, close[12], xloc_12, close[12], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l12[1])
+
+    l13 = line.new(xloc_anchor_1, close[13], xloc_13, close[13], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l13[1])
+
+    l14 = line.new(xloc_anchor_1, close[14], xloc_14, close[14], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l14[1])
+
+    l15 = line.new(xloc_anchor_1, close[15], xloc_15, close[15], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l15[1])
+
+    l16 = line.new(xloc_anchor_1, close[16], xloc_16, close[16], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l16[1])
+
+    l17 = line.new(xloc_anchor_1, close[17], xloc_17, close[17], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l17[1])
+
+    l18 = line.new(xloc_anchor_1, close[18], xloc_18, close[18], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l18[1])
+
+    l19 = line.new(xloc_anchor_1, close[19], xloc_19, close[19], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l19[1])
+
+    l20 = line.new(xloc_anchor_1, close[20], xloc_20, close[20], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l20[1])
+
+//Hist 2
+if(num_hist==2)
+//Anchor 2
+    xloc_anchor_2=time[20]
+
+//Volume scale
+    v0_2=round(volume[20]/const)
+    v1_2=round(volume[21]/const)
+    v2_2=round(volume[22]/const)
+    v3_2=round(volume[23]/const)
+    v4_2=round(volume[24]/const)
+    v5_2=round(volume[25]/const)
+    v6_2=round(volume[26]/const)
+    v7_2=round(volume[27]/const)
+    v8_2=round(volume[28]/const)
+    v9_2=round(volume[29]/const)
+    v10_2=round(volume[30]/const)
+    v11_2=round(volume[31]/const)
+    v12_2=round(volume[32]/const)
+    v13_2=round(volume[33]/const)
+    v14_2=round(volume[34]/const)
+    v15_2=round(volume[35]/const)
+    v16_2=round(volume[36]/const)
+    v17_2=round(volume[37]/const)
+    v18_2=round(volume[38]/const)
+    v19_2=round(volume[39]/const)
+    v20_2=round(volume[40]/const)
+
+//===Volume length\\
+    xloc_0_2=time[20]-v0_2*dt
+    xloc_1_2=time[20]-v1_2*dt
+    xloc_2_2=time[20]-v2_2*dt
+    xloc_3_2=time[20]-v3_2*dt
+    xloc_4_2=time[20]-v4_2*dt
+    xloc_5_2=time[20]-v5_2*dt
+    xloc_6_2=time[20]-v6_2*dt
+    xloc_7_2=time[20]-v7_2*dt
+    xloc_8_2=time[20]-v8_2*dt
+    xloc_9_2=time[20]-v9_2*dt
+    xloc_10_2=time[20]-v10_2*dt
+    xloc_11_2=time[20]-v11_2*dt
+    xloc_12_2=time[20]-v12_2*dt
+    xloc_13_2=time[20]-v13_2*dt
+    xloc_14_2=time[20]-v14_2*dt
+    xloc_15_2=time[20]-v15_2*dt
+    xloc_16_2=time[20]-v16_2*dt
+    xloc_17_2=time[20]-v17_2*dt
+    xloc_18_2=time[20]-v18_2*dt
+    xloc_19_2=time[20]-v19_2*dt
+    xloc_20_2=time[20]-v20_2*dt
+
+//===Plot Volume Scale by Price (VSP)\\
+    l0_2 = line.new(xloc_anchor_2, close[20], xloc_0_2, close[20], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l0_2[1])
+
+    l1_2 = line.new(xloc_anchor_2, close[21], xloc_1_2, close[21], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l1_2[1])
+
+    l2_2 = line.new(xloc_anchor_2, close[22], xloc_2_2, close[22], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l2_2[1])
+
+    l3_2 = line.new(xloc_anchor_2, close[23], xloc_3_2, close[23], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l3_2[1])
+
+    l4_2 = line.new(xloc_anchor_2, close[24], xloc_4_2, close[24], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l4_2[1])
+
+    l5_2 = line.new(xloc_anchor_2, close[25], xloc_5_2, close[25], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l5_2[1])
+
+    l6_2 = line.new(xloc_anchor_2, close[26], xloc_6_2, close[26], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l6_2[1])
+
+    l7_2 = line.new(xloc_anchor_2, close[27], xloc_7_2, close[27], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l7_2[1])
+
+    l8_2 = line.new(xloc_anchor_2, close[28], xloc_8_2, close[28], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l8_2[1])
+
+    l9_2 = line.new(xloc_anchor_2, close[29], xloc_9_2, close[29], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l9_2[1])
+
+    l10_2 = line.new(xloc_anchor_2, close[30], xloc_10_2, close[30], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l10_2[1])
+
+    l11_2 = line.new(xloc_anchor_2, close[31], xloc_11_2, close[31], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l11_2[1])
+
+    l12_2 = line.new(xloc_anchor_2, close[32], xloc_12_2, close[32], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l12_2[1])
+
+    l13_2 = line.new(xloc_anchor_2, close[33], xloc_13_2, close[33], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l13_2[1])
+
+    l14_2 = line.new(xloc_anchor_2, close[34], xloc_14_2, close[34], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l14_2[1])
+
+    l15_2 = line.new(xloc_anchor_2, close[35], xloc_15_2, close[35], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l15_2[1])
+
+    l16_2 = line.new(xloc_anchor_2, close[36], xloc_16_2, close[36], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l16_2[1])
+
+    l17_2 = line.new(xloc_anchor_2, close[37], xloc_17_2, close[37], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l17_2[1])
+
+    l18_2 = line.new(xloc_anchor_2, close[38], xloc_18_2, close[38], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l18_2[1])
+
+    l19_2 = line.new(xloc_anchor_2, close[39], xloc_19_2, close[39], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l19_2[1])
+
+    l20_2 = line.new(xloc_anchor_2, close[40], xloc_20_2, close[40], width = vol_size, color=vol_col, xloc=xloc.bar_time)
+    line.delete(l20_2[1])

@@ -1,0 +1,69 @@
+//@version=3
+study("Triple MA Forecast", overlay=true)
+// A tool to show you what MA's will look like in future periods.
+// By yatrader2 for Tone Vays so he doesn't have to use the ruler and guess any more :)
+
+src=input(close, title="Source")
+type=input(defval="SMA", options=["SMA", "EMA", "WMA"],title="MA Type")
+forecasttype=input(defval="flat", options=["flat", "linreg"], title="MA Forecast Type (flat assumes prices stay the same / linreg does 3 period LR forecast)")
+showshort=input(true, title="Plot Short MA")
+len=input(7, title="Short MA Len")
+showmid=input(true, title="Plot Mid MA")
+lenmid=input(30, title="Mid MA Len")
+showlong=input(true, title="Plot Long MA")
+lenlong=input(50, title="Long MA Len")
+
+shortcol=#4cd5c3
+midcol=#009bc9
+longcol=#00225c
+
+matype(_type,_src,_len)=>
+    _type=="SMA"?sma(_src,_len) :
+     _type=="EMA"?ema(_src,_len):
+     _type=="WMA"?wma(_src,_len): na
+
+flatmaforecast(_type, _src,_len,_flen,_val)=>
+    (matype(_type,_src,_len-_flen)*(len-_flen)+(_flen*_val))/len
+
+lrmaforecast(_type, _src,_len,_flen)=>
+    _val= 0.0
+    for i=1 to _flen
+        _val := linreg(_src,3,i)+_val
+    _val := _val/_flen
+    flatmaforecast(_type, _src,_len,_flen,_val)
+
+shortma=matype(type,src,len)
+midma=matype(type,src,lenmid)
+longma=matype(type,src,lenlong)
+
+shortmaforecast1=showshort ? forecasttype=="flat" ? flatmaforecast(type,src,len,1,src) : lrmaforecast(type,src,len,1) : na
+shortmaforecast2=showshort ? forecasttype=="flat" ? flatmaforecast(type,src,len,2,src) : lrmaforecast(type,src,len,2) : na
+shortmaforecast3=showshort ? forecasttype=="flat" ? flatmaforecast(type,src,len,3,src) : lrmaforecast(type,src,len,3) : na
+
+midmaforecast1=showmid ? forecasttype=="flat" ? flatmaforecast(type,src,lenmid,1,src) : lrmaforecast(type,src,lenmid,1) : na
+midmaforecast2=showmid ? forecasttype=="flat" ? flatmaforecast(type,src,lenmid,2,src) : lrmaforecast(type,src,lenmid,2) : na
+midmaforecast3=showmid ? forecasttype=="flat" ? flatmaforecast(type,src,lenmid,3,src) : lrmaforecast(type,src,lenmid,3) : na
+
+longmaforecast1=showlong ? forecasttype=="flat" ? flatmaforecast(type,src,lenlong,1,src) : lrmaforecast(type,src,lenlong,1) : na
+longmaforecast2=showlong ? forecasttype=="flat" ? flatmaforecast(type,src,lenlong,2,src) : lrmaforecast(type,src,lenlong,2) : na
+longmaforecast3=showlong ? forecasttype=="flat" ? flatmaforecast(type,src,lenlong,3,src) : lrmaforecast(type,src,lenlong,3) : na
+
+plot(showshort ? shortma : na,color=#4cd5c3, linewidth=2, title="Short MA")
+plot(showmid ? midma : na,color=#009bc9,linewidth=2, title="Mid MA")
+plot(showlong ? longma : na,color=#00225c,linewidth=2, title="Long MA")
+
+plot(showshort ? shortmaforecast1 : na,color=shortcol, linewidth=2, style=circles, title="Short MA Forecast 1", offset=1, show_last=1)
+plot(showshort ? shortmaforecast2 : na,color=shortcol, linewidth=2, style=circles, title="Short MA Forecast 2", offset=2, show_last=1)
+plot(showshort ? shortmaforecast3 : na,color=shortcol, linewidth=2, style=circles, title="Short MA Forecast 3", offset=3, show_last=1)
+
+plot(showmid ? midmaforecast1 : na,color=midcol, linewidth=2, style=circles, title="Mid MA Forecast 1", offset=1, show_last=1)
+plot(showmid ? midmaforecast2 : na,color=midcol, linewidth=2, style=circles, title="Mid MA Forecast 2", offset=2, show_last=1)
+plot(showmid ? midmaforecast3 : na,color=midcol, linewidth=2, style=circles, title="Mid MA Forecast 3", offset=3, show_last=1)
+
+plot(showlong ? longmaforecast1 : na,color=longcol, linewidth=2, style=circles, title="Long MA Forecast 1", offset=1, show_last=1)
+plot(showlong ? longmaforecast2 : na,color=longcol, linewidth=2, style=circles, title="Long MA Forecast 2", offset=2, show_last=1)
+plot(showlong ? longmaforecast3 : na,color=longcol, linewidth=2, style=circles, title="Long MA Forecast 3", offset=3, show_last=1)
+
+
+// plot(midmaforecast,color=#009bc9,linewidth=2, style=circles, title="Mid MA")
+// plot(longmaforecast,color=#00225c,linewidth=2, style=circles, title="Long MA")

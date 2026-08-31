@@ -1,0 +1,586 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+//@version=4
+//@author=LucF
+
+// Delta Volume Columns Pro [LucF]
+//  v1.0, 2020.04.02 22:07 — LucF
+
+// This indicator plots either delta volume columns or a volume balance line.
+
+// This code was written using the following standards:
+//  • PineCoders Coding Conventions for Pine: http://www.pinecoders.com/coding_conventions/
+//  • A modified version of the PineCoders 16-Color Gradient Framework: https://www.tradingview.com/script/EjLGV9qg-Color-Gradient-16-colors-Framework-PineCoders-FAQ/
+//  • A modified version of the PineCoders MTF Selection Framework: https://www.tradingview.com/script/90mqACUV-MTF-Selection-Framework-PineCoders-FAQ/
+
+// Part of this code is borrowed from a comment by Kuan to a BacktestRookies presentation of an intrabar delta volume indicator here: https://backtest-rookies.com/2019/02/15/tradingview-volume-profile-with-lower-time-frame-data/
+
+// My indicator displaying Delta Volume Candles using the same method of calculation is here: https://www.tradingview.com/script/h0yZPTiS-Delta-Volume-Candles-LucF/
+// A simpler version of this indicator is Delta Volume Columns: https://www.tradingview.com/script/YFBNr8I6-Delta-Volume-Columns-LucF/
+// This indicator's page on TV: 
+
+study("Delta Volume Columns Pro [LucF]", "Delta Volume Columns Pro")
+
+
+// ———————————————————— Inputs
+// {
+DM0 = "Hide Columns", DM1 = "Show Columns"
+ON0 = "Hide", ON1 = "Show", ON2 = "Combined Balances — Six-state Dual Color Gradient", ON3 = "Combined Balances — Dual Solid Colors (All Bull/All Bear Only)"
+C00 = "None", C01 = "Aqua", C02 = "Black", C03 = "Blue", C04 = "Coral", C05 = "Gold", C06 = "Gray", C07 = "Green", C08 = "Lime", C09 = "Maroon", C10 = "Orange", C11 = "Pink", C12 = "Red", C13 = "Violet", C14 = "Yellow", C15 = "White"
+CB0 = "Hide", CB1 = "Volume Balance On Bar", CB2 = "Volume Balance Averages", CB3 = "Volume Balance Momentum", CB4 = "Markers Bias", CB5 = "Dual Buy/Sell Averages", CB6 = "Combined Volume Balances"
+CC0 = "None", CC1 = "Buy/Sell Ratio on Bar — Single Color Gradient", CC2 = "Volume Balance on Bar — Dual Color Gradient", CC3 = "Volume Balance Averages — Dual Color Gradient", CC4 = "Volume Balance Momentum — Dual Color Gradient"
+CC5 = "Marker Bias — Dual Color Gradient", CC6 = "Buy/Sell Ratio on Bar — Single color, 2 tones", CC7 = "Buy/Sell Ratio on Bar — Dual Solid Colors", CC8 = "Combined Volume Balances — Dual Color Gradient"
+TF1 = "Fast, Longer history, Auto-Steps (1min, 5min, 60min, 1D)", TF2 = "More Precise, Shorter History Auto-Steps (1min, 30min, 1D)", TF3 = "Fixed"
+MD1 = "Both", MD2 = "Longs Only", MD3 = "Shorts Only"
+
+_10                 = input(true,   "════════════ Columns ═════════════")
+columnsMode         = input(DM0,    "Mode",                                     options = [DM0, DM1])
+columnsTopColorMode = input(CC6,    "Top Columns Color",                        options = [CC6, CC7, CC1, CC2, CC3, CC4, CC5])
+columnsBotColorMode = input(CC6,    "Bottom Columns Color",                     options = [CC6, CC7, CC1, CC2, CC3, CC4, CC5])
+columnsColorB       = input(C07,    "Bull Color",                               options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+columnsColorS       = input(C09,    "Bear Color",                               options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+columnsColorN       = input(C14,    "Neutral Color",                            options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+columnsBrite        = input(16,     "Brightness (1-16)",                        minval  = 1, maxval = 16) * 0.625
+_15                 = input(true,   "═════════════ Line ═══════════════")
+balanceLine         = input(CB2,    "Mode",                                     options = [CB0, CB1, CB2, CB3, CB4, CB5, CB6])
+balanceLineMode     = input(CB1,    "Line Color",                               options = [CB0, CB1, CB2, CB3, CB4, CB6])
+balanceLineColorB   = input(C15,    "  Bull Color",                             options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+balanceLineColorS   = input(C01,    "  Bear Color",                             options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+balanceLineColorN   = input(C14,    "  Neutral Color",                          options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+balanceLineBrite    = input(16,     "  Brightness",                             minval  = 1, maxval = 16) * 0.625
+balanceLineThick    = input(1,      "  Thickness",                              minval  = 1, maxval = 16)
+balanceFillMode     = input(CC4,    "Fill Color",                               options = [CC0, CC2, CC3, CC4, CC5])
+balanceFillColorB   = input(C05,    "  Bull Color",                             options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+balanceFillColorS   = input(C13,    "  Bear Color",                             options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+balanceFillBrite    = input(16,     "  Brightness",                             minval  = 1, maxval = 16) * 0.625
+_18                 = input(true,   "═══════════ Zero Line ═════════════")
+zeroLineColorMode   = input(ON2,    "Mode",                                     options = [ON0, ON2, ON3])
+zeroLineColorB      = input(C08,    "  Bull Color",                             options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+zeroLineColorS      = input(C12,    "  Bear Color",                             options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+zeroLineBrite       = input(16,     "  Brightness",                             minval  = 1, maxval = 16) * 0.625
+zeroLineThickness   = input(1,      "  Thickness",                              minval  = 0)
+_20                 = input(true,   "═══════════ Divergences ════════════")
+divergenceMode      = input(CB0,    "Mode",                                     options = [CB0, CB1, CB2, CB3, CB6])
+divergenceColor     = input(C10,    "  Color",                                  options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+divergenceBrite     = input(10,     "  Brightness",                             minval  = 1, maxval = 16) * 0.625
+divergenceVolN      = input(false,  "Consider Neutral Volume a Divergence")
+colordivLevelsMode  = input(ON1,    "Divergence Levels",                        options = [ON0, ON1])
+colordivLevelsBull  = input(C07,    "  Bull Color",                             options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+colordivLevelsBear  = input(C09,    "  Bear Color",                             options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+colordivLevelsNeut  = input(C06,    "  Neutral Color",                          options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+divLevelsBrite      = input(10,     "  Brightness",                             minval  = 1, maxval = 16) * 0.625
+filldivLevels       = input(false,  "Fill Levels")
+divLevelsFillBrite  = input(6,      "  Brightness",                             minval  = 1, maxval = 16) * 0.625
+_30                 = input(true,   "═══════════ Background ════════════")
+backgdFillMode      = input(CC5,    "Fill Color",                               options = [CC0, CC2, CC3, CC4, CC5])
+backgdColorB        = input(C06,    "Bull Color",                               options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+backgdColorS        = input(C03,    "Bear Color",                               options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+backgdFillBrite     = input(16,     "Brightness",                               minval  = 1, maxval = 16) * 0.625
+_35                 = input(true,   "═══════════ Chart Bars ═════════════")
+chartbFillMode      = input(CC4,    "Mode",                                     options = [CC0, CC7, CC2, CC3, CC4, CC5])
+chartbColorB        = input(C15,    "Bull Color",                               options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+chartbColorS        = input(C01,    "Bear Color",                               options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+chartbFillBrite     = input(16,     "Brightness",                               minval  = 1, maxval = 16) * 0.625
+hollowOutBodies     = input(false,  "Empty bodies on decreasing volume")
+_40                 = input(true,   "════════ Intrabar Resolution ══════════")
+itfType             = input(TF1,    "Selection",                                options = [TF1, TF2, TF3])
+itfTypeFixedRes     = input("15",   "  Fixed Resolution",                       type    = input.resolution)
+itfShow             = input(true,   "Show Resolution")
+offsetLabels        = input(3,      "  Label Horizontal Offset")
+_45                 = input(true,   "══════ Total Volume Discrepancies ═══════")
+bgColor             = input(C00,    "Background Color",                         options = [C00, C01, C02, C03, C04, C05, C06, C07, C08, C09, C10, C11, C12, C13, C14, C15])
+bgBrightness        = input(1,      "Background Brightness",                    minval  = 1, maxval = 16) * 0.625
+failureTolerance    = input(1.,     "Failure Tolerance (%)",                    minval  = 0., maxval = 50., step = 0.25) / 100
+showRealtime        = input(false,  "Show Realtime volume")
+_50                 = input(true,   "════════════ Markers ═════════════")
+markerDirection     = input(MD1,    "Direction",                                options = [MD1, MD2, MD3])
+showMarker1         = input(false,  "Marker 1: Combined Balances Agreement")
+showMarker2         = input(false,  "Marker 2: Double Bumps")
+showMarker3         = input(false,  "Marker 3: Divergence Confirmations")
+marker3Mode         = input(CB1,    "  Using...",                               options = [CB1, CB2, CB3, CB6])
+showMarker4         = input(false,  "Marker 4: Volume Balance Shifts")
+marker4Mode         = input(CB2,    "  Using...",                               options = [CB2, CB3, CB6])
+showMarker5         = input(false,  "Marker 5: Markers Bias Shifts")
+_55                 = input(true,   "════════════ Periods ══════════════")
+balAvgPeriod        = input(100,    "Volume Balance Averages Period",           minval  = 2)
+balMomPeriod        = input(14,     "Volume Balance Momentum Period",           minval  = 2)
+biasPeriod          = input(14,     "Markers Bias Period",                      minval  = 2)
+buySellMasPeriod    = input(50,     "Dual Buy/Sell Averages Period",            minval  = 2)
+
+var longsOnly       = markerDirection == MD2
+var shortsOnly      = markerDirection == MD3
+// }
+
+
+// ———————————————————— Functions
+// {
+// ————— Returns 1 when boolean is true, 0 if false.
+f_01(_c) => _c ? 1 : 0
+
+// —————————— Color
+// ————— Functions returning a color shade corresponding to one of 16 levels of intensity (>9.375 is brightest).
+f_c_aqua(_g)    => _g > 9.375 ? #0080FFff : _g > 8.75 ? #0080FFef : _g > 8.125 ? #0080FFdf : _g > 7.5 ? #0080FFcf : _g > 6.875 ? #0080FFbf : _g > 6.25 ? #0080FFaf : _g > 5.625 ? #0080FF9f : _g > 5.0 ? #0080FF8f : _g > 4.375 ? #0080FF7f : _g > 3.75 ? #0080FF6f : _g > 3.125 ? #0080FF5f : _g > 2.5 ? #0080FF4f : _g > 1.875 ? #0080FF3f : _g > 1.25 ? #0080FF2f : _g > 0.625 ? #0080FF1f : #00C0FF10
+f_c_black(_g)   => _g > 9.375 ? #000000ff : _g > 8.75 ? #000000ef : _g > 8.125 ? #000000df : _g > 7.5 ? #000000cf : _g > 6.875 ? #000000bf : _g > 6.25 ? #000000af : _g > 5.625 ? #0000009f : _g > 5.0 ? #0000008f : _g > 4.375 ? #0000007f : _g > 3.75 ? #0000006f : _g > 3.125 ? #0000005f : _g > 2.5 ? #0000004f : _g > 1.875 ? #0000003f : _g > 1.25 ? #0000002f : _g > 0.625 ? #0000001f : #00000010
+f_c_blue(_g)    => _g > 9.375 ? #013BCAff : _g > 8.75 ? #013BCAef : _g > 8.125 ? #013BCAdf : _g > 7.5 ? #013BCAcf : _g > 6.875 ? #013BCAbf : _g > 6.25 ? #013BCAaf : _g > 5.625 ? #013BCA9f : _g > 5.0 ? #013BCA8f : _g > 4.375 ? #013BCA7f : _g > 3.75 ? #013BCA6f : _g > 3.125 ? #013BCA5f : _g > 2.5 ? #013BCA4f : _g > 1.875 ? #013BCA3f : _g > 1.25 ? #013BCA2f : _g > 0.625 ? #013BCA1f : #013BCA10
+f_c_coral(_g)   => _g > 9.375 ? #FF8080ff : _g > 8.75 ? #FF8080ef : _g > 8.125 ? #FF8080df : _g > 7.5 ? #FF8080cf : _g > 6.875 ? #FF8080bf : _g > 6.25 ? #FF8080af : _g > 5.625 ? #FF80809f : _g > 5.0 ? #FF80808f : _g > 4.375 ? #FF80807f : _g > 3.75 ? #FF80806f : _g > 3.125 ? #FF80805f : _g > 2.5 ? #FF80804f : _g > 1.875 ? #FF80803f : _g > 1.25 ? #FF80802f : _g > 0.625 ? #FF80801f : #FF808010
+f_c_gold(_g)    => _g > 9.375 ? #CCCC00ff : _g > 8.75 ? #CCCC00ef : _g > 8.125 ? #CCCC00df : _g > 7.5 ? #CCCC00cf : _g > 6.875 ? #CCCC00bf : _g > 6.25 ? #CCCC00af : _g > 5.625 ? #CCCC009f : _g > 5.0 ? #CCCC008f : _g > 4.375 ? #CCCC007f : _g > 3.75 ? #CCCC006f : _g > 3.125 ? #CCCC005f : _g > 2.5 ? #CCCC004f : _g > 1.875 ? #CCCC003f : _g > 1.25 ? #CCCC002f : _g > 0.625 ? #CCCC001f : #CCCC0010
+f_c_gray(_g)    => _g > 9.375 ? #808080ff : _g > 8.75 ? #808080ef : _g > 8.125 ? #808080df : _g > 7.5 ? #808080cf : _g > 6.875 ? #808080bf : _g > 6.25 ? #808080af : _g > 5.625 ? #8080809f : _g > 5.0 ? #8080808f : _g > 4.375 ? #8080807f : _g > 3.75 ? #8080806f : _g > 3.125 ? #8080805f : _g > 2.5 ? #8080804f : _g > 1.875 ? #8080803f : _g > 1.25 ? #8080802f : _g > 0.625 ? #8080801f : #80808010
+f_c_green(_g)   => _g > 9.375 ? #008000ff : _g > 8.75 ? #008000ef : _g > 8.125 ? #008000df : _g > 7.5 ? #008000cf : _g > 6.875 ? #008000bf : _g > 6.25 ? #008000af : _g > 5.625 ? #0080009f : _g > 5.0 ? #0080008f : _g > 4.375 ? #0080007f : _g > 3.75 ? #0080006f : _g > 3.125 ? #0080005f : _g > 2.5 ? #0080004f : _g > 1.875 ? #0080003f : _g > 1.25 ? #0080002f : _g > 0.625 ? #0080001f : #00800010
+f_c_lime(_g)    => _g > 9.375 ? #00FF00ff : _g > 8.75 ? #00FF00ef : _g > 8.125 ? #00FF00df : _g > 7.5 ? #00FF00cf : _g > 6.875 ? #00FF00bf : _g > 6.25 ? #00FF00af : _g > 5.625 ? #00FF009f : _g > 5.0 ? #00FF008f : _g > 4.375 ? #00FF007f : _g > 3.75 ? #00FF006f : _g > 3.125 ? #00FF005f : _g > 2.5 ? #00FF004f : _g > 1.875 ? #00FF003f : _g > 1.25 ? #00FF002f : _g > 0.625 ? #00FF001f : #00FF0010
+f_c_maroon(_g)  => _g > 9.375 ? #800000ff : _g > 8.75 ? #800000ef : _g > 8.125 ? #800000df : _g > 7.5 ? #800000cf : _g > 6.875 ? #800000bf : _g > 6.25 ? #800000af : _g > 5.625 ? #8000009f : _g > 5.0 ? #8000008f : _g > 4.375 ? #8000007f : _g > 3.75 ? #8000006f : _g > 3.125 ? #8000005f : _g > 2.5 ? #8000004f : _g > 1.875 ? #8000003f : _g > 1.25 ? #8000002f : _g > 0.625 ? #8000001f : #80000010
+f_c_orange(_g)  => _g > 9.375 ? #FF8000ff : _g > 8.75 ? #FF8000ef : _g > 8.125 ? #FF8000df : _g > 7.5 ? #FF8000cf : _g > 6.875 ? #FF8000bf : _g > 6.25 ? #FF8000af : _g > 5.625 ? #FF80009f : _g > 5.0 ? #FF80008f : _g > 4.375 ? #FF80007f : _g > 3.75 ? #FF80006f : _g > 3.125 ? #FF80005f : _g > 2.5 ? #FF80004f : _g > 1.875 ? #FF80003f : _g > 1.25 ? #FF80002f : _g > 0.625 ? #FF80001f : #FF800010
+f_c_pink(_g)    => _g > 9.375 ? #FF0080ff : _g > 8.75 ? #FF0080ef : _g > 8.125 ? #FF0080df : _g > 7.5 ? #FF0080cf : _g > 6.875 ? #FF0080bf : _g > 6.25 ? #FF0080af : _g > 5.625 ? #FF00809f : _g > 5.0 ? #FF00808f : _g > 4.375 ? #FF00807f : _g > 3.75 ? #FF00806f : _g > 3.125 ? #FF00805f : _g > 2.5 ? #FF00804f : _g > 1.875 ? #FF00803f : _g > 1.25 ? #FF00802f : _g > 0.625 ? #FF00801f : #FF008010
+f_c_red(_g)     => _g > 9.375 ? #FF0000ff : _g > 8.75 ? #FF0000ef : _g > 8.125 ? #FF0000df : _g > 7.5 ? #FF0000cf : _g > 6.875 ? #FF0000bf : _g > 6.25 ? #FF0000af : _g > 5.625 ? #FF00009f : _g > 5.0 ? #FF00008f : _g > 4.375 ? #FF00007f : _g > 3.75 ? #FF00006f : _g > 3.125 ? #FF00005f : _g > 2.5 ? #FF00004f : _g > 1.875 ? #FF00003f : _g > 1.25 ? #FF00002f : _g > 0.625 ? #FF00001f : #FF000010
+f_c_violet(_g)  => _g > 9.375 ? #AA00FFff : _g > 8.75 ? #AA00FFef : _g > 8.125 ? #AA00FFdf : _g > 7.5 ? #AA00FFcf : _g > 6.875 ? #AA00FFbf : _g > 6.25 ? #AA00FFaf : _g > 5.625 ? #AA00FF9f : _g > 5.0 ? #AA00FF8f : _g > 4.375 ? #AA00FF7f : _g > 3.75 ? #AA00FF6f : _g > 3.125 ? #AA00FF5f : _g > 2.5 ? #AA00FF4f : _g > 1.875 ? #AA00FF3f : _g > 1.25 ? #AA00FF2f : _g > 0.625 ? #AA00FF1f : #AA00FF10
+f_c_yellow(_g)  => _g > 9.375 ? #FFFF00ff : _g > 8.75 ? #FFFF00ef : _g > 8.125 ? #FFFF00df : _g > 7.5 ? #FFFF00cf : _g > 6.875 ? #FFFF00bf : _g > 6.25 ? #FFFF00af : _g > 5.625 ? #FFFF009f : _g > 5.0 ? #FFFF008f : _g > 4.375 ? #FFFF007f : _g > 3.75 ? #FFFF006f : _g > 3.125 ? #FFFF005f : _g > 2.5 ? #FFFF004f : _g > 1.875 ? #FFFF003f : _g > 1.25 ? #FFFF002f : _g > 0.625 ? #FFFF001f : #FFFF0010
+f_c_white(_g)   => _g > 9.375 ? #FFFFFFff : _g > 8.75 ? #FFFFFFef : _g > 8.125 ? #FFFFFFdf : _g > 7.5 ? #FFFFFFcf : _g > 6.875 ? #FFFFFFbf : _g > 6.25 ? #FFFFFFaf : _g > 5.625 ? #FFFFFF9f : _g > 5.0 ? #FFFFFF8f : _g > 4.375 ? #FFFFFF7f : _g > 3.75 ? #FFFFFF6f : _g > 3.125 ? #FFFFFF5f : _g > 2.5 ? #FFFFFF4f : _g > 1.875 ? #FFFFFF3f : _g > 1.25 ? #FFFFFF2f : _g > 0.625 ? #FFFFFF1f : #FFFFFF10
+
+// ————— Returns color literal corresponding to color number and brightness level.
+f_color(_c, _g) => _c == C01 ? f_c_aqua(_g) : _c == C02 ? f_c_black(_g) : _c == C03 ? f_c_blue(_g) : _c == C04 ? f_c_coral(_g) : _c == C05 ? f_c_gold(_g) : _c == C06 ? f_c_gray(_g) : _c == C07 ? f_c_green(_g) : _c == C08 ? f_c_lime(_g) : _c == C09 ? f_c_maroon(_g) : _c == C10 ? f_c_orange(_g) : _c == C11 ? f_c_pink(_g) : _c == C12 ? f_c_red(_g) : _c == C13 ? f_c_violet(_g) : _c == C14 ? f_c_yellow(_g) : _c == C15 ? f_c_white(_g) : na
+
+// ————— Gradien function.
+f_colorGradientAdvPro(_source, _center, _gran, _start, _end, _c_bull, _c_bear) =>
+    // _source  : input signal
+    // _center  : (- ∞ to ∞) centerline used to determine if signal is bullwish/bearish.
+    // _gran    : (0 to ∞) granularity of gradient scale (100 ► 16 levels, 50 ► 8 levels, >100 ► slows movement from one step to the other).
+    // _start   : (0 to 100) gradient level to start at zero level, expressed as a % of total no of gradients available (50 = 50%)
+    // _end     : maximum gradient level that can be returned, expressed as a % of total no of gradients available (50 = 50%)
+    // _c_bull  : bull color
+    // _c_bear  : bear color
+    // Dependency: f_color().
+    var color _color = na
+    var _gradient    = 0.
+    _xUp             = crossover(_source, _center)
+    _xDn             = crossunder(_source, _center)
+    _up              = change(_source) > 0
+    _dn              = change(_source) < 0
+    _bottom          = 0.001 + 10 * max(0, min(1, _start / 100.))
+    _top             = 10 * max(0, min(1, _end / 100.))
+    _step            = 0.625 / max(10e-10, _gran / 100.)
+    _gradient       := _source > _center ? _xUp ?   _bottom : _up ? min(     _top, _gradient + _step) : _dn ? max(_bottom, _gradient - _step) : _gradient :
+                       _source < _center ? _xDn ? - _bottom : _up ? min(- _bottom, _gradient + _step) : _dn ? max( - _top, _gradient - _step) : _gradient : _gradient
+    _color          := _gradient > 0 ? f_color(_c_bull, _gradient) : _gradient < 0 ? f_color(_c_bear, - _gradient) : _color
+
+// —————————— Intrabar TF selection. 
+// ————— Converts current "timeframe.multiplier" plus the TF into minutes of type float.
+f_resInMinutes() => 
+    _resInMinutes = timeframe.multiplier * (
+      timeframe.isseconds ? 1. / 60             :
+      timeframe.isminutes ? 1.                  :
+      timeframe.isdaily   ? 60. * 24            :
+      timeframe.isweekly  ? 60. * 24 * 7        :
+      timeframe.ismonthly ? 60. * 24 * 30.4375  : na)
+// ————— Returns resolution of _resolution period in minutes.
+f_tfResInMinutes(_res) =>
+    // _res: resolution of any TF (in "timeframe.period" string format).
+    // Dependency: f_resInMinutes().
+    security(syminfo.tickerid, _res, f_resInMinutes())
+// ————— Given current resolution, returns next step of HTF (faster version with coarser intrabar resolutions).
+f_resNextStepFast(_res) =>
+    // _res: current TF in fractional minutes.
+    _res    >= 60 * 24 * 7  ? "D"  :
+      _res  >= 60 * 24      ? "60" :
+      _res  >= 60 * 6       ? "5"  : "1"
+// ————— Given current resolution, returns next step of HTF (slower version with finer intrabar resolutions).
+f_resNextStepPrecise(_res) =>
+    // _res: current TF in fractional minutes.
+    _res    >= 60 * 24 * 7  ? "D"  :
+      _res  >= 60 * 24      ? "30" : "1"
+// ————— Print a label at end of chart.
+f_print(_txt, _y, _color, _offsetLabels) => 
+    var label _lbl = na
+    _t = int(time + (time - time[1]) * _offsetLabels)
+    if barstate.islast
+        if na(_lbl)
+            // Only create label once.
+            _lbl := label.new(_t, _y, _txt, xloc.bar_time, yloc.price, #00000000, label.style_none, color.gray, size.large)
+            // Fudge return type of `if` block so compiler doesn't complain (thx midtownsk8rguy fo the trick).
+            int(na)
+        else
+            // Rather than delete and recreate the label on every realtime bar update, update the label's information; it's more efficient.
+            label.set_xy(_lbl, _t, _y)
+            label.set_text(_lbl, _txt)
+            label.set_textcolor(_lbl, _color)
+            int(na)
+
+
+// —————————— Intrabar volume.
+// These 3 functions and their calling code constitute the code reused from Kuan, which I modified. Even though each function is called only once per current chart bar, once it is transported to the lower TF by the `security()` function, 
+// it is executed once per intrabar in the dilation, starting from the earliest. The `security()` function thus handles the function similarly to how Pine's runtime environment handles a normal script,
+// but only for the number of intrabars in the dilation at the lower res. Note that the number of bars in the dilation may be irregular (at 60min on chart, there will not always be 60 1min intrabars).
+// Thx to @theheirophant for working with me in figuring out how this works, and to Alex K. for confirming it.
+// ————— Neutral volume.
+f_getVolN(_tf) =>
+    // Add intrabar volume when open == close.
+    var float _vol = na
+    if change(time(_tf))
+        // First intrabar detected: reset volume.
+        _vol := open == close ? volume : 0
+    else
+        // On all other intrabars than the first, add volume conditionally.
+        _vol := _vol + (open == close ? volume : 0)
+    _vol
+// ————— Buy volume.
+f_getVolB(_tf) =>
+    // Add intrabar volume when open < close.
+    var float _vol = na
+    if change(time(_tf))
+        // First intrabar detected: reset volume.
+        _vol := open < close ? volume : 0
+    else
+        // On all other intrabars than the first, add volume conditionally.
+        _vol := _vol + (open < close ? volume : 0)
+    _vol
+// ————— Sell volume.
+f_getVolS(_tf) =>
+    // Add intrabar volume when open > close.
+    var float _vol = na
+    if change(time(_tf))
+        // First intrabar detected: reset volume.
+        _vol := open > close ? volume : 0
+    else
+        // On all other intrabars than the first, add volume conditionally.
+        _vol := _vol + (open > close ? volume : 0)
+    _vol
+// }
+
+
+// ———————————————————— Calculations
+// {
+// We will only be showing delta volume information on historical bars.
+historicalBar   = barstate.isconfirmed // not barstate.islast
+barUp           = close > open
+barDn           = not barUp
+
+// —————————— Fetch volume information.
+// ————— Determine intrabar resolution.
+var resInMinutes    = f_resInMinutes()
+var lowerRes        = itfType == TF1 ? f_resNextStepFast(resInMinutes) : itfType == TF2 ? f_resNextStepPrecise(resInMinutes) : itfTypeFixedRes
+var resNotSupported = not (timeframe.period == "M" or timeframe.period == "W" or timeframe.period == "D" or resInMinutes == 720 or resInMinutes == 360 or resInMinutes == 240 or resInMinutes == 120 or resInMinutes == 60 or resInMinutes == 30 or resInMinutes == 15 or resInMinutes == 10 or resInMinutes == 5 or resInMinutes == 3)
+
+// ————— Print label on error or to show intrabar res.
+if resNotSupported
+    f_print("Unsupported\nchart resolution.", 0, color.silver, offsetLabels)
+else
+    if resInMinutes <= f_tfResInMinutes(lowerRes)
+        f_print("Chart\nresolution\nmust be > " + lowerRes, 0, color.silver, offsetLabels)
+    else
+        // Show calculated intrabar res when needed.
+        if itfShow
+            f_print(lowerRes, 0, color.silver, offsetLabels)
+
+// ————— Fetch intrabar neutral/buy/sell volume.
+f_vn(_curRes) => security(syminfo.tickerid, lowerRes, f_getVolN(_curRes))
+f_vb(_curRes) => security(syminfo.tickerid, lowerRes, f_getVolB(_curRes))
+f_vs(_curRes) => security(syminfo.tickerid, lowerRes, f_getVolS(_curRes))
+ 
+// Only fetch volume if we are plotting bars.
+volN = 
+  not historicalBar ? showRealtime and close == open ? volume : 0  : resNotSupported ? 0 : 
+  timeframe.period == "M"   ? f_vn("M"  ) :
+  timeframe.period == "W"   ? f_vn("W"  ) :
+  timeframe.period == "D"   ? f_vn("D"  ) :
+  timeframe.period == "720" ? f_vn("720") :
+  timeframe.period == "360" ? f_vn("360") :
+  timeframe.period == "240" ? f_vn("240") :
+  timeframe.period == "120" ? f_vn("120") :
+  timeframe.period == "60"  ? f_vn("60" ) :
+  timeframe.period == "30"  ? f_vn("30" ) :
+  timeframe.period == "15"  ? f_vn("15" ) :
+  timeframe.period == "10"  ? f_vn("10" ) :
+  timeframe.period == "5"   ? f_vn("5"  ) :
+  timeframe.period == "3"   ? f_vn("3"  ) : volume
+volB = 
+  not historicalBar ? showRealtime and close > open ? volume : 0  : resNotSupported ? 0 : 
+  timeframe.period == "M"   ? f_vb("M"  ) :
+  timeframe.period == "W"   ? f_vb("W"  ) :
+  timeframe.period == "D"   ? f_vb("D"  ) :
+  timeframe.period == "720" ? f_vb("720") :
+  timeframe.period == "360" ? f_vb("360") :
+  timeframe.period == "240" ? f_vb("240") :
+  timeframe.period == "120" ? f_vb("120") :
+  timeframe.period == "60"  ? f_vb("60" ) :
+  timeframe.period == "30"  ? f_vb("30" ) :
+  timeframe.period == "15"  ? f_vb("15" ) :
+  timeframe.period == "10"  ? f_vb("10" ) :
+  timeframe.period == "5"   ? f_vb("5"  ) :
+  timeframe.period == "3"   ? f_vb("3"  ) : 0
+volS = 
+  not historicalBar ? showRealtime and close < open ? volume : 0  : resNotSupported ? 0 : 
+  timeframe.period == "M"   ? f_vs("M"  ) :
+  timeframe.period == "W"   ? f_vs("W"  ) :
+  timeframe.period == "D"   ? f_vs("D"  ) :
+  timeframe.period == "720" ? f_vs("720") :
+  timeframe.period == "360" ? f_vs("360") :
+  timeframe.period == "240" ? f_vs("240") :
+  timeframe.period == "120" ? f_vs("120") :
+  timeframe.period == "60"  ? f_vs("60" ) :
+  timeframe.period == "30"  ? f_vs("30" ) :
+  timeframe.period == "15"  ? f_vs("15" ) :
+  timeframe.period == "10"  ? f_vs("10" ) :
+  timeframe.period == "5"   ? f_vs("5"  ) :
+  timeframe.period == "3"   ? f_vs("3"  ) : 0
+
+// —————————— Assemble volume information.
+volT            = volN + volB + volS
+// ————— Columns.
+barNTop         = volN / 2
+barNBot         = - volN / 2
+barBTop         = volB + barNTop
+barBBot         = barNTop
+barSTop         = - volS - barNTop
+barSBot         = - barNTop
+// ————— Volume Balance on Bar.
+volUp           = rising(volume, 1)
+balBar          = volB - volS
+balBarBull      = volB > volS
+balBarBear      = volB < volS
+balBarDivUp     = balBarBull and barDn
+balBarDivDn     = balBarBear and barUp
+balBarDiv       = balBarDivUp or balBarDivDn
+// ————— Volume Balance Averages.
+balAvgBMa       = ema(volB, balAvgPeriod)
+balAvgSMa       = ema(volS, balAvgPeriod)
+balAvg          = balAvgBMa - balAvgSMa
+balAvgBull      = balAvg > 0
+balAvgBear      = balAvg < 0
+balAvgDivUp     = balAvgBull and barDn
+balAvgDivDn     = balAvgBear and barUp
+balAvgDiv       = balAvgDivUp or balAvgDivDn
+// ————— Volume Balance Momentum.
+balMomBMa       = sma(volB, balAvgPeriod * 2)
+balMomSMa       = sma(volS, balAvgPeriod * 2)
+balMomBMaDelta  = balAvgBMa - balMomBMa
+balMomSMaDelta  = balAvgSMa - balMomSMa
+balMomDeltaDelta= balMomBMaDelta - balMomSMaDelta
+balMom          = rsi(balMomDeltaDelta, balMomPeriod) - 50
+balMomBull      = balMom > 0
+balMomBear      = balMom < 0
+balMomDivUp     = balMomBull and barDn
+balMomDivDn     = balMomBear and barUp
+balMomDiv       = balMomDivUp or balMomDivDn
+// ————— Dual Buy/Sell Averages
+volBMaFast      = ema(volB, buySellMasPeriod)
+volSMaFast      = ema(volS, buySellMasPeriod)
+// ————— Combined Volume Balance bull/bear values (-3 to +3)
+balAll          = f_01(balBarBull) + f_01(balAvgBull) + f_01(balMomBull) - f_01(balBarBear) - f_01(balAvgBear) - f_01(balMomBear)
+balAllBull      = balAll > 0
+balAllBear      = balAll < 0
+balAllBullFull  = balAll ==   3
+balAllBearFull  = balAll == - 3
+balAllDivUp     = balAllBull and barDn
+balAllDivDn     = balAllBear and barUp
+balAllDiv       = balAllDivUp or balAllDivDn
+
+// ————— Return divergence, given divergence mode.
+f_divUp(_d) => _d == CB1 ? balBarDivUp : _d == CB2 ? balAvgDivUp : _d == CB3 ? balMomDivUp : _d == CB6 ? balAllDivUp : false
+f_divDn(_d) => _d == CB1 ? balBarDivDn : _d == CB2 ? balAvgDivDn : _d == CB3 ? balMomDivDn : _d == CB6 ? balAllDivDn : false
+
+// —————————— Marker Calcs
+// ————— Marker Conditions.
+bumpUp          = barUp and balBarBull and volB > volBMaFast and rising(volB, 1)
+bumpDn          = barDn and balBarBear and volS > volSMaFast and rising(volS, 1)
+divUp           = f_divUp(marker3Mode)
+divDn           = f_divDn(marker3Mode)
+c1U             = balAllBullFull
+c1D             = balAllBearFull
+c2U             = bumpUp[1] and bumpUp[2] and rising(close, 1)[1]
+c2D             = bumpDn[1] and bumpDn[2] and falling(close, 1)[1]
+c3U             = divUp[2]  and barUp[1]  and not (divUp[1] or divDn[1])
+c3D             = divDn[2]  and barDn[1]  and not (divUp[1] or divDn[1])
+c4U             = marker4Mode == CB2 ? crossover( balAvg, 0)[1] : marker4Mode == CB3 ? crossover( balMom, 0)[1] : marker4Mode == CB6 ? crossover( balAll, 0)[1] : false
+c4D             = marker4Mode == CB2 ? crossunder(balAvg, 0)[1] : marker4Mode == CB3 ? crossunder(balMom, 0)[1] : marker4Mode == CB6 ? crossunder(balAll, 0)[1] : false
+// ————— Marker bias.
+cUps            = f_01(c1U) + f_01(c2U) + f_01(c3U) + f_01(c4U)
+cDns            = f_01(c1D) + f_01(c2D) + f_01(c3D) + f_01(c4D)
+balMrk          = sum(cUps - cDns, biasPeriod)
+balMrkBull      = balMrk > 0
+balMrkBear      = balMrk < 0
+// Crosses above/below a middle buffer zone.
+buffer          = 0
+c5U             = crossover( balMrk,   buffer)[1]
+c5D             = crossunder(balMrk, - buffer)[1]
+// ————— Assembly.
+a1U             = showMarker1 and not shortsOnly and c1U
+a1D             = showMarker1 and not longsOnly  and c1D
+a2U             = showMarker2 and not shortsOnly and c2U
+a2D             = showMarker2 and not longsOnly  and c2D
+a3U             = showMarker3 and not shortsOnly and c3U
+a3D             = showMarker3 and not longsOnly  and c3D
+a4U             = showMarker4 and not shortsOnly and c4U
+a4D             = showMarker4 and not longsOnly  and c4D
+a5U             = showMarker5 and not shortsOnly and c5U
+a5D             = showMarker5 and not longsOnly  and c5D
+
+// —————————— User-selected balance line.
+balance         = balanceLine == CB1 ? balBar : balanceLine == CB2 ? balAvg : balanceLine == CB3 ? balMom : balanceLine == CB4 ? balMrk : balanceLine == CB5 ? volBMaFast : balanceLine == CB6 ? balAll : na
+
+// —————————— Divergence levels.
+divVolN         = divergenceVolN and volN > 0
+divLevelsDiv    = f_divUp(divergenceMode) or f_divDn(divergenceMode) or divVolN
+// ————— Current Hi/Lo divergence levels.
+var divLevelsHi = balance
+var divLevelsLo = balance
+// ————— Current state of balance with regards to divergence levels.
+divLevelsHState = balance > nz(divLevelsHi[1])
+divLevelsLState = balance < nz(divLevelsLo[1])
+divLevelsNState = not (divLevelsHState or divLevelsLState)
+// ————— Detect level breach.
+var divLevelsBreached = false
+divLevelsBreached     := divLevelsBreached or not divLevelsNState
+divLevelsChanged      = false
+// ————— Process a new divergence.
+if divLevelsDiv
+    // Consecutive divergences; expand levels.
+    if divLevelsDiv[1]
+        divLevelsHi := max(divLevelsHi, balance)
+        divLevelsLo := min(divLevelsLo, balance)
+    else
+        if divLevelsBreached
+            // First divergence since breach out of levels; reset both levels.
+            divLevelsHi         := balance
+            divLevelsLo         := balance
+            // Reset state to neutral.
+            divLevelsHState     := false
+            divLevelsLState     := false
+            divLevelsNState     := true
+            divLevelsBreached   := false
+            // Indicate a break will occur in plotting.
+            divLevelsChanged    := true
+        else
+            if divLevelsNState
+                // Still in channel; expand levels if necessary.
+                divLevelsHi := max(divLevelsHi, balance)
+                divLevelsLo := min(divLevelsLo, balance)
+// }
+
+
+// ———————————————————— Plots
+// {
+// Returns signal from coloring mode.
+f_colorSignal(_s) => _s == CC1 ? balBar : _s == CC2 ? balBar : _s == CC3 ? balAvg : _s == CC4 ? balMom : _s == CC5 ? balMrk : _s == CC8 ? balAll : na
+
+// —————————— Colors (partial).
+// Returns gradient color from mode.
+f_gradientFromMode(_m, _center, _gran, _start, _end, _c_bull, _c_bear, _brite) =>
+    // _source  : input signal.
+    // _center  : (- ∞ to ∞) centerline used to determine if signal is bullwish/bearish.
+    // _gran    : (0 to ∞) granularity of gradient scale (100 ► 16 levels, 50 ► 8 levels, >100 ► slows movement from one step to the other).
+    // _start   : (0 to 100) gradient level to start at zero level, expressed as a % of total no of gradients available (50 = 50%).
+    // _end     : maximum gradient level that can be returned, expressed as a % of total no of gradients available (50 = 50%).
+    // _c_bull  : bull color.
+    // _c_bear  : bear color.
+    // _brite   : brightness.
+    // Dependencies: CCx signals corresponding to each color mode, f_color(), f_colorGradientAdvPro()
+    _m == CC7 ? balBarBull ? f_color(_c_bull, _brite) : f_color(_c_bear, _brite) : f_colorGradientAdvPro(f_colorSignal(_m), _center, _gran, _start, _end, _c_bull, _c_bear)
+ 
+// Simple colors.
+c_commonBull    = color.lime
+c_commonBear    = color.red
+c_commonBullLite= color.green
+c_commonBearLite= color.maroon
+c_commonNeutral = color.gray
+c_invisible     = #00000000
+
+// Plotting states.
+plotColumns     = columnsMode == DM1
+
+// —————————— Data Window
+plotchar(historicalBar ? volT   : volume, "Total Volume",       "", location.top, balBarBull ? c_commonBull : c_commonBear)
+plotchar(historicalBar ? volB   : na,     "Buy Volume",         "", location.top, balBarBull ? c_commonBull : c_commonBullLite)
+plotchar(historicalBar ? volS   : na,     "Sell Volume",        "", location.top, balBarBear ? c_commonBear : c_commonBearLite)
+plotchar(historicalBar ? volN   : na,     "Neutral Volume",     "", location.top, c_commonNeutral)
+plotchar(0,                               "═════════════",      "", location.top, c_commonNeutral)
+plotchar(historicalBar ? balBar : na,     "Balance On Bar",     "", location.top, balBarBull ? c_commonBull : c_commonBear)
+plotchar(historicalBar ? balAvg : na,     "Balance Average",    "", location.top, balAvgBull ? c_commonBull : c_commonBear)
+plotchar(historicalBar ? balMom : na,     "Balance Momentum ",  "", location.top, balMomBull ? c_commonBull : c_commonBear)
+plotchar(historicalBar ? balAll : na,     "Combined Balances",  "", location.top, balAllBull ? c_commonBull : c_commonBear)
+plotchar(historicalBar ? balMrk : na,     "Marker Bias",        "", location.top, c_commonNeutral)
+plotchar(0,                               "═════════════",      "", location.top, c_commonNeutral)
+
+// —————————— Columns
+// Used when a bull/bear gradient coloring mode is selected, so bars can be of bull or bear color.
+var factorBrite = columnsBrite / 10
+c_barsBGradient = f_gradientFromMode(columnsTopColorMode, 0, 50, 25 * factorBrite, 100 * factorBrite, columnsColorB, columnsColorS, columnsBrite)
+c_barsSGradient = f_gradientFromMode(columnsBotColorMode, 0, 50, 25 * factorBrite, 100 * factorBrite, columnsColorB, columnsColorS, columnsBrite)
+// Colors when top bars can only be bull colors.
+// Preset bright/dark colors for Buy/Sell ratio colors.
+var c_barsBBull = f_color(columnsColorB, columnsBrite)
+var c_barsBBear = f_color(columnsColorB, columnsBrite / 2)
+var c_barsSBull = f_color(columnsColorS, columnsBrite)
+var c_barsSBear = f_color(columnsColorS, columnsBrite / 2)
+// Selection between hard colors or single color gradient on adv/dec of buy/sell ratio.
+c_barsBBalBar   = columnsTopColorMode == CC1 ? f_colorGradientAdvPro(barBTop, 0, 50, 25 * factorBrite, 100 * factorBrite, columnsColorB, columnsColorS) : columnsTopColorMode == CC6 ? balBarBull ? c_barsBBull : c_barsBBear : columnsTopColorMode == CC7 ? balBarBull ? c_barsBBull : c_barsSBull : na
+c_barsSBalBar   = columnsBotColorMode == CC1 ? f_colorGradientAdvPro(barSTop, 0, 50, 25 * factorBrite, 100 * factorBrite, columnsColorB, columnsColorS) : columnsBotColorMode == CC6 ? balBarBull ? c_barsSBear : c_barsSBull : columnsBotColorMode == CC7 ? balBarBull ? c_barsBBull : c_barsSBull : na
+// Final assembly of top/bot/middle column colors.
+var solidColTop = columnsTopColorMode == CC1 or columnsTopColorMode == CC6 or columnsTopColorMode == CC7
+var solidColBot = columnsBotColorMode == CC1 or columnsBotColorMode == CC6 or columnsBotColorMode == CC7
+c_barsB         = not historicalBar ? c_commonNeutral : solidColTop ? c_barsBBalBar : c_barsBGradient
+c_barsS         = not historicalBar ? c_commonNeutral : solidColBot ? c_barsSBalBar : c_barsSGradient
+c_barsN         = not historicalBar ? c_commonNeutral : f_color(columnsColorN, columnsBrite)
+// Plot Buy part above.
+plotcandle(plotColumns ? barBTop : na, plotColumns ? barBBot : na, plotColumns ? barBTop : na, plotColumns ? barBBot : na, "Column Buy",  c_barsB, bordercolor = na, wickcolor = na)
+// Plot Sell part below.
+plotcandle(plotColumns ? barSTop : na, plotColumns ? barSBot : na, plotColumns ? barSTop : na, plotColumns ? barSBot : na, "Column Sell", c_barsS, bordercolor = na, wickcolor = na)
+// Plot Neutral part split 50/50 over central line. Buy/sell columns will start from the top/bottom of the neutral columns.
+plotColumnsN = plotColumns and barNTop != 0.
+plotcandle(plotColumnsN ? barNTop : na, plotColumnsN ? barNBot : na, plotColumnsN ? barNTop : na, plotColumnsN ? barNBot : na, "Column Neutral", c_barsN, bordercolor = na, wickcolor = na)
+
+// —————————— Line
+// Returns signal from calculation mode.
+f_signalBull(_s)  => _s == CB0 ? false  : _s == CB1 ? balBarBull : _s == CB2 ? balAvgBull : _s == CB3 ? balMomBull : _s == CB4 ? balMrkBull : _s == CB6 ? balAllBull : na
+// Dynamic gradients.
+c_balanceLine   = f_signalBull(balanceLineMode) ? f_color(balanceLineColorB, balanceLineBrite) : f_color(balanceLineColorS, balanceLineBrite)
+c_balanceFill   = f_gradientFromMode(balanceFillMode, 0, 100, 0, 100 * balanceFillBrite / 10, balanceFillColorB, balanceFillColorS, balanceFillBrite)
+c_balanceFillN  = f_color(balanceLineColorN, balanceLineBrite)
+c_zeroLine      = zeroLineColorMode == ON2 ? f_gradientFromMode(CC8, 0, 25, 25 * zeroLineBrite / 10, 100 * zeroLineBrite / 10, zeroLineColorB, zeroLineColorS, zeroLineBrite) : zeroLineColorMode == ON3 ? balAllBullFull ? f_color(zeroLineColorB, zeroLineBrite) : balAllBearFull ? f_color(zeroLineColorS, zeroLineBrite) : na : na
+// User-selected volume balance or Buy MA.
+p_balance       = plot(historicalBar ? balance : na, "Volume Balance", c_balanceLine, balanceLineThick)
+// Sell MA (only when MAs are selected).
+p_balanceLo     = plot(historicalBar and balanceLine == CB5 ? - volSMaFast : na, "Volume Balance Lo Line for Sell Ma", c_balanceLine, balanceLineThick)
+// Zero line with combined balance colors.
+p_zero          = plot(historicalBar ? 0 : na, "Zero Line", c_zeroLine, zeroLineThickness, plot.style_circles)
+// Normal fill between balance and zero line.
+fill(p_balance, p_zero, c_balanceFill, title = "Volume Balance Fill")
+// When 2 MAs are plotted, fill between those.
+fill(p_balance, p_balanceLo, balanceLine == CB5 ? c_balanceFill : na, title = "Buy/Sell Averages Fill")
+
+// ————— Show neutral volume when using VB on bar and not plotting columns (small diamond shapes on zero line).
+p_barNTop       = plot(historicalBar and balanceLine == CB1 and not plotColumns ?   barNTop : na, "Volume Balance Neutral Volume Top",    c_invisible)
+p_barNBot       = plot(historicalBar and balanceLine == CB1 and not plotColumns ? - barNTop : na, "Volume Balance Neutral Volume Bottom", c_invisible)
+fill(p_barNTop, p_barNBot, c_balanceFillN, title = "Volume Balance Neutral Fill")
+
+// —————————— Divergences and divergence levels.
+c_divLevels     = divLevelsHState ? f_color(colordivLevelsBull, divLevelsBrite) : divLevelsLState ? f_color(colordivLevelsBear, divLevelsBrite) : f_color(colordivLevelsNeut, divLevelsBrite)
+c_divLevelsFill = divLevelsHState ? f_color(colordivLevelsBull, divLevelsFillBrite) : divLevelsLState ? f_color(colordivLevelsBear, divLevelsFillBrite) : f_color(colordivLevelsNeut, divLevelsFillBrite)
+c_div           = f_color(divergenceColor, divergenceBrite)
+// Divergence levels.
+p_divLevelsHi   = plot(not plotColumns and colordivLevelsMode == ON1 and balanceLine != CB5 and divergenceMode != CB0 ? divLevelsHi : na, "Divergence Hi Level", divLevelsChanged ? na : c_divLevels)
+p_divLevelsLo   = plot(not plotColumns and colordivLevelsMode == ON1 and balanceLine != CB5 and divergenceMode != CB0 ? divLevelsLo : na, "Divergence Lo Level", divLevelsChanged ? na : c_divLevels)
+fill(p_divLevelsHi, p_divLevelsLo, filldivLevels and not divLevelsChanged ? c_divLevelsFill : na)
+// Divergences.
+plotchar(historicalBar and (divergenceMode != CB0 or divVolN) and divLevelsDiv, "Divergence", "•", location.top, c_div)
+
+// —————————— Chart bars.
+c_chartbFill    = f_gradientFromMode(chartbFillMode, 0, 75, 25 * chartbFillBrite / 10, 100 * chartbFillBrite / 10, chartbColorB, chartbColorS, chartbFillBrite)
+barcolor(hollowOutBodies and not volUp ? na : c_chartbFill)
+
+// —————————— Background
+// Color background on selected signal.
+c_backgdFill    = f_gradientFromMode(backgdFillMode, 0, 100, 0, 100 * backgdFillBrite / 10, backgdColorB, backgdColorS, backgdFillBrite)
+bgcolor(historicalBar ? c_backgdFill : na)
+// Color background on total volume discrepancy.
+totalVolumeDisc = abs(volT - volume) / volume > failureTolerance
+bgcolor(historicalBar and totalVolumeDisc ? f_color(bgColor, bgBrightness) : na)
+
+// —————————— Markers.
+plotshape(a1U, "Marker 1 Up", shape.triangleup,   location.bottom,  #00000000, size = size.tiny, text = "▲\n1", textcolor = c_commonBull)
+plotshape(a1D, "Marker 1 Dn", shape.triangledown, location.top,     #00000000, size = size.tiny, text = "1\n▼", textcolor = c_commonBear)
+plotshape(a2U, "Marker 2 Up", shape.triangleup,   location.bottom,  #00000000, size = size.tiny, text = "▲\n2", textcolor = c_commonBull)
+plotshape(a2D, "Marker 2 Dn", shape.triangledown, location.top,     #00000000, size = size.tiny, text = "2\n▼", textcolor = c_commonBear)
+plotshape(a3U, "Marker 3 Up", shape.triangleup,   location.bottom,  #00000000, size = size.tiny, text = "▲\n3", textcolor = c_commonBull)
+plotshape(a3D, "Marker 3 Dn", shape.triangledown, location.top,     #00000000, size = size.tiny, text = "3\n▼", textcolor = c_commonBear)
+plotshape(a4U, "Marker 4 Up", shape.triangleup,   location.bottom,  #00000000, size = size.tiny, text = "▲\n4", textcolor = c_commonBull)
+plotshape(a4D, "Marker 4 Dn", shape.triangledown, location.top,     #00000000, size = size.tiny, text = "4\n▼", textcolor = c_commonBear)
+plotshape(a5U, "Marker 5 Up", shape.triangleup,   location.bottom,  #00000000, size = size.tiny, text = "▲\n5", textcolor = c_commonBull)
+plotshape(a5D, "Marker 5 Dn", shape.triangledown, location.top,     #00000000, size = size.tiny, text = "5\n▼", textcolor = c_commonBear)
+// }

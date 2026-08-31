@@ -1,0 +1,347 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © jdehorty
+// @version=5
+
+indicator("WaveTrend 3D", max_lines_count=500, explicit_plot_zorder=true, timeframe="")
+
+import jdehorty/KernelFunctions/2 as kernels
+
+// ==================
+// ==== Overview ====
+// ==================
+
+// WaveTrend 3D (WT3D) is a novel implementation of the famous WaveTrend (WT) indicator and has been completely redesigned from the ground up to address some 
+// of the inherent shortcomings associated with the traditional WT algorithm, including:
+// (1) unbounded extremes
+// (2) susceptibility to whipsaw
+// (3) lack of insight into other timeframes
+
+// Furthermore, WT3D expands upon the original functionality of WT by providing: 
+// (1) first-class support for multi-timeframe (MTF) analysis
+// (2) kernel-based regression for trend reversal confirmation
+// (3) various options for signal smoothing and transformation
+// (4) a unique mode for visualizing an input series as a symmetrical, three-dimensional waveform useful for pattern identification and cycle-related analysis
+
+// Fundamental Assumptions:
+// (1) There exists a probability density function that describes the relative likelihood for a price to visit a given value.
+// (2) The probability density function for price is a function of time.
+// (3) The probability density function can approximate a Gaussian distribution (shown below).
+                          
+//                                                                            ___ 
+//                                  .::~!:..                                   |                
+//                                :ΞΞΞΞ~!ΞΞΞ!.                                 |                
+//                              .ΞJΞΞΞΞ~!ΞΞΞ?J^                                |                
+//                             :J?ΞΞΞΞΞ~!ΞΞΞΞΞJ^                               |                
+//                            :J?ΞΞΞΞΞΞ~!ΞΞΞΞΞΞ??.                             |                
+//                           :JΞΞΞΞΞΞΞΞ~!ΞΞΞΞΞΞΞ?J^                            |                
+//                          :JΞΞΞΞΞΞΞΞΞ~!ΞΞΞΞΞΞΞΞ?J^                       [ PRICE ]                
+//                        .:~ΞΞΞΞΞΞΞΞΞΞ~!ΞΞΞΞΞΞΞΞΞ!!~                          |                
+//                       :?~^ΞΞΞΞΞΞΞΞΞΞ~!ΞΞΞΞΞΞΞΞΞ!^Ξ!                         |                
+//                      ~:^^^ΞΞΞΞΞΞΞΞΞΞ~!ΞΞΞΞΞΞΞΞΞ!^^!Ξ.                       |                
+//                    .Ξ!^^^^ΞΞΞΞΞΞΞΞΞΞ~!ΞΞΞΞΞΞΞΞΞ!^^^~Ξ~                      |                
+//                  .~Ξ~^^^^^ΞΞΞΞΞΞΞΞΞΞ~!ΞΞΞΞΞΞΞΞΞ!^^^^^!Ξ:                    |                
+//                .~Ξ~^^^^^^^ΞΞΞΞΞΞΞΞΞΞ~!ΞΞΞΞΞΞΞΞΞ!^^^^^^~!!^.                 |                
+//       ....::^^!~~^^^^^^^^^ΞΞΞΞΞΞΞΞΞΞ~!ΞΞΞΞΞΞΞΞΞ!^^^^^^^^^~!^^::......       |               
+// ..:::^^^^^^^::::::::::::::ΞΞΞΞΞΞΞΞΞΞ~!ΞΞΞΞΞΞΞΞΞ!::::::::::::^^^^^^^^:::..   |                
+//
+// -------------------------------- [ TIME ] -------------------------------|     
+
+// ================
+// ==== Inputs ====
+// ================
+
+// Signal Settings
+src = input.source(close, title="Source", group="Signal Settings", inline='00')
+useMirror = input.bool(false, "Use Mirror", group="Signal Settings", inline='00')
+useEma = input.bool(false, "Use EMA", inline='01', group="Signal Settings")
+emaLength = input.int(3, minval=1, title="Length", inline='01', tooltip="Add EMA smoothing to the signal", group="Signal Settings")
+useCog = input.bool(false, "Use CoG", tooltip="Use the center of gravity of the price distribution as the signal.", group="Signal Settings", inline="smoothing")
+cogLength = input.int(6, minval=1, title="Length", tooltip="Add CoG smoothing to the signal", group="Signal Settings", inline="smoothing")
+oscillatorLookback = input.int(20, "Lookback", minval=2, tooltip="The number of bars to use for signal smoothing. This lookback is scaled so that multiple frequencies can be examined concurrently.", group="Signal Settings", inline="osc")
+quadraticMeanLength = input.int(50, "Quadratic Mean", minval=2, tooltip="The Quadratic Mean is the square root of the average of the squares of the values. It is used in the normalization of the price's rate of change.", group="Signal Settings", inline="osc")
+src := useEma ? ta.ema(src, emaLength) : src 
+src := useCog ? ta.cog(src, cogLength) : src
+speedToEmphasize = input.string('Slow', 'Speed to Emphasize', options=['Slow', 'Normal', 'Fast', 'None'], tooltip='Length to emphasize. This is like a timeframe within a timeframe.', inline="emphasis", group="Signal Settings")
+emphasisWidth = input.int(2, "Width", tooltip="Width of the emphasized line.", inline="emphasis", group="Signal Settings")
+useKernelMA = input.bool(false, "Display Kernel Moving Average", group="Signal Settings", tooltip="Display the Kernel Moving Average of the signal. This is a smoothed version of the signal that is more robust to noise.", inline="kernel")
+useKernelEmphasis = input.bool(false, "Display Kernel Signal", group="Signal Settings", tooltip="Display the Kernel Estimator for the emphasized line. This is a smoothed version of the emphasized line that is more robust to noise.", inline="kernel")
+
+// Oscillators
+showOsc = input.bool(true, "Show Oscillator Lines", group="Oscillators")
+showOsc := showOsc and not useMirror
+offset = input.int(0, "Offset", tooltip="Offset of the emphasized oscillator plots.", inline="emphasis", group="Oscillators")
+f_length = input.float(0.75, "Fast Length:", step=0.05, tooltip="Length scale factor for the fast oscillator.", inline="fast", group="Oscillators")
+f_smoothing = input.float(0.45, "Smoothing:", step=0.05, tooltip="Smoothing scale factor for the fast oscillator.", inline="fast", group="Oscillators")
+n_length = input.float(1.0, "Normal Length:", step=0.05, tooltip="Length scale factor for the normal oscillator.", inline="normal", group="Oscillators")
+n_smoothing = input.float(1.0, "Smoothing:", step=0.05, tooltip="Smoothing scale factor for the normal frequency.", inline="normal", group="Oscillators")
+s_length = input.float(1.75, "Slow Length:", step=0.05, tooltip="Length scale factor for the slow oscillator.", inline="slow", group="Oscillators")
+s_smoothing = input.float(2.5, "Smoothing:", step=0.05, tooltip="Smoothing scale factor for the slow frequency.", inline="slow", group="Oscillators")
+
+// Divergences
+divThreshold = input.int(30, "Divergence Distance", minval=1, tooltip="The amount of bars for the divergence to be considered significant.", group="Divergences", inline="divergence")
+sizePercent = input.int(40, "Percent Size", tooltip="How big the current wave should be relative to the previous wave.", group="Divergences", inline="divergence")
+
+// Transparencies and Colors
+areaBackgroundTrans = input.float(128., "Background Area Transparency Factor", minval=0., step=1, tooltip="Transparency factor for the background area.", group="Transparencies and Colors")
+areaForegroundTrans = input.float(64., "Foreground Area Transparency Factor", minval=0., step=1, tooltip="Transparency factor for the foreground area.", group="Transparencies and Colors")
+lineBackgroundTrans = input.float(2.7, "Background Line Transparency Factor", minval=0, step=1, tooltip="Transparency factor for the background line.", group="Transparencies and Colors")
+lineForegroundTrans = input.float(2., "Foreground Line Transparency Factor", minval=0., step=1, tooltip="Transparency factor for the foreground line.", group="Transparencies and Colors")
+customTransparency = input.int(30, 'Custom Transparency', minval=0, maxval=100, step=5, tooltip="Transparency of the custom colors.", group="Transparencies and Colors")
+maxStepsForGradient = input.int(8, 'Total Gradient Steps', minval=2, maxval=256, tooltip='The maximum amount of steps supported for a gradient calculation is 256.', group="Transparencies and Colors")
+
+// The defaults are colors that Google uses for its Data Science libraries (e.g. TensorFlow). They are considered to be colorblind-safe. 
+var color fastBullishColor = input.color(color.new(#009988, 30), 'Fast Bullish Color', group="Colors", inline="fast")
+var color normalBullishColor = input.color(color.new(#009988, 60), 'Normal Bullish Color', group="Colors", inline="normal")
+var color slowBullishColor = input.color(color.new(#009988, 70), 'Slow Bullish Color', group="Colors", inline="slow")
+var color fastBearishColor = input.color(color.new(#CC3311, 30), 'Fast Bearish Color', group="Colors", inline="fast")
+var color normalBearishColor = input.color(color.new(#CC3311, 60), 'Normal Bearish Color', group="Colors", inline="normal")
+var color slowBearishColor = input.color(color.new(#CC3311, 70), 'Slow Bearish Color', group="Colors", inline="slow")
+var color c_bullish = input.color(#009988, "Bullish Divergence Signals", group="Colors", inline="divergence")
+var color c_bearish = input.color(#CC3311, "Bearish Divergence Signals", group="Colors", inline="divergence")
+
+lineBackgroundTrans := lineBackgroundTrans * customTransparency
+areaBackgroundTrans := areaBackgroundTrans * customTransparency
+lineForegroundTrans := lineForegroundTrans * customTransparency
+areaForegroundTrans := areaForegroundTrans * customTransparency
+
+areaFastTrans = areaBackgroundTrans
+lineFastTrans = lineBackgroundTrans
+areaNormalTrans = areaBackgroundTrans
+lineNormalTrans = lineBackgroundTrans
+areaSlowTrans = areaForegroundTrans
+lineSlowTrans = lineForegroundTrans
+
+switch speedToEmphasize
+    "Slow" =>
+        areaFastTrans := areaBackgroundTrans
+        lineFastTrans := lineBackgroundTrans
+        areaNormalTrans := areaBackgroundTrans
+        lineNormalTrans := lineBackgroundTrans
+        areaSlowTrans := areaForegroundTrans
+        lineSlowTrans := lineForegroundTrans
+    "Normal" =>
+        areaFastTrans := areaBackgroundTrans
+        lineFastTrans := lineBackgroundTrans
+        areaNormalTrans := areaForegroundTrans
+        lineNormalTrans := lineForegroundTrans
+        areaSlowTrans := areaBackgroundTrans
+        lineSlowTrans := lineBackgroundTrans
+    "Fast" =>
+        areaFastTrans := areaForegroundTrans
+        lineFastTrans := lineForegroundTrans
+        areaNormalTrans := areaBackgroundTrans
+        lineNormalTrans := lineBackgroundTrans
+        areaSlowTrans := areaBackgroundTrans
+        lineSlowTrans := lineBackgroundTrans
+    "None" =>
+        areaFastTrans := areaBackgroundTrans
+        lineFastTrans := lineBackgroundTrans
+        areaNormalTrans := areaBackgroundTrans
+        lineNormalTrans := lineBackgroundTrans
+        areaSlowTrans := areaBackgroundTrans
+        lineSlowTrans := lineBackgroundTrans
+
+// ================================
+// ==== Color Helper Functions ====
+// ================================
+getPlotColor(signal, bullColor, bearColor) =>
+    signal >= 0.0 ? bullColor : bearColor
+
+getAreaColor(signal, useMomentum, bullColor, bearColor) =>
+    if useMomentum
+        ta.rising(signal, 1) ? bullColor : bearColor
+    else
+        signal >= 0.0 ? bullColor : bearColor
+
+getColorGradientFromSteps(_source, _center, _steps, weakColor, strongColor) =>
+    var float _qtyAdvDec = 0.
+    var float _maxSteps = math.max(1, _steps)
+    bool _xUp = ta.crossover(_source, _center)
+    bool _xDn = ta.crossunder(_source, _center)
+    float _chg = ta.change(_source)
+    bool _up = _chg > 0
+    bool _dn = _chg < 0
+    bool _srcBull = _source > _center
+    bool _srcBear = _source < _center
+    _qtyAdvDec := _srcBull ? _xUp ? 1 : _up ? math.min(_maxSteps, _qtyAdvDec + 1) : _dn ? math.max(1, _qtyAdvDec - 1) : _qtyAdvDec : _srcBear ? _xDn ? 1 : _dn ? math.min(_maxSteps, _qtyAdvDec + 1) : _up ? math.max(1, _qtyAdvDec - 1) : _qtyAdvDec : _qtyAdvDec      
+    color colorGradient = color.from_gradient(_qtyAdvDec, 1, _maxSteps, weakColor, strongColor)
+    colorGradient
+
+getColorGradientFromSource(series, _min, _max, weakColor, strongColor) =>
+    var float baseLineSeries = _min + (_max - _min) / 2
+    color colorGradient = series >= baseLineSeries ? color.from_gradient(value=series, bottom_value=baseLineSeries, top_value=_max, bottom_color=weakColor, top_color=strongColor) : color.from_gradient(series, _min, baseLineSeries, strongColor, weakColor)
+    colorGradient
+
+// ================================
+// ==== Core Helper Functions =====
+// ================================
+
+normalizeDeriv(_src, _quadraticMeanLength) =>
+    float derivative = _src - _src[2]
+    quadraticMean = math.sqrt(nz(math.sum(math.pow(derivative, 2), _quadraticMeanLength) / _quadraticMeanLength))
+    derivative/quadraticMean
+
+tanh(series float _src) =>
+    -1 + 2/(1 + math.exp(-2*_src))
+
+dualPoleFilter(float _src, float _lookback) =>
+    float _omega = -99 * math.pi / (70 * _lookback)
+    float _alpha = math.exp(_omega)
+    float _beta = -math.pow(_alpha, 2)
+    float _gamma = math.cos(_omega) * 2 * _alpha
+    float _delta = 1 - _gamma - _beta
+    float _slidingAvg = 0.5 * (_src + nz(_src[1], _src))
+    float _filter = na
+    _filter := (_delta*_slidingAvg) + _gamma*nz(_filter[1]) + _beta*nz(_filter[2])
+    _filter
+
+getOscillator(float src, float smoothingFrequency, int quadraticMeanLength) =>   
+    nDeriv = normalizeDeriv(src, quadraticMeanLength)
+    hyperbolicTangent = tanh(nDeriv)
+    result = dualPoleFilter(hyperbolicTangent, smoothingFrequency)
+
+// ======================
+// ==== Calculations ====
+// ======================
+
+getOscillator(src, oscillatorLookback, quadraticMeanLength)
+
+// Signals
+offsetFast = offset
+f_lookback = f_smoothing * oscillatorLookback
+signalFast = getOscillator(src, f_lookback, quadraticMeanLength)
+
+offsetNormal = 0
+n_lookback = n_smoothing * oscillatorLookback
+signalNormal = getOscillator(src, n_lookback, quadraticMeanLength)
+
+offsetSlow = -offset
+s_lookback = s_smoothing * oscillatorLookback
+signalSlow = getOscillator(src, s_lookback, quadraticMeanLength)
+
+// Fast Oscillator
+seriesFast = f_length*signalFast+offsetFast
+colorFast = getPlotColor(signalFast, fastBullishColor, fastBearishColor)
+fastLineGradientFromSource = getColorGradientFromSource(seriesFast, -1+offsetFast, 1+offsetFast, color.new(colorFast, lineFastTrans), colorFast)
+fastLineGradientFromSteps = getColorGradientFromSteps(seriesFast, offsetFast, maxStepsForGradient, color.new(colorFast, lineFastTrans), colorFast)
+
+// Compute Fast Gradients
+fastAreaGradientFromSource = getColorGradientFromSource(seriesFast, -1.+offsetFast, 1+offsetFast, color.new(colorFast, areaFastTrans), colorFast)
+fastAreaGradientFromSteps = getColorGradientFromSteps(seriesFast, offsetFast, maxStepsForGradient, color.new(colorFast, areaFastTrans), colorFast)
+
+// Normal Oscillator
+seriesNormal = n_length*signalNormal+offsetNormal
+colorNormal = getPlotColor(signalNormal, normalBullishColor, normalBearishColor)
+normalLineGradientFromSource = getColorGradientFromSource(seriesNormal, -1+offsetNormal, 1+offsetNormal, color.new(colorNormal, lineNormalTrans), colorNormal)
+normalLineGradientFromSteps = getColorGradientFromSteps(seriesNormal, offsetNormal, maxStepsForGradient, color.new(colorNormal, lineNormalTrans), colorNormal)
+
+// Compute Normal Gradients
+normalAreaGradientFromSource = getColorGradientFromSource(seriesNormal, -1.+offsetNormal, 1.+offsetNormal, color.new(colorNormal, areaNormalTrans), colorNormal)
+normalAreaGradientFromSteps = getColorGradientFromSteps(seriesNormal, offsetNormal, maxStepsForGradient, color.new(colorNormal, areaNormalTrans), colorNormal)
+
+// Slow Oscillator
+seriesSlow = s_length*signalSlow+offsetSlow
+colorSlow = getPlotColor(signalSlow, slowBullishColor, slowBearishColor)
+slowLineGradientFromSource = getColorGradientFromSource(seriesSlow, -1+offsetSlow, 1+offsetSlow, color.new(colorSlow, lineSlowTrans), colorSlow)
+slowLineGradientFromSteps = getColorGradientFromSteps(seriesSlow, offsetSlow, maxStepsForGradient, color.new(colorSlow, lineSlowTrans), colorSlow)
+
+// Compute Slow Gradients
+slowAreaGradientFromSource = getColorGradientFromSource(seriesSlow, -1.75+offsetSlow, 1.75+offsetSlow, color.new(colorSlow, areaSlowTrans), colorSlow)
+slowAreaGradientFromSteps = getColorGradientFromSteps(seriesSlow, offsetSlow, maxStepsForGradient, color.new(colorSlow, areaSlowTrans), colorSlow)
+
+// Speed Booleans
+isSlow = speedToEmphasize == "Slow"
+isNormal = speedToEmphasize == "Normal"
+isFast = speedToEmphasize == "Fast"
+
+// Slow Plots
+slowOscPlot = plot(seriesSlow, "Slow Oscillator", color=useMirror ? color.new(slowLineGradientFromSource, 100) : showOsc or isSlow ? color.new(slowLineGradientFromSource, lineSlowTrans) : na, linewidth=isSlow ? emphasisWidth : 1)
+slowOscPlotMirror = plot(useMirror ? -seriesSlow + 2*offsetSlow : na, "Slow Oscillator Mirror", color=showOsc and isSlow ? slowLineGradientFromSource : na, linewidth=isSlow ? emphasisWidth : 1)
+baseLineSlow = plot(offsetSlow, "Baseline Slow", slowLineGradientFromSteps, style=plot.style_line, linewidth=1)
+fill(baseLineSlow, slowOscPlot, slowAreaGradientFromSource)
+fill(baseLineSlow, slowOscPlotMirror, slowAreaGradientFromSource)
+
+// Normal Plots
+normalOscPlot = plot(seriesNormal, "Normal Oscillator", color=showOsc or isNormal ? color.new(normalLineGradientFromSource, lineNormalTrans) : na, linewidth=isNormal ? emphasisWidth : 1)
+normalOscPlotMirror = plot(useMirror ? -seriesNormal + 2*offsetNormal : na, "Normal Oscillator Mirror", color=showOsc and isNormal ? normalLineGradientFromSource : na, linewidth=isNormal ? emphasisWidth : 1)
+baseLineNormal = plot(offsetNormal, "Baseline Normal", color=normalLineGradientFromSteps, style=plot.style_line, linewidth=1)
+fill(baseLineNormal, normalOscPlot, normalAreaGradientFromSource)
+fill(baseLineNormal, normalOscPlotMirror, normalAreaGradientFromSource)
+
+// Fast Plots
+fastOscPlot = plot(seriesFast, "Fast Oscillator", color=showOsc or isFast ? color.new(fastLineGradientFromSource, lineFastTrans) : na , linewidth=isFast ? emphasisWidth : 1)
+fastOscPlotMirror = plot(useMirror ? -seriesFast + 2*offsetFast : na, "Fast Oscillator Mirror", color=showOsc and isFast ? fastLineGradientFromSource : na, linewidth=isFast ? emphasisWidth : 1)
+baseLineFast = plot(offsetFast, "Baseline Fast", color=fastLineGradientFromSteps, style=plot.style_line, linewidth=1)
+fill(baseLineFast, fastOscPlot, fastAreaGradientFromSource)
+fill(baseLineFast, fastOscPlotMirror, fastAreaGradientFromSource)
+
+// Speed Switches
+seriesEmphasis = switch
+    isFast => seriesFast
+    isNormal => seriesNormal
+    isSlow => seriesSlow
+    => na
+
+colorLineEmphasis = switch
+    isFast => fastLineGradientFromSource
+    isNormal => normalLineGradientFromSource
+    isSlow => slowLineGradientFromSource
+    => na
+
+colorAreaEmphasis = switch
+    isFast => fastAreaGradientFromSource
+    isNormal => normalAreaGradientFromSource
+    isSlow => slowAreaGradientFromSource
+    => na
+
+// Kernel Estimators 
+yhat0 = kernels.gaussian(seriesEmphasis, 6, 6) // estimator for determining dominant trend
+isBearishKernelTrend = yhat0 < seriesSlow
+isBullishKernelTrend = yhat0 > seriesSlow
+yhat1 = kernels.gaussian(seriesEmphasis, 3, 2) // estimator for emphasized oscillator
+p = plot(seriesEmphasis, title="Series Emphasis", color=color.new(color.white, 100))
+p0 = plot(useKernelMA ? yhat0 : na, "Kernel Estimate for Trend", color=colorLineEmphasis)
+p1 = plot(useKernelEmphasis ? yhat1 : na, "Kernel Estimate for Emphasis", color=colorLineEmphasis)
+fill(p, p0, color=fastLineGradientFromSource)
+fill(p, p1, color=fastLineGradientFromSource)
+
+// Crossover Signals
+bearishCross = ta.crossunder(seriesFast, seriesNormal) and seriesNormal > 0 
+bullishCross = ta.crossover(seriesFast, seriesNormal) and seriesNormal < 0
+slowBearishMedianCross = ta.crossunder(seriesSlow, 0)
+slowBullishMedianCross = ta.crossover(seriesSlow, 0)
+
+// Last Crossover Values
+lastBearishCrossValue = ta.valuewhen(condition=bearishCross, source=seriesNormal, occurrence=1)
+lastBullishCrossValue = ta.valuewhen(condition=bullishCross , source=seriesNormal, occurrence=1)
+
+// Trigger Wave Size Comparison
+triggerWaveFactor = sizePercent/100 + 1
+isSmallerBearishCross = bearishCross and triggerWaveFactor*seriesNormal < lastBearishCrossValue
+isSmallerBullishCross = bullishCross and triggerWaveFactor*seriesNormal > lastBullishCrossValue
+
+// Divergence Signals
+isBearishDivZone = ta.barssince(bearishCross[1]) < divThreshold
+isBullishDivZone = ta.barssince(bullishCross[1]) < divThreshold
+
+// Crossover Detection
+isBearishTriggerWave = isSmallerBearishCross and isBearishDivZone and isBearishKernelTrend
+isBullishTriggerWave = isSmallerBullishCross and isBullishDivZone and isBullishKernelTrend
+
+plot(bearishCross ? useMirror ? 0 : seriesNormal : na, title="Bearish Cross", style=plot.style_circles, linewidth=1, color=c_bearish, offset=-1)
+plot(isBearishTriggerWave ? useMirror ? 0 : seriesNormal : na, title="Bearish Trigger Cross", style=plot.style_circles, linewidth=3, color=c_bearish, offset=-1)
+
+plot(bullishCross ? useMirror ? 0 : seriesNormal : na, title="Bullish Cross", style=plot.style_circles, linewidth=1, color=c_bullish, offset=-1)
+plot(isBullishTriggerWave ? useMirror ? 0 : seriesNormal : na, title="Bullish Trigger Cross", style=plot.style_circles, linewidth=3, color=c_bullish, offset=-1) 
+
+// ================
+// ==== Alerts ====
+// ================
+
+alertcondition(bearishCross, title='Bearish Cross', message='WT3D: {{ticker}} ({{interval}}) Bearish Cross ▼ [{{close}}]')
+alertcondition(bullishCross, title='Bullish Cross', message='WT3D: {{ticker}} ({{interval}}) Bullish Cross ▲ [{{close}}]')
+alertcondition(isBearishTriggerWave, title='Bearish Trigger Wave', message='WT3D: {{ticker}} ({{interval}}) Bearish Trigger Wave ▼ [{{close}}]')
+alertcondition(isBullishTriggerWave, title='Bullish Trigger Wave', message='WT3D: {{ticker}} ({{interval}}) Bullish Trigger Wave ▲ [{{close}}]')
+alertcondition(slowBearishMedianCross, title='Slow Bearish Median Cross', message='WT3D: {{ticker}} ({{interval}}) Slow Bearish Median Cross ▼ [{{close}}]')
+alertcondition(slowBullishMedianCross, title='Slow Bullish Median Cross', message='WT3D: {{ticker}} ({{interval}}) Slow Bullish Median Cross ▲ [{{close}}]')
+

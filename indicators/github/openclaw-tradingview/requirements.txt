@@ -1,0 +1,10 @@
+backtesting>=0.3.3
+pandas>=2.0.0
+pandas-ta>=0.3.14b
+yfinance>=0.2.30
+anthropic>=0.40.0
+playwright>=1.40.0
+numpy>=1.24.0
+httpx>=0.27.0
+fastapi>=0.110.0
+uvicorn>=0.27.0

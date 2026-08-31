@@ -1,0 +1,54 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © RicardoSantos
+
+//@version=4
+study(title="[RS]Simplistic Automatic Growth Models", overlay=true, max_bars_back=4999)
+
+f_highest(_source, _bars, _length)=>
+    float _h_value = _source
+    int _h_bar = _bars
+    for _i = 0 to max(_length-1, 0)
+        bool _isSourceOver = _source[_i] > _h_value
+        if _isSourceOver
+            _h_value := _source[_i]
+            _h_bar := _bars[_i]
+    _h_value//, _h_bar]
+
+f_lowest(_source, _bars, _length)=>
+    float _l_value = _source
+    int _l_bar = _bars
+    for _i = 0 to max(_length-1, 0)
+        bool _isSourceUnder = _source[_i] < _l_value
+        if _isSourceUnder
+            _l_value := _source[_i]
+            _l_bar := _bars[_i]
+    _l_value//, _l_bar]
+
+length = bar_index//input(10)
+
+h = f_highest(high, 0,length)
+l = f_lowest(low, 0,length)
+
+float clo = cum(h) / (bar_index + 1)
+float chi = cum(l) / (bar_index + 1)
+float cmi = avg(clo, chi)
+
+plot(series=clo, title='L', offset=-length)
+plot(series=chi, title='H', offset=-length)
+
+f_line(_x1, _x2, _y1, _y2, _color)=>
+    var line _li = na
+    line.delete(id=_li)
+    _li := line.new(x1=_x1, y1=_y1, x2=_x2, y2=_y2, xloc=xloc.bar_time, extend=extend.right, color=_color, style=line.style_dashed, width=1)
+//----------------------------------------------------------------------------------
+
+//theres a lag in time here, but its a fair aproximation..
+//  as in t2 -> t1 and t1 -> t0
+var int t1 = time
+var int t2 = time
+if bar_index == 1
+    t2 := time
+
+f_line(t1, t2, clo[1], clo, color.black)
+f_line(t1, t2, cmi[1], cmi, color.black)
+f_line(t1, t2, chi[1], chi, color.black)

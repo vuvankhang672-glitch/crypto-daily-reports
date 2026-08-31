@@ -1,0 +1,43 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © kocurekc
+
+//@version=4
+//
+// @author Kocurekc
+// Rev-0, Bernoulli Process,  Information Measurement
+// Binary Entropy Function
+//
+// Live a little, publish your scripts...be a John Elhers
+//
+
+study(title="Bernoulli Entropy Function", shorttitle="Bernoulli", precision=2)
+src = input(close, title="source", type=input.source)
+len = input(22, title="Entropy Length", type=input.integer)
+range = input(0.67, title="Color level", type=input.float, step=0.1)
+avg = input(88, title="Averaging Length", type=input.integer)
+vPR = input(5, title="Percent Rank Limit", type=input.integer)
+bc = input(true, title="Include Source", type=input.bool)
+vc = input(true, title="Include Volume", type=input.bool)
+pb = input(true, title="Print Bands", type=input.bool)
+
+
+//Entropy Calculation, Bernoulli Function source (close) or for Volume or both
+cr = src/sum(src,len)                                                               //source, typ close, percent of close, measured over summation period
+vr = log(volume)/sum(log(volume),len)                                               //volume data, percent of volume, measured of summation period
+vr2 = min(max(percentrank(vr,avg)/100,0.001),0.999)                                 //cutting out 100% and 0% readings, changing to +/-3sigma
+cr2 = min(max(percentrank(cr,avg)/100,0.001),0.999)
+infoc = bc?sum((cr2*log10(cr2)/log10(2)) - (1-cr2)*log10(1-cr2)/log10(2),len):0     //p(close)*log2(p(close)) - (1-p(close))*log2(1-p(close))
+infov = vc?sum((vr2*log10(vr2)/log10(2)) - (1-vr2)*log10(1-vr2)/log10(2),len):0
+info2 = infoc - infov                                                               //sum both information streams or either based on bc/vc switch
+
+
+//Plotting 
+col = info2>range ? color.green : info2<-range ? color.red:color.gray
+plot(info2,title="info",style=plot.style_columns, color=col)
+plot(pb?infoc:na, title="price", color=color.blue)
+plot(pb?-infov:na, title="volume", color=color.orange)
+
+//Percent Rank and ploting
+hvp = percentrank(info2,avg)
+plotshape(hvp>(100-vPR) ? info2 : na, location=location.absolute, style=shape.triangledown, color=color.red, size=size.tiny, transp=30, offset=0)
+plotshape(hvp<vPR ? info2 : na, location=location.absolute, style=shape.triangleup, color=color.green, size=size.tiny, transp=30, offset=0)

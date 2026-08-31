@@ -1,0 +1,651 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © ThiagoSchmitz
+
+//@version=5
+indicator("Gann Square of 144", overlay=true, max_lines_count=500, max_labels_count=500)
+
+// *****************************************************************************
+// ********************************* Inputs ************************************
+// *****************************************************************************
+startDate           = input.time(timestamp("2022-03-28"), "Starting Date")
+maxPrice            = input.float(69198.0, "Manual Max Price")
+minPrice            = input.float(17595.0, "Manual Min Price")
+autoPricesAndBar    = input.bool(true, "Set Upper/Lower Prices and Start Bar Automatically")
+updateNewBar        = input.bool(true, "Update at new bar")
+candlesPerDivision  = input.int(1, "Candles per division", minval=1)
+showTopXAxis        = input.bool(false, "Top X-Axis", inline="Show Axis", group="X-Axis and Y-Axis Labels")
+showBottomXAxis     = input.bool(true, "Bottom X-Axis", inline="Show Axis", group="X-Axis and Y-Axis Labels")
+showLeftYAxis       = input.bool(false, "Left Y-Axis", inline="Show Axis", group="X-Axis and Y-Axis Labels")
+showRightYAxis      = input.bool(true, "Right Y-Axis", inline="Show Axis", group="X-Axis and Y-Axis Labels")
+showPrices          = input.bool(true, "Show Prices on the Right Y-Axis", inline="Show Axis", group="X-Axis and Y-Axis Labels")
+showDivisions       = input.bool(true, "Show Vertical Divisions", inline="extras", group="Extra Lines")
+showExtraLines      = input.bool(true, "Show Extra Lines", inline="extras", group="Extra Lines")
+showGrid            = input.bool(true, "Show Grid", inline="extras", group="Extra Lines")
+patterns            = input.string("None", "Line Patterns", options=["None", "Arrow", "Star", "36, 72, and 108", "Arrow Cross", "Corners and Cross", "Master"], inline="patterns", group="patterns")
+labelColor          = input.color(color.green, "Numbers Color", inline="colors", group="colors")
+divisionsColor      = input.color(color.blue, "Vertical Lines Color", inline="colors", group="colors")
+gridColor           = input.color(color.gray, "Grid Color", inline="colors", group="colors")
+
+// *****************************************************************************
+// *************************** One-Time Variables ******************************
+// *****************************************************************************
+var box squareLines             = box.new(bar_index, high, bar_index, low, color.new(color.white, 50), 2, bgcolor=na)
+var int dateBarIndex            = 0
+var int squares                 = 144
+var bool buildSquareDone        = false
+var bool buildInputsDone        = false
+var bool[] dashedLineStyles     = array.new_bool()
+var bool[] extendLines          = array.new_bool()
+var bool[] showGroup            = array.new_bool()
+var color[] lineColors          = array.new_color()
+var label[] bottomXAxisArray    = array.new_label()
+var label[] leftYAxisArray      = array.new_label()
+var label[] rightYAxisArray     = array.new_label()
+var label[] topXAxisArray       = array.new_label()
+var line[] BLRArray             = array.new_line()
+var line[] BLTArray             = array.new_line()
+var line[] BRLArray             = array.new_line()
+var line[] BRTArray             = array.new_line()
+var line[] TLBArray             = array.new_line()
+var line[] TLRArray             = array.new_line()
+var line[] TRBArray             = array.new_line()
+var line[] TRLArray             = array.new_line()
+var line[] divisionsArray       = array.new_line()
+var line[] extraArray           = array.new_line()
+var line[] gridArray            = array.new_line()
+
+// *****************************************************************************
+// ******************************** Variables **********************************
+// *****************************************************************************
+int startBarIndex       = autoPricesAndBar ? bar_index - math.floor(squares * candlesPerDivision / 2) : dateBarIndex
+int endBarIndex         = startBarIndex + squares * candlesPerDivision
+int middleBarIndex      = startBarIndex + squares * candlesPerDivision / 2
+int onethirdPriceBar    = (endBarIndex - startBarIndex) / 3
+int barDiff             = squares - math.abs(endBarIndex - bar_index)
+int barIndexDiff        = barDiff <= 0 ? 1 : barDiff
+float atr               = ta.atr(5)
+float highest           = ta.highest(math.floor(squares * candlesPerDivision / 2) + 1)
+float lowest            = ta.lowest(math.floor(squares * candlesPerDivision/ 2) + 1)
+float lowerPrice        = autoPricesAndBar ? lowest : minPrice
+float upperPrice        = autoPricesAndBar ? highest : maxPrice
+float middlePrice       = lowerPrice + (upperPrice - lowerPrice) / 2
+float onethirdPrice     = (upperPrice - lowerPrice) / 3
+
+// *****************************************************************************
+// ******************************** Fucntions **********************************
+// *****************************************************************************
+
+// =============================================================================
+// * This function will update the box that goes on the edge of the Gann's
+// * square
+// =============================================================================
+updateBox() =>
+    box.set_left(squareLines, startBarIndex)
+    box.set_top(squareLines, upperPrice)
+    box.set_right(squareLines, endBarIndex)
+    box.set_bottom(squareLines, lowerPrice)
+    
+// =============================================================================
+// * Build both X-Axis and y-Axis labels
+// * It will use the topXAxisArray, bottomXAxisArray, rightYAxisArray, and
+// * leftYAxisArray arrays to store each label, if they are enabled to be shown
+// =============================================================================
+buildAxis() =>
+    for int j = 0 to squares by 6
+        if showTopXAxis
+            array.push(topXAxisArray, label.new(startBarIndex + j * candlesPerDivision, upperPrice + atr / 4, str.tostring(j), style=label.style_none, textcolor=labelColor))
+        if showBottomXAxis
+            array.push(bottomXAxisArray, label.new(startBarIndex + j * candlesPerDivision, lowerPrice - atr / 2, str.tostring(j), style=label.style_none, textcolor=labelColor))
+        if showRightYAxis
+            price   = upperPrice - (upperPrice - lowerPrice) / squares * j
+            t       = str.tostring(j) + (showPrices ? " (" + str.tostring(math.round_to_mintick(price)) + ")" : "")
+            array.push(rightYAxisArray, label.new(endBarIndex + 8 * candlesPerDivision, price, t, style=label.style_none, textcolor=labelColor))
+        if showLeftYAxis
+            array.push(leftYAxisArray, label.new(startBarIndex - 3, upperPrice - (upperPrice - lowerPrice) / squares * j, str.tostring(j), style=label.style_none, textcolor=labelColor))
+
+// =============================================================================
+// * Update both X-Axis and y-Axis labels
+// =============================================================================
+updateAxis() =>
+    for int j = 0 to squares - 1 by 6
+        if showTopXAxis
+            label.set_x(array.get(topXAxisArray,    j / 6), startBarIndex + j * candlesPerDivision)
+            label.set_y(array.get(topXAxisArray,    j / 6), upperPrice + atr / 4)
+        if showBottomXAxis
+            label.set_x(array.get(bottomXAxisArray, j / 6), startBarIndex + j * candlesPerDivision)
+            label.set_y(array.get(bottomXAxisArray, j / 6), lowerPrice - atr / 2)
+        if showRightYAxis
+            label.set_x(array.get(rightYAxisArray,  j / 6), endBarIndex + 8 * candlesPerDivision)
+            label.set_y(array.get(rightYAxisArray,  j / 6), upperPrice - (upperPrice - lowerPrice) / squares * j)
+        if showLeftYAxis
+            label.set_x(array.get(rightYAxisArray,  j / 6), startBarIndex - 3)
+            label.set_y(array.get(rightYAxisArray,  j / 6), upperPrice - (upperPrice - lowerPrice) / squares * j)
+
+// =============================================================================
+// * Build the vertical divisions to divide the square in 9 smaller squares
+// =============================================================================
+buildDivisions() =>
+    array.push(divisionsArray, line.new(startBarIndex, lowerPrice + onethirdPrice, endBarIndex, lowerPrice + onethirdPrice, color=divisionsColor, style=line.style_dashed))
+    array.push(divisionsArray, line.new(startBarIndex, lowerPrice + onethirdPrice * 2, endBarIndex, lowerPrice + onethirdPrice * 2, color=divisionsColor, style=line.style_dashed))
+    array.push(divisionsArray, line.new(startBarIndex + onethirdPriceBar, upperPrice, startBarIndex + onethirdPriceBar, lowerPrice, color=divisionsColor, style=line.style_dashed))
+    array.push(divisionsArray, line.new(startBarIndex + onethirdPriceBar * 2, upperPrice, startBarIndex + onethirdPriceBar * 2, lowerPrice, color=divisionsColor, style=line.style_dashed))
+
+// =============================================================================
+// * Update the vertical divisions
+// =============================================================================
+updateDivisions() =>
+    line.set_xy1(array.get(divisionsArray, 0), startBarIndex, lowerPrice + onethirdPrice)
+    line.set_xy2(array.get(divisionsArray, 0), endBarIndex, lowerPrice + onethirdPrice)
+    line.set_xy1(array.get(divisionsArray, 1), startBarIndex, lowerPrice + onethirdPrice * 2)
+    line.set_xy2(array.get(divisionsArray, 1), endBarIndex, lowerPrice + onethirdPrice * 2)
+    line.set_xy1(array.get(divisionsArray, 2), startBarIndex + onethirdPriceBar, upperPrice)
+    line.set_xy2(array.get(divisionsArray, 2), startBarIndex + onethirdPriceBar, lowerPrice)
+    line.set_xy1(array.get(divisionsArray, 3), startBarIndex + onethirdPriceBar * 2, upperPrice)
+    line.set_xy2(array.get(divisionsArray, 3), startBarIndex + onethirdPriceBar * 2, lowerPrice)
+
+// =============================================================================
+// * Build the Gann's square. It will create lines based on the inputs and store
+// * them in some arrays. It will use the showGroup array to check if the line
+// * needs to be created or not. If showExtraLines is enabled, it will create 
+// * specific lines to provide the original Gann's Square format
+// =============================================================================    
+buildSquare() =>
+    for i = 0 to (squares / 6) - 1
+        int endIndex = startBarIndex + 6 * (i + 1) * candlesPerDivision
+        float endPrice = upperPrice - ((upperPrice - lowerPrice) / squares) * 6 * (i + 1)
+        string style = array.get(dashedLineStyles, i) ? line.style_dashed : line.style_solid
+        string extend = array.get(extendLines, i) ? extend.both : extend.none
+        if array.get(showGroup, i * 8)
+            // Top Left Bottom
+            array.push(TLBArray, line.new(startBarIndex, upperPrice, endIndex, lowerPrice, color=array.get(lineColors, i), style=style, extend=extend))
+        if array.get(showGroup, i * 8 + 1)
+            // Top Left Right
+            array.push(TLRArray, line.new(startBarIndex, upperPrice, endBarIndex, endPrice, color=array.get(lineColors, i), style=style, extend=extend))
+        if array.get(showGroup, i * 8 + 2)
+            // Bottom Left Top
+            array.push(BLTArray, line.new(startBarIndex, lowerPrice, endIndex, upperPrice, color=array.get(lineColors, i), style=style, extend=extend))
+        if array.get(showGroup, i * 8 + 3)
+            // Bottom Left Right
+            array.push(BLRArray, line.new(startBarIndex, lowerPrice, endBarIndex, endPrice, color=array.get(lineColors, i), style=style, extend=extend))
+        if array.get(showGroup, i * 8 + 4)
+            // Top Right Bottom
+            array.push(TRBArray, line.new(endBarIndex, upperPrice, endIndex, lowerPrice, color=array.get(lineColors, i), style=style, extend=extend))
+        if array.get(showGroup, i * 8 + 5)
+            // Top Right Left
+            array.push(TRLArray, line.new(endBarIndex, upperPrice, startBarIndex, endPrice, color=array.get(lineColors, i), style=style, extend=extend))
+        if array.get(showGroup, i * 8 + 6)
+            // Bottom Right Top
+            array.push(BRTArray, line.new(endBarIndex, lowerPrice, endIndex, upperPrice, color=array.get(lineColors, i), style=style, extend=extend))
+        if array.get(showGroup, i * 8 + 7)
+            // Bottom Right Left
+            array.push(BRLArray, line.new(endBarIndex, lowerPrice, startBarIndex, endPrice, color=array.get(lineColors, i), style=style, extend=extend))
+    if showExtraLines
+        array.push(extraArray, line.new(middleBarIndex, upperPrice, startBarIndex, upperPrice - ((upperPrice - lowerPrice) / squares) * 36, color=color.red, style= line.style_dashed))
+        array.push(extraArray, line.new(middleBarIndex, upperPrice, endBarIndex, upperPrice - ((upperPrice - lowerPrice) / squares) * 36, color=color.red, style= line.style_dashed))
+        array.push(extraArray, line.new(middleBarIndex, lowerPrice, startBarIndex, upperPrice - ((upperPrice - lowerPrice) / squares) * 108, color=color.red, style= line.style_dashed))
+        array.push(extraArray, line.new(middleBarIndex, lowerPrice, endBarIndex, upperPrice - ((upperPrice - lowerPrice) / squares) * 108, color=color.red, style= line.style_dashed))
+ 
+// =============================================================================
+// * Update each line created for the Gann's square
+// =============================================================================    
+updateSquare() =>
+    if  array.size(TLBArray) == (squares / 6) - 1 and
+           array.size(TLRArray) == (squares / 6) - 1 and
+           array.size(BLTArray) == (squares / 6) - 1
+        
+        for i = 0 to (squares / 6) - 1
+            int endIndex = startBarIndex + 6 * i * candlesPerDivision
+            float endPrice = upperPrice - ((upperPrice - lowerPrice) / squares) * 6 * i
+            if array.get(showGroup, i * 8)
+                // Top Left Bottom
+                line.set_xy1(array.get(TLBArray, i), startBarIndex, upperPrice)
+                line.set_xy2(array.get(TLBArray, i), endIndex, lowerPrice)
+            if array.get(showGroup, i * 8 + 1)
+                // Top Left Right
+                line.set_xy1(array.get(TLRArray, i), startBarIndex, upperPrice)
+                line.set_xy2(array.get(TLRArray, i), endBarIndex, endPrice)
+            if array.get(showGroup, i * 8 + 2)
+                // Bottom Left Top
+                line.set_xy1(array.get(BLTArray, i), startBarIndex, lowerPrice)
+                line.set_xy2(array.get(BLTArray, i), endIndex, upperPrice)
+            if array.get(showGroup, i * 8 + 3)
+                // Bottom Left Right
+                line.set_xy1(array.get(BLRArray, i), startBarIndex, lowerPrice)
+                line.set_xy2(array.get(BLRArray, i), endBarIndex, endPrice)
+            if array.get(showGroup, i * 8 + 4)
+                // Top Right Bottom
+                line.set_xy1(array.get(TRBArray, i), endBarIndex, upperPrice)
+                line.set_xy2(array.get(TRBArray, i), endIndex, lowerPrice)
+            if array.get(showGroup, i * 8 + 5)
+                // Top Right Left
+                line.set_xy1(array.get(TRLArray, i), endBarIndex, upperPrice)
+                line.set_xy2(array.get(TRLArray, i), startBarIndex, endPrice)
+            if array.get(showGroup, i * 8 + 6)
+                // Bottom Right Top
+                line.set_xy1(array.get(BRTArray, i), endBarIndex, lowerPrice)
+                line.set_xy2(array.get(BRTArray, i), endIndex, upperPrice)
+            if array.get(showGroup, i * 8 + 7)
+                // Bottom Right Left
+                line.set_xy1(array.get(BRLArray, i), endBarIndex, lowerPrice)
+                line.set_xy2(array.get(BRLArray, i), startBarIndex, endPrice)
+
+// =============================================================================
+// * Create the grid lines for reference
+// =============================================================================
+buildGrid() =>
+    for i = 0 to 23
+        index = startBarIndex + 6 * (i + 1) * candlesPerDivision
+        price = upperPrice - ((upperPrice - lowerPrice) / squares) *  6 * (i + 1)
+        array.push(gridArray, line.new(index, upperPrice, index, lowerPrice, color=gridColor, style=line.style_dotted))
+        array.push(gridArray, line.new(startBarIndex, price, endBarIndex, price, color=gridColor, style=line.style_dotted))
+
+// =============================================================================
+// * Update the grid lines
+// =============================================================================
+updateGrid() =>
+    for i = 0 to 23
+        index = startBarIndex + 6 * (i + 1) * candlesPerDivision
+        price = upperPrice - ((upperPrice - lowerPrice) / squares) *  6 * (i + 1)
+        line.set_xy1(array.get(gridArray, i * 2), index, upperPrice)
+        line.set_xy2(array.get(gridArray, i * 2), index, lowerPrice)
+        line.set_xy1(array.get(gridArray, i * 2 + 1), startBarIndex, price)
+        line.set_xy2(array.get(gridArray, i * 2 + 1), endBarIndex, price)
+
+// =============================================================================
+// * Set lines pattern to override the parameters input of each division. When an
+// * option besides None is selected, it will ignore the selections of each line
+// =============================================================================
+setPattern() =>
+    if patterns != "None"
+        for i = 0 to array.size(showGroup) - 1
+            array.set(showGroup, i, false)
+    if patterns == "Arrow"
+        array.set(showGroup, 88, true) // Top Left to Bottom 72
+        array.set(showGroup, 89, true) // Top Left to Right 72
+        array.set(showGroup, 90, true) // Bottom Left to Top 72
+        array.set(showGroup, 91, true) // Bottom Left to Right 72
+    else if patterns == "Star"
+        array.set(showGroup, 88, true) // Top Left to Bottom 72 
+        array.set(showGroup, 89, true) // Top Left to Right 72
+        array.set(showGroup, 90, true) // Bottom Left to Top 72
+        array.set(showGroup, 91, true) // Bottom Left to Right 72
+        array.set(showGroup, 92, true) // Top Right to Bottom 72
+        array.set(showGroup, 93, true) // Top Right to Left 72
+        array.set(showGroup, 94, true) // Bottom Right to Top 72
+        array.set(showGroup, 95, true) // Bottom Right to Left 72
+    else if patterns == "36, 72, and 108"
+        array.set(showGroup, 40, true) // Top Left to Bottom 36
+        array.set(showGroup, 41, true) // Top Left to Right 36
+        array.set(showGroup, 42, true) // Bottom Left to Top 36
+        array.set(showGroup, 45, true) // Top Right to Left 36
+        array.set(showGroup, 88, true) // Top Left to Bottom 72
+        array.set(showGroup, 89, true) // Top Left to Right 72
+        array.set(showGroup, 90, true) // Bottom Left to Top 72
+        array.set(showGroup, 91, true) // Bottom Left to Right 72
+        array.set(showGroup, 92, true) // Top Right to Bottom 72
+        array.set(showGroup, 93, true) // Top Right to Left 72
+        array.set(showGroup, 94, true) // Bottom Right to Top 72
+        array.set(showGroup, 95, true) // Bottom Right to Left 72
+        array.set(showGroup, 139, true) // Bottom Left to Right 108
+        array.set(showGroup, 140, true) // Top Right to Bottom 108
+        array.set(showGroup, 142, true) // Bottom Right to Top 108
+        array.set(showGroup, 143, true) // Bottom Right to Left 108
+        array.set(showGroup, 184, true) // Top Left to Corner 144
+        array.set(showGroup, 186, true) // Top Right to Corner 144
+    else if patterns == "Arrow Cross"
+        array.set(showGroup, 88, true) // Top Left to Bottom 72
+        array.set(showGroup, 89, true) // Top Left to Right 72
+        array.set(showGroup, 90, true) // Bottom Left to Top 72
+        array.set(showGroup, 91, true) // Bottom Left to Right 72
+        array.set(showGroup, 184, true) // Top Left to Corner 144
+        array.set(showGroup, 186, true) // Top Right to Corner 144
+    else if patterns == "Corners and Cross"
+        array.set(showGroup, 88, true) // Top Left to Bottom 72
+        array.set(showGroup, 89, true) // Top Left to Right 72
+        array.set(showGroup, 90, true) // Bottom Left to Top 72
+        array.set(showGroup, 91, true) // Bottom Left to Right 72
+        array.set(showGroup, 92, true) // Top Right to Bottom 72
+        array.set(showGroup, 93, true) // Top Right to Left 72
+        array.set(showGroup, 94, true) // Bottom Right to Top 72
+        array.set(showGroup, 95, true) // Bottom Right to Left 72
+        array.set(showGroup, 184, true) // Top Left to Corner 144
+        array.set(showGroup, 186, true) // Top Right to Corner 144
+    else if patterns == "Master"
+        array.set(showGroup, 42, true) // Bottom Left to Top 36
+        array.set(showGroup, 43, true) // Bottom Left to Right 36
+        array.set(showGroup, 88, true) // Top Left to Bottom 72
+        array.set(showGroup, 89, true) // Top Left to Right 72
+        array.set(showGroup, 90, true) // Bottom Left to Top 72
+        array.set(showGroup, 91, true) // Bottom Left to Right 72
+        array.set(showGroup, 138, true) // Bottom Left to Top 108
+        array.set(showGroup, 139, true) // Bottom Left to Right 108
+        array.set(showGroup, 184, true) // Top Left to Corner 144
+        array.set(showGroup, 186, true) // Top Right to Corner 144
+        
+// *****************************************************************************
+// ************************** Run On Every Tick ********************************
+// *****************************************************************************
+if updateNewBar and buildSquareDone and barstate.isnew and autoPricesAndBar
+    updateSquare()
+    updateAxis()
+    updateBox()
+    if showDivisions
+        updateDivisions()
+    if showGrid
+        updateGrid()
+
+// *****************************************************************************
+// ****************************** Run Once *************************************
+// *****************************************************************************
+if buildInputsDone
+    if time == startDate
+        dateBarIndex := bar_index
+    if barstate.islast and not buildSquareDone
+        setPattern()
+        updateBox()
+        buildSquare()
+        buildAxis() 
+        if showDivisions
+            buildDivisions()
+        if showGrid
+            buildGrid()
+        buildSquareDone := true
+
+// =============================================================================
+// * Create all the lines inputs, together with the color of each one, line style and 
+// * extend type. The default values are those originally found in W.D. Gann's book.
+// * The order of each line matters for the comparison inside the functions
+// =============================================================================
+if not buildInputsDone
+    buildInputsDone := true
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 6"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 6"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 6"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "x6", group="Connections from corners to 6"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "x6", group="Connections from corners to 6"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "x6", group="Connections from corners to 6"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "x6", group="Connections from corners to 6"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "x6", group="Connections from corners to 6"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "x6", group="Connections from corners to 6"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "x6", group="Connections from corners to 6"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "x6", group="Connections from corners to 6"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 12"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 12"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 12"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "12", group="Connections from corners to 12"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "12", group="Connections from corners to 12"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "12", group="Connections from corners to 12"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "12", group="Connections from corners to 12"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "12", group="Connections from corners to 12"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "12", group="Connections from corners to 12"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "12", group="Connections from corners to 12"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "12", group="Connections from corners to 12"))
+    
+    array.push(lineColors, input.color(color.red, "Line Color", inline= "line", group="Connections from corners to 18"))
+    array.push(dashedLineStyles, input.bool(true, "Dashed Line", inline= "line", group="Connections from corners to 18"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 18"))
+    array.push(showGroup, input.bool(true, "┏ ↓", inline= "18", group="Connections from corners to 18"))
+    array.push(showGroup, input.bool(true, "┏ →", inline= "18", group="Connections from corners to 18"))
+    array.push(showGroup, input.bool(true, "┗ ↑", inline= "18", group="Connections from corners to 18"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "18", group="Connections from corners to 18"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "18", group="Connections from corners to 18"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "18", group="Connections from corners to 18"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "18", group="Connections from corners to 18"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "18", group="Connections from corners to 18"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 24"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 24"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 24"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "24", group="Connections from corners to 24"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "24", group="Connections from corners to 24"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "24", group="Connections from corners to 24"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "24", group="Connections from corners to 24"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "24", group="Connections from corners to 24"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "24", group="Connections from corners to 24"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "24", group="Connections from corners to 24"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "24", group="Connections from corners to 24"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 30"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 30"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 30"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "30", group="Connections from corners to 30"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "30", group="Connections from corners to 30"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "30", group="Connections from corners to 30"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "30", group="Connections from corners to 30"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "30", group="Connections from corners to 30"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "30", group="Connections from corners to 30"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "30", group="Connections from corners to 30"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "30", group="Connections from corners to 30"))
+    
+    array.push(lineColors, input.color(color.red, "Line Color", inline= "line", group="Connections from corners to 36"))
+    array.push(dashedLineStyles, input.bool(true, "Dashed Line", inline= "line", group="Connections from corners to 36"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 36"))
+    array.push(showGroup, input.bool(true, "┏ ↓", inline= "36", group="Connections from corners to 36"))
+    array.push(showGroup, input.bool(true, "┏ →", inline= "36", group="Connections from corners to 36"))
+    array.push(showGroup, input.bool(true, "┗ ↑", inline= "36", group="Connections from corners to 36"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "36", group="Connections from corners to 36"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "36", group="Connections from corners to 36"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "36", group="Connections from corners to 36"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "36", group="Connections from corners to 36"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "36", group="Connections from corners to 36"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 42"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 42"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 42"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "42", group="Connections from corners to 42"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "42", group="Connections from corners to 42"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "42", group="Connections from corners to 42"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "42", group="Connections from corners to 42"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "42", group="Connections from corners to 42"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "42", group="Connections from corners to 42"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "42", group="Connections from corners to 42"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "42", group="Connections from corners to 42"))
+    
+    array.push(lineColors, input.color(color.red, "Line Color", inline= "line", group="Connections from corners to 48"))
+    array.push(dashedLineStyles, input.bool(true, "Dashed Line", inline= "line", group="Connections from corners to 48"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 48"))
+    array.push(showGroup, input.bool(true, "┏ ↓", inline= "48", group="Connections from corners to 48"))
+    array.push(showGroup, input.bool(true, "┏ →", inline= "48", group="Connections from corners to 48"))
+    array.push(showGroup, input.bool(true, "┗ ↑", inline= "48", group="Connections from corners to 48"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "48", group="Connections from corners to 48"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "48", group="Connections from corners to 48"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "48", group="Connections from corners to 48"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "48", group="Connections from corners to 48"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "48", group="Connections from corners to 48"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 54"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 54"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 54"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "54", group="Connections from corners to 54"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "54", group="Connections from corners to 54"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "54", group="Connections from corners to 54"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "54", group="Connections from corners to 54"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "54", group="Connections from corners to 54"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "54", group="Connections from corners to 54"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "54", group="Connections from corners to 54"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "54", group="Connections from corners to 54"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 60"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 60"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 60"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "60", group="Connections from corners to 60"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "60", group="Connections from corners to 60"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "60", group="Connections from corners to 60"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "60", group="Connections from corners to 60"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "60", group="Connections from corners to 60"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "60", group="Connections from corners to 60"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "60", group="Connections from corners to 60"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "60", group="Connections from corners to 60"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 66"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 66"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 66"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "66", group="Connections from corners to 66"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "66", group="Connections from corners to 66"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "66", group="Connections from corners to 66"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "66", group="Connections from corners to 66"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "66", group="Connections from corners to 66"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "66", group="Connections from corners to 66"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "66", group="Connections from corners to 66"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "66", group="Connections from corners to 66"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 72"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 72"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 72"))
+    array.push(showGroup, input.bool(true, "┏ ↓", inline= "72", group="Connections from corners to 72"))
+    array.push(showGroup, input.bool(true, "┏ →", inline= "72", group="Connections from corners to 72"))
+    array.push(showGroup, input.bool(true, "┗ ↑", inline= "72", group="Connections from corners to 72"))
+    array.push(showGroup, input.bool(true, "┗ →", inline= "72", group="Connections from corners to 72"))
+    array.push(showGroup, input.bool(true, "┓ ←", inline= "72", group="Connections from corners to 72"))
+    array.push(showGroup, input.bool(true, "┓ ↓", inline= "72", group="Connections from corners to 72"))
+    array.push(showGroup, input.bool(true, "┛ ←", inline= "72", group="Connections from corners to 72"))
+    array.push(showGroup, input.bool(true, "┛ ↑", inline= "72", group="Connections from corners to 72"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 78"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 78"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 78"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "78", group="Connections from corners to 78"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "78", group="Connections from corners to 78"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "78", group="Connections from corners to 78"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "78", group="Connections from corners to 78"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "78", group="Connections from corners to 78"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "78", group="Connections from corners to 78"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "78", group="Connections from corners to 78"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "78", group="Connections from corners to 78"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 84"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 84"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 84"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "84", group="Connections from corners to 84"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "84", group="Connections from corners to 84"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "84", group="Connections from corners to 84"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "84", group="Connections from corners to 84"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "84", group="Connections from corners to 84"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "84", group="Connections from corners to 84"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "84", group="Connections from corners to 84"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "84", group="Connections from corners to 84"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 90"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 90"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 90"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "90", group="Connections from corners to 90"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "90", group="Connections from corners to 90"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "90", group="Connections from corners to 90"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "90", group="Connections from corners to 90"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "90", group="Connections from corners to 90"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "90", group="Connections from corners to 90"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "90", group="Connections from corners to 90"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "90", group="Connections from corners to 90"))
+    
+    array.push(lineColors, input.color(color.red, "Line Color", inline= "line", group="Connections from corners to 96"))
+    array.push(dashedLineStyles, input.bool(true, "Dashed Line", inline= "line", group="Connections from corners to 96"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 96"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "96", group="Connections from corners to 96"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "96", group="Connections from corners to 96"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "96", group="Connections from corners to 96"))
+    array.push(showGroup, input.bool(true, "┗ →", inline= "96", group="Connections from corners to 96"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "96", group="Connections from corners to 96"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "96", group="Connections from corners to 96"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "96", group="Connections from corners to 96"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "96", group="Connections from corners to 96"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 102"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 102"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 102"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "102", group="Connections from corners to 102"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "102", group="Connections from corners to 102"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "102", group="Connections from corners to 102"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "102", group="Connections from corners to 102"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "102", group="Connections from corners to 102"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "102", group="Connections from corners to 102"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "102", group="Connections from corners to 102"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "102", group="Connections from corners to 102"))
+    
+    array.push(lineColors, input.color(color.red, "Line Color", inline= "line", group="Connections from corners to 108"))
+    array.push(dashedLineStyles, input.bool(true, "Dashed Line", inline= "line", group="Connections from corners to 108"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 108"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "108", group="Connections from corners to 108"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "108", group="Connections from corners to 108"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "108", group="Connections from corners to 108"))
+    array.push(showGroup, input.bool(true, "┗ →", inline= "108", group="Connections from corners to 108"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "108", group="Connections from corners to 108"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "108", group="Connections from corners to 108"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "108", group="Connections from corners to 108"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "108", group="Connections from corners to 108"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 114"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 114"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 114"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "114", group="Connections from corners to 114"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "114", group="Connections from corners to 114"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "114", group="Connections from corners to 114"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "114", group="Connections from corners to 114"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "114", group="Connections from corners to 114"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "114", group="Connections from corners to 114"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "114", group="Connections from corners to 114"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "114", group="Connections from corners to 114"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 120"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 120"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 120"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "120", group="Connections from corners to 120"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "120", group="Connections from corners to 120"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "120", group="Connections from corners to 120"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "120", group="Connections from corners to 120"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "120", group="Connections from corners to 120"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "120", group="Connections from corners to 120"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "120", group="Connections from corners to 120"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "120", group="Connections from corners to 120"))
+    
+    array.push(lineColors, input.color(color.red, "Line Color", inline= "line", group="Connections from corners to 126"))
+    array.push(dashedLineStyles, input.bool(true, "Dashed Line", inline= "line", group="Connections from corners to 126"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 126"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "126", group="Connections from corners to 126"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "126", group="Connections from corners to 126"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "126", group="Connections from corners to 126"))
+    array.push(showGroup, input.bool(true, "┗ →", inline= "126", group="Connections from corners to 126"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "126", group="Connections from corners to 126"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "126", group="Connections from corners to 126"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "126", group="Connections from corners to 126"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "126", group="Connections from corners to 126"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 132"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 132"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 132"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "132", group="Connections from corners to 132"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "132", group="Connections from corners to 132"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "132", group="Connections from corners to 132"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "132", group="Connections from corners to 132"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "132", group="Connections from corners to 132"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "132", group="Connections from corners to 132"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "132", group="Connections from corners to 132"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "132", group="Connections from corners to 132"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 138"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 138"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 138"))
+    array.push(showGroup, input.bool(false, "┏ ↓", inline= "138", group="Connections from corners to 138"))
+    array.push(showGroup, input.bool(false, "┏ →", inline= "138", group="Connections from corners to 138"))
+    array.push(showGroup, input.bool(false, "┗ ↑", inline= "138", group="Connections from corners to 138"))
+    array.push(showGroup, input.bool(false, "┗ →", inline= "138", group="Connections from corners to 138"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "138", group="Connections from corners to 138"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "138", group="Connections from corners to 138"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "138", group="Connections from corners to 138"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "138", group="Connections from corners to 138"))
+    
+    array.push(lineColors, input.color(color.green, "Line Color", inline= "line", group="Connections from corners to 144"))
+    array.push(dashedLineStyles, input.bool(false, "Dashed Line", inline= "line", group="Connections from corners to 144"))
+    array.push(extendLines, input.bool(false, "Extend Line", inline= "line", group="Connections from corners to 144"))
+    array.push(showGroup, input.bool(true, "┏ ↓", inline= "144", group="Connections from corners to 144"))
+    array.push(showGroup, input.bool(true, "┏ →", inline= "144", group="Connections from corners to 144"))
+    array.push(showGroup, input.bool(true, "┗ ↑", inline= "144", group="Connections from corners to 144"))
+    array.push(showGroup, input.bool(true, "┗ →", inline= "144", group="Connections from corners to 144"))
+    array.push(showGroup, input.bool(false, "┓ ←", inline= "144", group="Connections from corners to 144"))
+    array.push(showGroup, input.bool(false, "┓ ↓", inline= "144", group="Connections from corners to 144"))
+    array.push(showGroup, input.bool(false, "┛ ←", inline= "144", group="Connections from corners to 144"))
+    array.push(showGroup, input.bool(false, "┛ ↑", inline= "144", group="Connections from corners to 144"))
+
+
+
+

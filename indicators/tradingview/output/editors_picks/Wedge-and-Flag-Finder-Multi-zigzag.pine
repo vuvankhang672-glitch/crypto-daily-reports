@@ -1,0 +1,203 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © HeWhoMustNotBeNamed
+
+//   __    __            __       __  __                  __       __                        __      __    __              __      _______             __    __                                          __ 
+//  /  |  /  |          /  |  _  /  |/  |                /  \     /  |                      /  |    /  \  /  |            /  |    /       \           /  \  /  |                                        /  |
+//  $$ |  $$ |  ______  $$ | / \ $$ |$$ |____    ______  $$  \   /$$ | __    __   _______  _$$ |_   $$  \ $$ |  ______   _$$ |_   $$$$$$$  |  ______  $$  \ $$ |  ______   _____  ____    ______    ____$$ |
+//  $$ |__$$ | /      \ $$ |/$  \$$ |$$      \  /      \ $$$  \ /$$$ |/  |  /  | /       |/ $$   |  $$$  \$$ | /      \ / $$   |  $$ |__$$ | /      \ $$$  \$$ | /      \ /     \/    \  /      \  /    $$ |
+//  $$    $$ |/$$$$$$  |$$ /$$$  $$ |$$$$$$$  |/$$$$$$  |$$$$  /$$$$ |$$ |  $$ |/$$$$$$$/ $$$$$$/   $$$$  $$ |/$$$$$$  |$$$$$$/   $$    $$< /$$$$$$  |$$$$  $$ | $$$$$$  |$$$$$$ $$$$  |/$$$$$$  |/$$$$$$$ |
+//  $$$$$$$$ |$$    $$ |$$ $$/$$ $$ |$$ |  $$ |$$ |  $$ |$$ $$ $$/$$ |$$ |  $$ |$$      \   $$ | __ $$ $$ $$ |$$ |  $$ |  $$ | __ $$$$$$$  |$$    $$ |$$ $$ $$ | /    $$ |$$ | $$ | $$ |$$    $$ |$$ |  $$ |
+//  $$ |  $$ |$$$$$$$$/ $$$$/  $$$$ |$$ |  $$ |$$ \__$$ |$$ |$$$/ $$ |$$ \__$$ | $$$$$$  |  $$ |/  |$$ |$$$$ |$$ \__$$ |  $$ |/  |$$ |__$$ |$$$$$$$$/ $$ |$$$$ |/$$$$$$$ |$$ | $$ | $$ |$$$$$$$$/ $$ \__$$ |
+//  $$ |  $$ |$$       |$$$/    $$$ |$$ |  $$ |$$    $$/ $$ | $/  $$ |$$    $$/ /     $$/   $$  $$/ $$ | $$$ |$$    $$/   $$  $$/ $$    $$/ $$       |$$ | $$$ |$$    $$ |$$ | $$ | $$ |$$       |$$    $$ |
+//  $$/   $$/  $$$$$$$/ $$/      $$/ $$/   $$/  $$$$$$/  $$/      $$/  $$$$$$/  $$$$$$$/     $$$$/  $$/   $$/  $$$$$$/     $$$$/  $$$$$$$/   $$$$$$$/ $$/   $$/  $$$$$$$/ $$/  $$/  $$/  $$$$$$$/  $$$$$$$/ 
+//                                                                                                                                                                                                          
+//                                                                                                                                                                                                          
+//
+//@version=5
+indicator("Wedge and Flag Finder (Multi - zigzag)", max_lines_count=500, max_labels_count=500, overlay=true, max_bars_back=2000)
+import HeWhoMustNotBeNamed/zigzag/14 as zg
+import HeWhoMustNotBeNamed/enhanced_ta/14 as eta
+import HeWhoMustNotBeNamed/arrayutils/17 as pa
+
+showZigZag1 = input.bool(true, title='L1', group='Zigzag', inline='z1')
+zigzag1Length = input.int(5, step=5, minval=3, title='', group='Zigzag', inline='z1')
+zigzag1Color = input.color(color.rgb(251, 192, 45, 0), title='', group='Zigzag', inline='z1')
+
+showZigZag2 = input.bool(true, title='L2', group='Zigzag', inline='z2')
+zigzag2Length = input.int(8, step=5, minval=3, title='', group='Zigzag', inline='z2')
+zigzag2Color = input.color(color.rgb(210, 105, 30, 0), title='', group='Zigzag', inline='z2')
+
+showZigZag3 = input.bool(true, title='L3', group='Zigzag', inline='z3')
+zigzag3Length = input.int(13, step=5, minval=3, title='', group='Zigzag', inline='z3')
+zigzag3Color = input.color(color.aqua, title='', group='Zigzag', inline='z3')
+
+showZigZag4 = input.bool(true, title='L4', group='Zigzag', inline='z4')
+zigzag4Length = input.int(21, step=5, minval=3, title='', group='Zigzag', inline='z4')
+zigzag4Color = input.color(color.rgb(255, 20, 147, 0), title='', group='Zigzag', inline='z4')
+
+avoidOverlap = input.bool(true)
+maxPatternsReference = 10
+var aBarArray = array.new_int()
+var bBarArray = array.new_int()
+var cBarArray = array.new_int()
+var dBarArray = array.new_int()
+var eBarArray = array.new_int()
+var fBarArray = array.new_int()
+var xBarArray = array.new_int()
+
+add_new_wedge(a,b,c,d,e,aBar,bBar,cBar,dBar,eBar,wedgeType,l1t,l2t, l1Angle, l2Angle)=>
+    dir = a>b? 1: -1
+    wedgeDirection = wedgeType == 1? -dir : dir
+
+    pa.unshift(aBarArray, aBar, maxPatternsReference)
+    pa.unshift(bBarArray, bBar, maxPatternsReference)
+    pa.unshift(cBarArray, cBar, maxPatternsReference)
+    pa.unshift(dBarArray, dBar, maxPatternsReference)
+    pa.unshift(eBarArray, eBar, maxPatternsReference)
+
+    ab = line.new(bBar, b, aBar, a)
+    bc = line.new(cBar, c, bBar, b)
+    cd = line.new(dBar, d, cBar, c)
+    de = line.new(eBar, e, dBar, d)
+    aLbl = label.new(aBar, a, '5', style=label.style_none, yloc=dir>0?yloc.abovebar:yloc.belowbar, textcolor=color.white)
+    bLbl = label.new(bBar, b, '4', style=label.style_none, yloc=dir<0?yloc.abovebar:yloc.belowbar, textcolor=color.white)
+    cLbl = label.new(cBar, c, '3', style=label.style_none, yloc=dir>0?yloc.abovebar:yloc.belowbar, textcolor=color.white)
+    dLbl = label.new(dBar, d, '2', style=label.style_none, yloc=dir<0?yloc.abovebar:yloc.belowbar, textcolor=color.white)
+    eLbl = label.new(eBar, e, '1', style=label.style_none, yloc=dir>0?yloc.abovebar:yloc.belowbar, textcolor=color.white)
+
+f_angle(a, b, loopback) =>
+    rad2degree = 180 / math.pi
+    ang = rad2degree * math.atan((a - b)/loopback)
+    ang
+    
+find_wedge(a,b,c,d,e,aBar,bBar,cBar,dBar,eBar, zigzagpivots, zigzagpivotbars, zigzagColor, eIndex)=>
+    existingPattern = false
+    for i=0 to array.size(aBarArray)==0? na: array.size(aBarArray)-1
+        commonPivots = (array.get(aBarArray, i) == aBar ? 1 : 0) +
+                         (array.get(bBarArray, i) == bBar ? 1 : 0) +
+                         (array.get(cBarArray, i) == cBar ? 1 : 0) +
+                         (array.get(dBarArray, i) == dBar ? 1 : 0) +
+                         (array.get(eBarArray, i) == eBar ? 1 : 0)
+        if(commonPivots >=2) or (avoidOverlap and eBar < array.get(aBarArray,i) and eBar > array.get(eBarArray, i))
+            existingPattern := true
+            break
+    
+    if(not existingPattern)
+        aRatio = math.abs(a-b)/math.abs(b-c)
+        bRatio = math.abs(b-c)/math.abs(c-d)
+        cRatio = math.abs(c-d)/math.abs(d-e)
+
+        l1t = line.new(eBar, e, aBar, a, color=zigzagColor, extend=extend.both)
+        l2t = line.new(dBar, d, bBar, b, color=zigzagColor, extend=extend.both)
+        
+        l1Start = line.get_price(l1t, eBar)
+        l1End = line.get_price(l1t, aBar)
+        l2Start = line.get_price(l2t, eBar)
+        l2End = line.get_price(l2t, aBar)
+        
+        l1Angle = f_angle(l1End, l1Start, aBar-eBar)
+        l2Angle = f_angle(l2End, l2Start, aBar-eBar)
+        
+        isType1Wedge = aRatio >=1 and bRatio < 1 and cRatio >= 1 and math.abs(l1Start-l1End) < math.abs(l2Start-l2End)
+        isType2Wedge = aRatio <1 and bRatio >= 1 and cRatio < 1 and math.abs(l1Start-l1End) > math.abs(l2Start-l2End)
+        
+        isWedge = (isType1Wedge or isType2Wedge) and math.abs(l1Angle-l2Angle) < 20//and math.abs(l1Angle) < 30 and math.abs(l2Angle) < 30
+        if(isWedge)
+            for i = aBar to eBar
+                l = low[bar_index-i]
+                h = high[bar_index-i]
+                l1Price = line.get_price(l1t, i)
+                l2Price = line.get_price(l2t, i)
+                if(h < math.min(l1Price, l2Price) or l > math.max(l1Price, l2Price))
+                    isWedge := false
+                    break
+                if(i == cBar and (l1Price > h or l1Price < l))
+                    isWedge := false
+                    break
+                if(i == dBar and (l2Price > h or l2Price < l))
+                    isWedge := false
+                    break
+    
+    
+        if isWedge
+            line.set_extend(l1t, extend.none)
+            line.set_extend(l2t, extend.none)
+            line.set_x1(l2t, eBar)
+            line.set_y1(l2t, l2Start)
+            line.set_x2(l2t, aBar)
+            line.set_y2(l2t, l2End)
+            wedgeType = isType1Wedge? 1 : 2
+            add_new_wedge(a,b,c,d,e,aBar,bBar,cBar,dBar,eBar,wedgeType, l1t, l2t, l1Angle, l2Angle)
+            length = array.size(zigzagpivots)
+            xIndexes = pa.get_trend_series(zigzagpivots, eIndex, length)
+            
+            for i=array.size(xIndexes)-1 to 0
+                xIndex = array.get(xIndexes, i)
+                x = array.get(zigzagpivots, xIndex)
+                xBar = array.get(zigzagpivotbars, xIndex)
+            
+                dRatio = math.abs(d-e)/math.abs(e-x)
+                isFlag = dRatio < 1 and aRatio < 1
+                if(isFlag)
+                    xAngle = f_angle(e, x, eBar-xBar)
+                    lFlag = line.new(xBar, x, eBar, e, color=zigzagColor, extend=extend.none)
+                    dir = x > e? 1 : -1
+                    label.new(xBar, x, 'Flag ('+str.tostring(math.round(xAngle,2))+')', style=dir>0?label.style_label_down:label.style_label_up, yloc=yloc.price, textcolor=color.white)
+                    break
+            true
+        else
+            line.delete(l1t)
+            line.delete(l2t)
+            false
+
+scan_patterns(startIndex, newPivot, zigzagpivots, zigzagpivotbars, zigzagpivotratios, zigzagpivotdirs, lastABar, zigzagColor)=>
+    length = array.size(zigzagpivots)
+    numberOfPivots=5
+    newLastABar = lastABar
+    if(length >= startIndex+numberOfPivots+1 and newPivot)
+        a = array.get(zigzagpivots, startIndex)
+        aBar = array.get(zigzagpivotbars, startIndex)
+        aIndex = startIndex
+        lastDir = array.get(zigzagpivotdirs, startIndex)
+        if(aBar!=lastABar)
+            newLastABar := aBar
+            b = array.get(zigzagpivots, startIndex+1)
+            bBar = array.get(zigzagpivotbars, startIndex+1)
+            c = array.get(zigzagpivots, startIndex+2)
+            cBar = array.get(zigzagpivotbars, startIndex+2)
+            d = array.get(zigzagpivots, startIndex+3)
+            dBar = array.get(zigzagpivotbars, startIndex+3)
+            e = array.get(zigzagpivots, startIndex+4)
+            eBar = array.get(zigzagpivotbars, startIndex+4)
+            
+            find_wedge(a,b,c,d,e,aBar,bBar,cBar,dBar,eBar, zigzagpivots, zigzagpivotbars, zigzagColor, startIndex+4)
+    newLastABar
+
+startIndex = 0
+if(showZigZag1)
+    [zigzagpivots, zigzagpivotbars, zigzagpivotdirs, zigzagpivotratios, _, _, _, _, _, newPivot, doublePivot] = zg.czigzag(zigzag1Length)
+
+    var lastABar = 0
+    lastABar := scan_patterns(startIndex+1, doublePivot, zigzagpivots, zigzagpivotbars, zigzagpivotratios, zigzagpivotdirs, lastABar, zigzag1Color)
+    lastABar := scan_patterns(startIndex, newPivot, zigzagpivots, zigzagpivotbars, zigzagpivotratios, zigzagpivotdirs, lastABar, zigzag1Color)
+
+if(showZigZag2)
+    [zigzagpivots, zigzagpivotbars, zigzagpivotdirs, zigzagpivotratios, _, _, _, _, _, newPivot, doublePivot] = zg.czigzag(zigzag2Length)
+
+    var lastABar = 0
+    lastABar := scan_patterns(startIndex+1, doublePivot, zigzagpivots, zigzagpivotbars, zigzagpivotratios, zigzagpivotdirs, lastABar, zigzag2Color)
+    lastABar := scan_patterns(startIndex, newPivot, zigzagpivots, zigzagpivotbars, zigzagpivotratios, zigzagpivotdirs, lastABar, zigzag2Color)
+
+if(showZigZag3)
+    [zigzagpivots, zigzagpivotbars, zigzagpivotdirs, zigzagpivotratios, _, _, _, _, _, newPivot, doublePivot] = zg.czigzag(zigzag3Length)
+
+    var lastABar = 0
+    lastABar := scan_patterns(startIndex+1, doublePivot, zigzagpivots, zigzagpivotbars, zigzagpivotratios, zigzagpivotdirs, lastABar, zigzag3Color)
+    lastABar := scan_patterns(startIndex, newPivot, zigzagpivots, zigzagpivotbars, zigzagpivotratios, zigzagpivotdirs, lastABar, zigzag3Color)
+
+if(showZigZag4)
+    [zigzagpivots, zigzagpivotbars, zigzagpivotdirs, zigzagpivotratios, _, _, _, _, _, newPivot, doublePivot] = zg.czigzag(zigzag4Length)
+
+    var lastABar = 0
+    lastABar := scan_patterns(startIndex+1, doublePivot, zigzagpivots, zigzagpivotbars, zigzagpivotratios, zigzagpivotdirs, lastABar, zigzag4Color)
+    lastABar := scan_patterns(startIndex, newPivot, zigzagpivots, zigzagpivotbars, zigzagpivotratios, zigzagpivotdirs, lastABar, zigzag4Color)

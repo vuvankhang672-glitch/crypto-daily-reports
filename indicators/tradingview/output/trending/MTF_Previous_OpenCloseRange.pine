@@ -1,0 +1,25 @@
+//@version=3
+
+//// INDICATOR DEVELOPPED BY @PRO-Indicators
+//// WWW.pro-indicators.com
+
+study("MTF Previous Open/Close/Range", shorttitle="MTF OCR", overlay=true)
+TF = input(title="TimeFrame", defval="auto", options=["auto", "D", "W", "M"])
+res = TF!="auto" ? TF : isintraday and interval<60 ? "D" : isintraday and interval<720 ? "W" : "M"
+C(tf) =>
+    Cclose = security(tickerid, tf, close) 
+    Copen = security(tickerid, tf, open)
+    Chigh = security(tickerid, tf, high)
+    Clow = security(tickerid, tf, low)
+    [Cclose, Copen, Chigh, Clow]
+    
+[Cclose, Copen, Chigh, Clow] = C(res)
+if change(time(res)) == 0 and barstate.isrealtime
+    Cclose := Cclose[1]
+    Copen := Copen[1]
+    Chigh := Chigh[1]
+    Clow := Clow[1]
+    
+plot(Cclose, title="Prev. Close", style=circles, color= Cclose[1] > Copen[1] ? #73ACFF : #FF8580, transp=30, linewidth=1) 
+plot(Copen[1] != Cclose[1] ? Copen[1] : na, title="Prev. Open", style=circles, color= Cclose[1] > Copen[1] ? #73ACFF : #FF8580, transp=50, linewidth=2) 
+fill(plot(change(time(res)) != 0 ? na : Chigh[1], style=linebr, transp=100, editable=false), plot(change(time(res)) != 0 ? na : Clow[1], style=linebr, transp=100, editable=false), color=gray, transp=93, title='Prev. High-Low Range')

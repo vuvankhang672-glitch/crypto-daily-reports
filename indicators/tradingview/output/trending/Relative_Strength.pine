@@ -1,0 +1,12 @@
+//@version=3
+study("Relative Strength", shorttitle="RS") 
+comparativeTickerId = input("SPX", type=symbol, title="Comparative Symbol") 
+lenght = input(50, type=integer, minval=1, title="Period")
+showMA=input(defval=false, type=bool, title="Show Moving Average")
+lenghtMA = input(10, type=integer, minval=1, title="Moving Average Period")
+baseSymbol = security(tickerid, period, close) 
+comparativeSymbol = security(comparativeTickerId, period, close) 
+hline(0, color=black, linestyle=dotted)
+res = ((baseSymbol/baseSymbol[lenght])/(comparativeSymbol/comparativeSymbol[lenght]) - 1)
+plot(res, title="RS", color=#1155CC) 
+plot(showMA ? sma(res, lenghtMA) : na, color=gray)

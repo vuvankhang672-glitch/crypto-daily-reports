@@ -1,0 +1,1164 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © sirkriz
+
+//@version=4
+study("Fibonacci Auto Trend Scouter", "FATS", true)
+// 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987
+
+// INPUTS {{{
+var max_array_size = 21 // [6, 3] matrix
+
+// TREND
+src = input(close, "Source", group="Trend")
+small_period = input(8, "Small Length", group="Trend")
+medium_period = input(21, "Medium Length", group="Trend")
+trend_use_colors = input(true, "Use Color Coding", group="Trend")
+trend_color_default = input(color.white, "Default", group="Trend")
+
+// sight 1
+show_sight_small = input(false, "Show Small Sight", group="Small Sight")
+sight_small_width = input(2, "Line width", minval=1, group="Small Sight")
+sight_small_styleI = input("Solid", "Line style", options=["Solid", "Dashed", "Dotted"], group="Small Sight")
+sight_small_style = 
+  sight_small_styleI == "Solid" ? line.style_solid :
+  sight_small_styleI == "Dashed" ? line.style_dashed : line.style_dotted
+
+// sight 2
+show_sight_medium = input(false, "Show Medium Sight", group="Medium Sight")
+sight_medium_width = input(2, "Line Width", minval=1, group="Medium Sight")
+sight_medium_styleI = input("Solid", "Line style", options=["Solid", "Dashed", "Dotted"], group="Medium Sight")
+sight_medium_style = 
+  sight_medium_styleI == "Solid" ? line.style_solid :
+  sight_medium_styleI == "Dashed" ? line.style_dashed : line.style_dotted
+
+// Trend SECTION 1 (small)
+trend_s1_line_color_up = input(color.new(color.blue, 10), "Uptrend", group="Trend Section 1", inline="TColor")
+trend_s1_line_color_dn = input(color.new(color.orange, 10), "Downtrend", group="Trend Section 1", inline="TColor")
+trend_s1_line_width = input(4, "Lines width", minval=1, group="Trend Section 1")
+trend_s1_line_styleI = input("Solid", "Line style", options=["Solid", "Dashed", "Dotted"], group="Trend Section 1")
+trend_s1_line_style = 
+  trend_s1_line_styleI == "Solid" ? line.style_solid :
+  trend_s1_line_styleI == "Dashed" ? line.style_dashed : line.style_dotted
+trend_s1_line_extend = input(true, "Extend Lines", group="Trend Section 1")
+trend_s1_xline_width = input(2, "Lines width", minval=1, group="Trend Section 1")
+trend_s1_xline_styleI = input("Dashed", "Line style", options=["Solid", "Dashed", "Dotted"], group="Trend Section 1")
+trend_s1_xline_style = 
+  trend_s1_xline_styleI == "Solid" ? line.style_solid :
+  trend_s1_xline_styleI == "Dashed" ? line.style_dashed : line.style_dotted
+
+// SECTION 2 (medium)
+trend_s2_line_color_up = input(color.new(color.green, 40), "Uptrend", group="Trend Section 2", inline="TColor2")
+trend_s2_line_color_dn = input(color.new(color.red, 40), "Downtrend", group="Trend Section 2", inline="TColor2")
+trend_s2_line_width = input(4, "Lines width", minval=1, group="Trend Section 2")
+trend_s2_line_styleI = input("Solid", "Line style", options=["Solid", "Dashed", "Dotted"], group="Trend Section 2")
+trend_s2_line_style = 
+  trend_s2_line_styleI == "Solid" ? line.style_solid :
+  trend_s2_line_styleI == "Dashed" ? line.style_dashed : line.style_dotted
+trend_s2_line_extend = input(true, "Extend Lines", group="Trend Section 2")
+trend_s2_xline_width = input(2, "Extend Lines width", minval=1, group="Trend Section 2")
+trend_s2_xline_styleI = input("Dashed", "Extend Line style", options=["Solid", "Dashed", "Dotted"], group="Trend Section 2")
+trend_s2_xline_style = 
+  trend_s2_xline_styleI == "Solid" ? line.style_solid :
+  trend_s2_xline_styleI == "Dashed" ? line.style_dashed : line.style_dotted
+
+// FIBONACCI
+fib_reverse = input(false, "Reverse Levels", group="Fibonacci")
+show_fib_src_line = input(false, "Show from / to source line", group="Fibonacci")
+show_fib_src_label = input(true, "Show from / to source labels", group="Fibonacci")
+fib_use_colors = input(false, "Use Color Coding", group="Fibonacci")
+fib_color_resistance = input(#e91e63, "Resistance", group="Fibonacci", inline="Color2")
+fib_color_support = input(#2196f3, "Support", group="Fibonacci", inline="Color2")
+fib_color_default = input(color.white, "Default", group="Fibonacci", inline="Color2")
+fib_lvl_line_width = input(2, "Levels line width", minval=1, group="Fibonacci")
+fib_lvl_line_style_activeI = input("Solid", "Levels line style: active", options=["Solid", "Dashed", "Dotted"], group="Fibonacci")
+fib_lvl_line_style_active = 
+  fib_lvl_line_style_activeI == "Solid" ? line.style_solid :
+  fib_lvl_line_style_activeI == "Dashed" ? line.style_dashed : line.style_dotted
+fib_lvl_line_style_inactiveI = input("Dotted", "Levels line style: inactive", options=["Solid", "Dashed", "Dotted"], group="Fibonacci")
+fib_lvl_line_style_inactive = 
+  fib_lvl_line_style_inactiveI == "Solid" ? line.style_solid :
+  fib_lvl_line_style_inactiveI == "Dashed" ? line.style_dashed : line.style_dotted
+fib_lvl_line_length_left = input(24, "Extend line left", minval=0, group="Fibonacci")
+fib_lvl_line_length_right = input(18, "Extend line right", minval=0, group="Fibonacci")
+
+// DATA
+show_sm_coord_labels = input(false, "Show SM Labels", group="H/L Data")
+show_md_coord_labels = input(false, "Show MD Labels", group="H/L Data")
+// show_dev = input(false, "Show DEV Labels", group="Devtools")
+// }}}
+
+// FUNCTIONS {{{
+
+// -- TIME {{{
+candle_size_ms = time - time[1] // milliseconds of a candle
+
+toCandles(ms) => // {{{ total x units in ms
+    int res = na
+    int m = timeframe.multiplier
+    if timeframe.isseconds
+        res := ms/1000/m
+    if timeframe.isminutes
+        res := ms/1000/60/m
+    if timeframe.isdaily
+        res := ms/1000/60/60/24/m
+    if timeframe.isweekly
+        res := ms/1000/60/60/24/7/m
+    if timeframe.ismonthly
+        res := ms/1000/60/60/24/7/4/m
+    res
+// }}}
+
+getCandleSize() => // ms of 1 candle {{{
+    // get previous open x, get previous close x, substract return diff
+    var int p1 = time[1]
+    var int p2 = time[2]
+    (p1 - p2)
+// }}} 
+// }}} 
+
+// -- COORDS {{{
+
+getHHLL(isUptrend, val1, val2) => // : string {{{
+    isUptrend ? (val1 > val2) ? "HH" : "LH" : (val1 < val2) ? "LL" : "HL"
+// }}}
+
+add_to_bag(bag_id, value, barTime, barPrice) => // {{{
+    array.unshift(bag_id, barPrice)
+    array.unshift(bag_id, barTime)
+    array.unshift(bag_id, value)
+    if (array.size(bag_id) > max_array_size) // {{{
+        array.pop(bag_id)
+        array.pop(bag_id)
+        array.pop(bag_id)
+    // }}}
+// }}}
+
+update_bag(bag_id, value, barTime, barPrice, direction) => // {{{
+    // if bag empty add first ball
+    if (array.size(bag_id) == 0) // {{{
+        add_to_bag(bag_id, value, barTime, barPrice)
+    // }}}
+    else // {{{ if new is higher or lower than previous in current direction, swap ball 1
+        if ((direction == 1 and (value > array.get(bag_id, 0))) or (direction == -1 and (value < array.get(bag_id, 0)))) // {{{
+            array.set(bag_id, 0, value)
+            array.set(bag_id, 1, barTime)
+            array.set(bag_id, 2, barPrice)
+        // }}}
+        0
+    // }}}
+// }}}
+ 
+calcMidpoint(x1, y1, x2, y2) => // [ x, y ] {{{
+    var int x = na
+    var float y = na
+    x := ((x1 + x2) / 2)
+    y := ((y1 + y2) / 2)
+    [x, y]
+// }}}
+
+getDirection(v1, v2) => // ( 1, 0, -1 ) {{{
+    (v1 < v2) ? 1 : (v1 > v2 ) ? -1 : 0
+// }}}
+
+// }}}
+
+// -- FIBS {{{
+
+buildArray(v1, v2, v3, v4, v5, v6, v7) => // [array] {{{
+    _arr = array.new_float(0)
+    array.push(_arr, v1)
+    array.push(_arr, v2)
+    array.push(_arr, v3)
+    array.push(_arr, v4)
+    array.push(_arr, v5)
+    array.push(_arr, v6)
+    array.push(_arr, v7)
+    _arr
+// }}}
+
+fibLevel(H, L, F) => // {{{
+    fib_reverse ? (( H - L ) * F + L) : (H - ( H - L ) * F)
+// }}}
+
+getFibRetracements(dir, L, H) => // [fib array] {{{
+    // 1, 23.6%, 38.2%, 50%, 61.8%, and 78.6%, 0
+    _fibs = array.new_float(0)
+    array.push(_fibs, H )
+    array.push(_fibs, fibLevel(H, L, 23.6/100))
+    array.push(_fibs, fibLevel(H, L, 38.2/100))
+    array.push(_fibs, fibLevel(H, L, 50.0/100))
+    array.push(_fibs, fibLevel(H, L, 61.8/100))
+    array.push(_fibs, fibLevel(H, L, 78.6/100))
+    array.push(_fibs, L )
+    _fibs
+// }}}
+
+getFibState(dir, prevlvl, thislvl, nextlvl) => // {{{
+    // states: ----------------------------------
+    // 0 = resistance actively moving up (yellow)
+    // 1 = resistance far / crossed
+    // 2 = resistance next
+    // -- ($$PRRRIIICE$$)
+    // 3 = support next
+    // 4 = support far
+    // 5 = support actively moving down (fuchsia)
+    //-------------------------------------------
+    state = 
+      // source up top
+      (dir == 1 and prevlvl == -1) ? 
+      ((thislvl == high) ? 0 : ((close > thislvl) ? 3 : (close < nextlvl) ? 1 : 2)) :
+      // source up bottom
+      (dir == 1 and nextlvl == -1) ? 
+      ((close < thislvl) ? 2 : (close > nextlvl) ? 4 : 3) :
+      // source up non-edge ( towards next )
+      (dir == 1) ?
+      // next support    ( $ > T and $ < Prev ) 3
+      ((close >= thislvl) and (close <= prevlvl) ? 3 :
+      // far support     ( $ > T and $ > Prev ) 4
+      (close >= thislvl) and (close >= prevlvl) ? 4 :
+      // next resistance ( $ < T and $ > Next ) 2
+      (close <= thislvl) and (close >= nextlvl) ? 2 :
+      // far resistance  ( $ < T and $ < Next ) 1
+      (close <= thislvl) and (close <= nextlvl) ? 1 : -1) :
+      // source down top
+      (dir == -1 and nextlvl == -1) ? 
+      ((close > thislvl) ? 3 : (close < prevlvl) ? 1 : 2) :
+      // source down bottom
+      (dir == -1 and prevlvl == -1) ? 
+      ((thislvl == low) ? 5 : ((close < thislvl) ? 2 : (close > nextlvl) ? 4 : 3)) :
+      // source down non-edge ( towards prev )
+      (dir == -1) ?
+      // next support    ( $ > T and $ < Prev ) 3
+      ((close >= thislvl) and (close <= nextlvl) ? 3 :
+      // far support     ( $ > T and $ > Prev ) 4
+      (close >= thislvl) and (close >= nextlvl) ? 4 :
+      // next resistance ( $ < T and $ > Next ) 2
+      (close <= thislvl) and (close >= prevlvl) ? 2 :
+      // far resistance  ( $ < T and $ < Next ) 1
+      (close <= thislvl) and (close <= prevlvl) ? 1 : -1) :
+      -1
+// }}}
+
+drawFibLvLine(v, state) => // {{{
+    // plvl, state
+    tfrom = time - (candle_size_ms * fib_lvl_line_length_left)
+    tto = time + (candle_size_ms * fib_lvl_line_length_right)
+    // states: ----------------------------------
+    // 0 = resistance actively moving up (yellow)
+    // 1 = resistance far / crossed
+    // 2 = resistance next
+    // 3 = support next
+    // 4 = support far
+    // 5 = support actively moving down (fuchsia)
+    //-------------------------------------------
+    // fib_use_colors
+    // fib_color_resistance
+    // fib_color_support
+    // fib_color_default
+    //-------------------------------------------
+    state_width = fib_lvl_line_width
+    state_style = (state == 2 or state == 3 or state == 0) ? 
+      fib_lvl_line_style_active : fib_lvl_line_style_inactive
+    state_color = fib_use_colors == false ? fib_color_default :
+      state == 0 ? fib_color_default : 
+      state == 1 ? fib_color_resistance :
+      state == 2 ? fib_color_resistance :
+      state == 3 ? fib_color_support :
+      state == 4 ? fib_color_support : 
+      state == 5 ? fib_color_default : 
+      fib_color_default 
+
+    line.new(
+      x1= tfrom, 
+      y1= v, 
+      x2= tto, 
+      y2= v, 
+      xloc=xloc.bar_time, 
+      style=state_style,
+      color=state_color,
+      width=state_width,
+      extend=extend.none)
+// }}}
+
+drawFibLvLabel(dir, pos, flvl, plvl, state) => // {{{
+    // id, flvl, plvl
+    // fib order | fib level | price at level
+    // states: ----------------------------------
+    // 0 = resistance actively moving up (yellow)
+    // 1 = resistance far / crossed
+    // 2 = resistance next
+    // 3 = support next
+    // 4 = support far
+    // 5 = support actively moving down (fuchsia)
+    //-------------------------------------------
+    state_color = fib_use_colors == false ? fib_color_default :
+      state == 0 ? fib_color_default : 
+      state == 1 ? fib_color_resistance :
+      state == 2 ? fib_color_resistance :
+      state == 3 ? fib_color_support :
+      state == 4 ? fib_color_support : 
+      state == 5 ? fib_color_default : 
+      fib_color_default 
+    lbltxtcol = color.white
+    lbltxt = "◄ " // + flvl
+    // other = "⁌ • ⚊ ⚟ ⚬ ❮ ↤ ⥰ "
+    //flvl // tostring(flvl) // + " ( " + tostring(int(plvl)) + " )"
+    tx = time + (candle_size_ms * (fib_lvl_line_length_right + 1) )
+    // 
+    label.new(
+      x=tx, 
+      y=plvl, 
+      text=lbltxt, 
+      xloc=xloc.bar_time, 
+      yloc=yloc.price, 
+      color=color.new(color.white, 100), 
+      style=label.style_label_left, 
+      textcolor=state_color, 
+      size=size.normal, 
+      textalign=text.align_left,
+      tooltip= (
+      "Fib: " + flvl +
+      "\nPrice: " + tostring(int(plvl)))
+      )
+// }}}
+
+drawFibSrcLine(dir, x1, y1, x2, y2) => // passing in as L/H but still checking inside {{{
+    // determine H and L inside here, since we need the direction to be passed in anyways
+    _H = (max(y1, y2) == y1) ? y1 : y2
+    _L = (min(y1, y2) == y1) ? y1 : y2
+    //
+    xH = (_H == y1) ? x1 : x2
+    yH = (_H == y1) ? y1 : y2
+    xL = (_L == y1) ? x1 : x2 
+    yL = (_L == y1) ? y1 : y2 
+    //
+    col = fib_use_colors ? (dir == 1) ? fib_color_support : fib_color_resistance : fib_color_default
+    // 
+    line.new(
+      (dir == 1) ? xL : xH,
+      (dir == 1) ? yL : yH,
+      (dir == 1) ? xH : xL,
+      (dir == 1) ? yH : yL,
+      extend = extend.none,
+      xloc = xloc.bar_time,
+      color = col,
+      style = line.style_dotted,
+      width = 3)
+// }}}
+
+drawFibSrcLabel(tf, pos, x, y) => // passing in as low high already {{{
+    // show_fib_src_label
+    _txtcol = fib_use_colors ? ((pos == "H") ? fib_color_resistance : fib_color_support) : fib_color_default
+    _text  = (pos == "H") ? "H\n▼" : "▲\nL"
+    _yloc  = (pos == "H") ? yloc.abovebar : yloc.belowbar
+    _style = (pos == "H") ? label.style_label_down : label.style_label_up
+    _ttH = tf + " Fib High \n$( " + tostring(y) + " )"
+    _ttL = tf + " Fib Low \n$( " + tostring(y) + " )"
+    _tooltip = (pos == "H") ? _ttH : _ttL
+    _clear = color.new(color.black, 100)
+    //
+    label.new( 
+      x, y, 
+      xloc = xloc.bar_time,
+      yloc = _yloc,
+      color = _clear,
+      textcolor = _txtcol,
+      style = _style,
+      size = size.small,
+      text= _text,
+      tooltip=_tooltip)
+// }}}
+
+// }}}
+
+// }}}
+
+// ----------------------------------------------- COORDENATES {{{
+
+// -----> FIND COORDS - MD {{{
+
+// MD - Declarations {{{
+md_coord_src = src
+md_coord_period = medium_period
+var float md_high_coord = na
+var float md_low_coord = na
+var bool md_is_new_md_high_coord = false
+var bool md_is_new_md_low_coord = false
+var md_coord_direction = 0
+var md_bag = array.new_float(0)
+var bool md_b1_changed = false
+var bool md_b2_changed = false
+var bool md_b3_changed = false
+var bool md_b4_changed = false
+var bool md_b5_changed = false
+var bool md_b6_changed = false
+var bool md_b7_changed = false
+var bool md_bag_ready = false
+var float md_now_v = na
+var int md_now_x = na
+var float md_now_y = na
+var float md_b1_v = na
+var int md_b1_x = na
+var float md_b1_y = na
+var float md_b2_v = na
+var int md_b2_x = na
+var float md_b2_y = na
+var float md_b3_v = na
+var int md_b3_x = na
+var float md_b3_y = na
+var float md_b4_v = na
+var int md_b4_x = na
+var float md_b4_y = na
+var float md_b5_v = na
+var int md_b5_x = na
+var float md_b5_y = na
+var float md_b6_v = na
+var int md_b6_x = na
+var float md_b6_y = na
+var float md_b7_v = na
+var int md_b7_x = na
+var float md_b7_y = na
+// }}}
+
+// MD - Find new coord {{{
+md_now_v := md_coord_src
+md_now_x := time
+md_now_y := close
+md_high_coord := highestbars(md_now_v, md_coord_period) == 0 ? md_now_v : na
+md_low_coord := lowestbars(md_now_v, md_coord_period) == 0 ? md_now_v : na
+md_is_new_md_high_coord := (md_high_coord and na(md_low_coord))
+md_is_new_md_low_coord := (md_low_coord and na(md_high_coord))
+md_coord_direction := (md_is_new_md_high_coord) ? 1 : (md_is_new_md_low_coord) ? -1 : md_coord_direction
+// }}}
+
+// MD - Update Bag {{{
+md_coord_direction_changed = change(md_coord_direction)
+if (md_coord_direction_changed)
+    add_to_bag(md_bag, md_coord_direction == 1 ? md_high_coord : md_low_coord, time, src) 
+else 
+    update_bag(md_bag, md_coord_direction == 1 ? md_high_coord : md_low_coord, time, src, md_coord_direction)
+// }}}
+
+// MD - Grab coords {{{
+md_bag_ready := (array.size(md_bag) > 18) ? true : false
+md_b1_v := md_bag_ready ? round(array.get(md_bag, 0)) : na
+md_b1_x := md_bag_ready ? round(array.get(md_bag, 1)) : na
+md_b1_y := md_bag_ready ? array.get(md_bag, 2) : na
+md_b2_v := md_bag_ready ? round(array.get(md_bag, 3)) : na
+md_b2_x := md_bag_ready ? round(array.get(md_bag, 4)) : na
+md_b2_y := md_bag_ready ? array.get(md_bag, 5) : na
+md_b3_v := md_bag_ready ? round(array.get(md_bag, 6)) : na
+md_b3_x := md_bag_ready ? round(array.get(md_bag, 7)) : na
+md_b3_y := md_bag_ready ? array.get(md_bag, 8) : na
+md_b4_v := md_bag_ready ? round(array.get(md_bag, 9)) : na
+md_b4_x := md_bag_ready ? round(array.get(md_bag, 10)) : na
+md_b4_y := md_bag_ready ? array.get(md_bag, 11) : na
+md_b5_v := md_bag_ready ? round(array.get(md_bag, 12)) : na
+md_b5_x := md_bag_ready ? round(array.get(md_bag, 13)) : na
+md_b5_y := md_bag_ready ? array.get(md_bag, 14) : na
+md_b6_v := md_bag_ready ? round(array.get(md_bag, 15)) : na
+md_b6_x := md_bag_ready ? round(array.get(md_bag, 16)) : na
+md_b6_y := md_bag_ready ? array.get(md_bag, 17) : na
+md_b7_v := md_bag_ready ? round(array.get(md_bag, 18)) : na
+md_b7_x := md_bag_ready ? round(array.get(md_bag, 19)) : na
+md_b7_y := md_bag_ready ? array.get(md_bag, 20) : na
+// }}}
+
+// MD - Watch changes {{{
+md_b1_changed := (change(md_b1_y) or change(md_b1_x) or change(md_b1_v)) ? true : false
+md_b2_changed := (change(md_b2_y) or change(md_b2_x) or change(md_b2_v)) ? true : false
+md_b3_changed := (change(md_b3_y) or change(md_b3_x) or change(md_b3_v)) ? true : false
+md_b4_changed := (change(md_b4_y) or change(md_b4_x) or change(md_b4_v)) ? true : false
+md_b5_changed := (change(md_b5_y) or change(md_b5_x) or change(md_b5_v)) ? true : false
+md_b6_changed := (change(md_b6_y) or change(md_b6_x) or change(md_b6_v)) ? true : false
+md_b7_changed := (change(md_b7_y) or change(md_b7_x) or change(md_b7_v)) ? true : false
+// }}}
+
+// }}}
+
+// -----> FIND COORDS - SM {{{
+
+// SM - Declarations {{{
+sm_coord_src = src
+sm_coord_period = small_period
+var float sm_high_ball = na
+var float sm_low_ball = na
+var bool sm_is_new_sm_high_ball = false
+var bool sm_is_new_sm_low_ball = false
+var sm_ball_direction = 0
+var sm_bag = array.new_float(0)
+var bool sm_b1_changed = false
+var bool sm_b2_changed = false
+var bool sm_b3_changed = false
+var bool sm_b4_changed = false
+var bool sm_b5_changed = false
+var bool sm_b6_changed = false
+var bool sm_b7_changed = false
+var bool sm_bag_ready = false
+var float sm_b1_v = na
+var int sm_b1_x = na
+var float sm_b1_y = na
+var float sm_b2_v = na
+var int sm_b2_x = na
+var float sm_b2_y = na
+var float sm_b3_v = na
+var int sm_b3_x = na
+var float sm_b3_y = na
+var float sm_b4_v = na
+var int sm_b4_x = na
+var float sm_b4_y = na
+var float sm_b5_v = na
+var int sm_b5_x = na
+var float sm_b5_y = na
+var float sm_b6_v = na
+var int sm_b6_x = na
+var float sm_b6_y = na
+var float sm_b7_v = na
+var int sm_b7_x = na
+var float sm_b7_y = na
+var float sm_now_v = na
+var int sm_now_x = na
+var float sm_now_y = na
+// }}}
+
+// SM - Find New coords {{{
+sm_now_v := sm_coord_src
+sm_now_x := time
+sm_now_y := close
+sm_high_ball := highestbars(sm_now_v, sm_coord_period) == 0 ? sm_now_v : na
+sm_low_ball := lowestbars(sm_now_v, sm_coord_period) == 0 ? sm_now_v : na
+sm_is_new_sm_high_ball := (sm_high_ball and na(sm_low_ball))
+sm_is_new_sm_low_ball := (sm_low_ball and na(sm_high_ball))
+sm_ball_direction := (sm_is_new_sm_high_ball) ? 1 : (sm_is_new_sm_low_ball) ? -1 : sm_ball_direction
+// }}}
+
+// SM - Update bag {{{
+sm_ball_direction_changed = change(sm_ball_direction)
+if (sm_ball_direction_changed)
+    add_to_bag(sm_bag, sm_ball_direction == 1 ? sm_high_ball : sm_low_ball, time, src) 
+else 
+    update_bag(sm_bag, sm_ball_direction == 1 ? sm_high_ball : sm_low_ball, time, src, sm_ball_direction)
+// }}}
+
+// SM - Grab coords {{{
+sm_bag_ready := (array.size(sm_bag) > 18) ? true : false
+sm_b1_v := sm_bag_ready ? round(array.get(sm_bag, 0)) : na
+sm_b1_x := sm_bag_ready ? round(array.get(sm_bag, 1)) : na
+sm_b1_y := sm_bag_ready ? array.get(sm_bag, 2) : na
+sm_b2_v := sm_bag_ready ? round(array.get(sm_bag, 3)) : na
+sm_b2_x := sm_bag_ready ? round(array.get(sm_bag, 4)) : na
+sm_b2_y := sm_bag_ready ? array.get(sm_bag, 5) : na
+sm_b3_v := sm_bag_ready ? round(array.get(sm_bag, 6)) : na
+sm_b3_x := sm_bag_ready ? round(array.get(sm_bag, 7)) : na
+sm_b3_y := sm_bag_ready ? array.get(sm_bag, 8) : na
+sm_b4_v := sm_bag_ready ? round(array.get(sm_bag, 9)) : na
+sm_b4_x := sm_bag_ready ? round(array.get(sm_bag, 10)) : na
+sm_b4_y := sm_bag_ready ? array.get(sm_bag, 11) : na
+sm_b5_v := sm_bag_ready ? round(array.get(sm_bag, 12)) : na
+sm_b5_x := sm_bag_ready ? round(array.get(sm_bag, 13)) : na
+sm_b5_y := sm_bag_ready ? array.get(sm_bag, 14) : na
+sm_b6_v := sm_bag_ready ? round(array.get(sm_bag, 15)) : na
+sm_b6_x := sm_bag_ready ? round(array.get(sm_bag, 16)) : na
+sm_b6_y := sm_bag_ready ? array.get(sm_bag, 17) : na
+sm_b7_v := sm_bag_ready ? round(array.get(sm_bag, 18)) : na
+sm_b7_x := sm_bag_ready ? round(array.get(sm_bag, 19)) : na
+sm_b7_y := sm_bag_ready ? array.get(sm_bag, 20) : na
+// }}}
+
+// SM - Watch changes {{{
+sm_b1_changed := (change(sm_b1_y) or change(sm_b1_x) or change(sm_b1_v)) ? true : false
+sm_b2_changed := (change(sm_b2_y) or change(sm_b2_x) or change(sm_b2_v)) ? true : false
+sm_b3_changed := (change(sm_b3_y) or change(sm_b3_x) or change(sm_b3_v)) ? true : false
+sm_b4_changed := (change(sm_b4_y) or change(sm_b4_x) or change(sm_b4_v)) ? true : false
+sm_b5_changed := (change(sm_b5_y) or change(sm_b5_x) or change(sm_b5_v)) ? true : false
+sm_b6_changed := (change(sm_b6_y) or change(sm_b6_x) or change(sm_b6_v)) ? true : false
+sm_b7_changed := (change(sm_b7_y) or change(sm_b7_x) or change(sm_b7_v)) ? true : false
+
+// }}}
+
+// }}}
+
+// =====> DRAW Coord Labels {{{
+
+coordLabel(show, x, y, id, text, pos, type) => // {{{
+    _yloc =  (pos == 1) ? yloc.abovebar : yloc.belowbar
+    _style = (type == 1) ? label.style_label_down : label.style_label_up
+    _dir = (pos == 1) ? '\n▼' : '▲\n'
+    _id = (pos == 1) ? tostring(id) + _dir : _dir + tostring(id)
+    label.new( 
+      x = show ? x : na, 
+      y = show ? y : na, 
+      xloc = xloc.bar_time,
+      yloc = _yloc,
+      color = color.new(color.black, 100),
+      textcolor = (type > 1) ? (type == 2 ? color.blue : color.yellow) : color.white,
+      style = _style,
+      size = size.small,
+      text= _id,
+      tooltip="(" + text + ")" )
+// }}}
+
+// Declare {{{
+var int b_offset_main = 2
+var int b_offset_front = 3
+var label b1_label_sm = na
+var label b2_label_sm = na
+var label b3_label_sm = na
+var label b4_label_sm = na
+var label b5_label_sm = na
+var label b6_label_sm = na
+var label b7_label_sm = na
+label.delete(b1_label_sm)
+label.delete(b2_label_sm)
+label.delete(b3_label_sm)
+label.delete(b4_label_sm)
+label.delete(b5_label_sm)
+label.delete(b6_label_sm)
+label.delete(b7_label_sm)
+
+var label b1_label_md = na
+var label b2_label_md = na
+var label b3_label_md = na
+var label b4_label_md = na
+var label b5_label_md = na
+var label b6_label_md = na
+var label b7_label_md = na
+label.delete(b1_label_md)
+label.delete(b2_label_md)
+label.delete(b3_label_md)
+label.delete(b4_label_md)
+label.delete(b5_label_md)
+label.delete(b6_label_md)
+label.delete(b7_label_md)
+// }}}
+
+// Print {{{
+
+// SM Labels
+smb1p = sm_b1_y > sm_b2_y ? 1 : 2
+smb2p = smb1p == 1 ? 2 : 1
+smb3p = smb2p == 1 ? 2 : 1
+smb4p = smb3p == 1 ? 2 : 1
+smb5p = smb4p == 1 ? 2 : 1
+smb6p = smb5p == 1 ? 2 : 1
+smb7p = smb6p == 1 ? 2 : 1
+b1_label_sm := coordLabel(show_sm_coord_labels, sm_b1_x, sm_b1_y, 1, "S1", smb1p, 1)
+b2_label_sm := coordLabel(show_sm_coord_labels, sm_b2_x, sm_b2_y, 2, "S2", smb2p, 1)
+b3_label_sm := coordLabel(show_sm_coord_labels, sm_b3_x, sm_b3_y, 3, "S3", smb3p, 1)
+b4_label_sm := coordLabel(show_sm_coord_labels, sm_b4_x, sm_b4_y, 4, "S4", smb4p, 1)
+b5_label_sm := coordLabel(show_sm_coord_labels, sm_b5_x, sm_b5_y, 5, "S5", smb5p, 1)
+b6_label_sm := coordLabel(show_sm_coord_labels, sm_b6_x, sm_b6_y, 6, "S6", smb6p, 1)
+b7_label_sm := coordLabel(show_sm_coord_labels, sm_b7_x, sm_b7_y, 7, "S7", smb7p, 1)
+// MD Labels
+mdb1p = md_b1_y > md_b2_y ? 1 : 2
+mdb2p = mdb1p == 1 ? 2 : 1
+mdb3p = mdb2p == 1 ? 2 : 1
+mdb4p = mdb3p == 1 ? 2 : 1
+mdb5p = mdb4p == 1 ? 2 : 1
+mdb6p = mdb5p == 1 ? 2 : 1
+mdb7p = mdb6p == 1 ? 2 : 1
+b1_label_md := coordLabel(show_md_coord_labels, md_b1_x, md_b1_y, 1, "M1", mdb1p, 3)
+b2_label_md := coordLabel(show_md_coord_labels, md_b2_x, md_b2_y, 2, "M2", mdb2p, 3)
+b3_label_md := coordLabel(show_md_coord_labels, md_b3_x, md_b3_y, 3, "M3", mdb3p, 3)
+b4_label_md := coordLabel(show_md_coord_labels, md_b4_x, md_b4_y, 4, "M4", mdb4p, 3)
+b5_label_md := coordLabel(show_md_coord_labels, md_b5_x, md_b5_y, 5, "M5", mdb5p, 3)
+b6_label_md := coordLabel(show_md_coord_labels, md_b6_x, md_b6_y, 6, "M6", mdb6p, 3)
+b7_label_md := coordLabel(show_md_coord_labels, md_b7_x, md_b7_y, 7, "M7", mdb7p, 3)
+
+// }}}
+
+// }}}
+
+// =====> DRAW Trend Lines {{{
+
+// Declare {{{
+var line shadow_top_line = na
+var line shadow_top_line2 = na
+var line shadow_btm_line = na
+var line s1_second_line = na
+var line s1_second_line2 = na
+var line s1_first_line = na
+var line s2_first_line = na
+var line s1_first_line2 = na
+var line s2_first_line2 = na
+var line head_top_line = na
+var line head_top_line2 = na
+var line head_btm_line = na
+var line s2_second_line = na
+var line tail_bottom_line = na
+var line s2_second_line2 = na
+var line tail_bottom_line2 = na
+var float head_pointer_unit = na
+var label shadow_eye_label = na
+var label head_eye_label = na
+var label head_eye_label2 = na
+var label head_eye_label_back = na
+var line headbackline = na
+var line head_eyesight_line = na
+var line head_eyesight_line2 = na
+var line shadow_eyesight_line = na
+// }}}
+// CLEAN: Lines {{{
+line.delete(shadow_top_line)
+line.delete(shadow_btm_line)
+line.delete(s1_first_line)
+line.delete(s2_first_line)
+line.delete(s1_second_line)
+line.delete(s1_first_line2)
+line.delete(s2_first_line2)
+line.delete(s1_second_line2)
+line.delete(head_top_line)
+line.delete(head_btm_line)
+line.delete(s2_second_line)
+line.delete(tail_bottom_line)
+line.delete(s2_second_line2)
+line.delete(tail_bottom_line2)
+line.delete(shadow_top_line2)
+line.delete(head_top_line2)
+line.delete(headbackline)
+line.delete(head_eyesight_line)
+line.delete(head_eyesight_line2)
+// }}}
+// CLEAN: Labels {{{
+label.delete(head_eye_label)
+label.delete(head_eye_label2)
+// }}}
+
+// trend_use_colors
+// trend_color_default
+
+// -----------------------------------------------------> SIGHTS {{{
+
+// EYE 1 {{{
+[ head_eye_x, head_eye_y ] = calcMidpoint(sm_b3_x, sm_b3_y, sm_b4_x, sm_b4_y)
+eye_direction = getDirection(head_eye_y, sm_now_y)
+
+head_eye_label := label.new(
+  x = round(head_eye_x), 
+  y = head_eye_y, 
+  xloc=xloc.bar_time,
+  style=label.style_label_right,
+  textcolor= trend_use_colors == false ? trend_color_default : eye_direction == 1 ? trend_s1_line_color_up : trend_s1_line_color_dn,
+  color= color.new(color.white, 100),
+  size=size.normal)
+  // text="➤",
+
+head_eyesight_line := line.new(
+  show_sight_small ? head_eye_x : na, 
+  show_sight_small ? head_eye_y : na, 
+  sm_now_x, sm_now_y, 
+  xloc=xloc.bar_time, 
+  extend=extend.right,
+  color= trend_use_colors == false ? trend_color_default : eye_direction == 1 ? trend_s1_line_color_up : trend_s1_line_color_dn,
+  style=sight_small_style,
+  width=sight_small_width)
+// }}}
+
+// EYE 2 {{{
+[ head_eye_x2, head_eye_y2 ] = calcMidpoint(md_b6_x, md_b6_y, md_b5_x, md_b5_y)
+eye_direction2 = getDirection(head_eye_y2, sm_now_y)
+
+head_eye_label2 := label.new(
+  x = round(head_eye_x2), 
+  y = head_eye_y2, 
+  xloc=xloc.bar_time,
+  style=label.style_label_right,
+  textcolor= trend_use_colors == false ? trend_color_default :  eye_direction2 == 1 ? trend_s2_line_color_up : trend_s2_line_color_dn,
+  color= color.new(color.white, 100),
+  size=size.normal)
+  // text="➤",
+
+head_eyesight_line2 := line.new(
+  show_sight_medium ? head_eye_x2 : na, 
+  show_sight_medium ? head_eye_y2 : na, 
+  sm_now_x, sm_now_y, 
+  xloc=xloc.bar_time, 
+  extend=extend.right,
+  color= trend_use_colors == false ? trend_color_default : eye_direction2 == 1 ? trend_s2_line_color_up : trend_s2_line_color_dn,
+  style=sight_medium_style,
+  width=sight_medium_width)
+// }}}
+
+// }}}
+
+// -----------------------------------------------------> SECTION 1 {{{
+
+s5s6_H = max(sm_b5_y, sm_b6_y)
+s5s6_L = min(sm_b5_y, sm_b6_y)
+
+s3s4_H = max(sm_b3_y, sm_b4_y)
+s3s4_L = min(sm_b3_y, sm_b4_y)
+
+// -- s1 line 1 (MD 4) -> (SM 3/4 H)
+// -- s1 line 1 (SM 5/6 H) -> (SM 3/4 H) {{{
+s1_first_line := line.new(
+  sm_bag_ready and md_bag_ready ? (s5s6_H == sm_b5_y ? sm_b5_x : sm_b6_x) : na,
+  sm_bag_ready and md_bag_ready ? (s5s6_H == sm_b5_y ? sm_b5_y : sm_b6_y) : na,
+  sm_bag_ready and md_bag_ready ? (s3s4_H == sm_b4_y ? sm_b4_x : sm_b3_x) : na,
+  sm_bag_ready and md_bag_ready ? (s3s4_H == sm_b4_y ? sm_b4_y : sm_b3_y) : na,
+  extend = extend.none,
+  xloc = xloc.bar_time,
+  color = trend_use_colors == false ? trend_color_default : md_b4_y < s3s4_H ? trend_s1_line_color_up : trend_s1_line_color_dn,
+  style = trend_s1_line_style,
+  width = trend_s1_line_width)
+  
+s1_first_line2 := trend_s1_line_extend ? line.new(
+  sm_bag_ready and md_bag_ready ? (s5s6_H == sm_b5_y ? sm_b5_x : sm_b6_x) : na,
+  sm_bag_ready and md_bag_ready ? (s5s6_H == sm_b5_y ? sm_b5_y : sm_b6_y) : na,
+  sm_bag_ready and md_bag_ready ? (s3s4_H == sm_b4_y ? sm_b4_x : sm_b3_x) : na,
+  sm_bag_ready and md_bag_ready ? (s3s4_H == sm_b4_y ? sm_b4_y : sm_b3_y) : na,
+  extend = extend.right,
+  xloc = xloc.bar_time,
+  color = trend_use_colors == false ? trend_color_default : md_b4_y < s3s4_H ? trend_s1_line_color_up : trend_s1_line_color_dn,
+  style = trend_s1_xline_style,
+  width = trend_s1_xline_width) : na
+ // }}}
+
+// -- s1 line 2 (BIG 5) -> (SM 3) {{{
+s1_second_line := line.new(
+  md_bag_ready and md_bag_ready ? (s5s6_L == sm_b5_y ? sm_b5_x : sm_b6_x) : na,
+  md_bag_ready and md_bag_ready ? (s5s6_L == sm_b5_y ? sm_b5_y : sm_b6_y) : na,
+  sm_bag_ready and md_bag_ready ? (s3s4_L == sm_b4_y ? sm_b4_x : sm_b3_x) : na,
+  sm_bag_ready and md_bag_ready ? (s3s4_L == sm_b4_y ? sm_b4_y : sm_b3_y) : na,
+  extend = extend.none,
+  xloc = xloc.bar_time,
+  color = trend_use_colors == false ? trend_color_default : md_b4_y < s3s4_L ? trend_s1_line_color_up : trend_s1_line_color_dn,
+  style = trend_s1_line_style,
+  width = trend_s1_line_width)
+
+s1_second_line2 := trend_s1_line_extend ? line.new(
+  md_bag_ready and md_bag_ready ? (s5s6_L == sm_b5_y ? sm_b5_x : sm_b6_x) : na,
+  md_bag_ready and md_bag_ready ? (s5s6_L == sm_b5_y ? sm_b5_y : sm_b6_y) : na,
+  sm_bag_ready and md_bag_ready ? (s3s4_L == sm_b4_y ? sm_b4_x : sm_b3_x) : na,
+  sm_bag_ready and md_bag_ready ? (s3s4_L == sm_b4_y ? sm_b4_y : sm_b3_y) : na,
+  extend = extend.right,
+  xloc = xloc.bar_time,
+  color = trend_use_colors == false ? trend_color_default : md_b4_y < s3s4_L ? trend_s1_line_color_up : trend_s1_line_color_dn,
+  style = trend_s1_xline_style,
+  width = trend_s1_xline_width) : na
+// }}}
+
+// }}}
+
+// -----------------------------------------------------> SECTION 2 {{{
+
+// -- s2 line 1 (M 6) -> (M 4) {{{
+s2_first_line := line.new(
+  sm_bag_ready and md_bag_ready ? md_b6_x : na,
+  sm_bag_ready and md_bag_ready ? md_b6_y : na,
+  sm_bag_ready and md_bag_ready ? md_b4_x : na,
+  sm_bag_ready and md_bag_ready ? md_b4_y : na,
+  extend = extend.none,
+  xloc = xloc.bar_time,
+  color =  trend_use_colors == false ? trend_color_default : md_b6_y < md_b4_y ? trend_s2_line_color_up : trend_s2_line_color_dn,
+  style = trend_s2_line_style,
+  width = trend_s2_line_width)
+
+// line extension
+s2_first_line2 := trend_s2_line_extend ? line.new(
+  md_bag_ready ? md_b6_x : na,
+  md_bag_ready ? md_b6_y : na,
+  md_bag_ready ? md_b4_x : na,
+  md_bag_ready ? md_b4_y : na,
+  extend = extend.right,
+  xloc = xloc.bar_time,
+  color =  trend_use_colors == false ? trend_color_default : md_b6_y < md_b4_y ? trend_s2_line_color_up : trend_s2_line_color_dn,
+  style = trend_s2_xline_style,
+  width = trend_s2_xline_width) : na
+//  }}}
+
+// -- s2 line 1 (M 7) -> (M 5) {{{
+s2_second_line := line.new(
+  md_bag_ready ? md_b7_x : na,
+  md_bag_ready ? md_b7_y : na,
+  md_bag_ready ? md_b5_x : na,
+  md_bag_ready ? md_b5_y : na,
+  extend = extend.none,
+  xloc = xloc.bar_time,
+  color = trend_use_colors == false ? trend_color_default : md_b7_y < md_b5_y ? trend_s2_line_color_up : trend_s2_line_color_dn,
+  style = trend_s2_line_style,
+  width = trend_s2_line_width)
+
+// extension
+s2_second_line2 := trend_s2_line_extend ? line.new(
+  md_bag_ready ? md_b7_x : na,
+  md_bag_ready ? md_b7_y : na,
+  md_bag_ready ? md_b5_x : na,
+  md_bag_ready ? md_b5_y : na,
+  extend = extend.right,
+  xloc = xloc.bar_time,
+  color = trend_use_colors == false ? trend_color_default : md_b7_y < md_b5_y ? trend_s2_line_color_up : trend_s2_line_color_dn,
+  style = trend_s2_xline_style,
+  width = trend_s2_xline_width) : na
+// }}}
+
+// }}}
+
+// }}}
+
+// }}}
+
+// ----------------------------------------------- FIBONACCIS {{{
+
+// -- info {{{
+
+// While Fibonacci retracements apply percentages to a pullback, 
+// Fibonacci extensions apply percentages to a move in the trending direction. 
+//
+//For example, a stock goes from $5 to $10, and then back to $7.50. The move from $10 to $7.50 is a retracement. 
+// If the price starts rallying again and goes to $16, that is an extension.
+
+// Convert the problem to an equation using the percentage formula: P% * X = Y
+// P is 10%, X is 150, so the equation is 10% * 150 = Y
+// Convert 10% to a decimal by removing the percent sign and dividing by 100: 10/100 = 0.10
+// Substitute 0.10 for 10% in the equation: 10% * 150 = Y becomes 0.10 * 150 = Y
+// Do the math: 0.10 * 150 = 15
+// Y = 15
+// So 10% of 150 is 15
+// Double check your answer with the original question: What is 10% of 150? Multiply 0.10 * 150 = 15
+
+// [x] get fibs for sm
+// [] get fibs for md
+// [] get fibs for min/max of both together
+
+// }}}
+
+// -- GET FIB SOURCE {{{
+md_values = buildArray(md_b1_y, md_b2_y, md_b3_y, md_b4_y, md_b5_y, md_b6_y, md_b7_y)
+// md max
+md_max_y = array.max(md_values)
+md_max_idx = array.indexof(md_values, md_max_y) + 1
+md_max_x = md_max_idx == 1 ? md_b1_x : md_max_idx == 2 ? md_b2_x : md_max_idx == 3 ? md_b3_x : 
+  md_max_idx == 4 ? md_b4_x : md_max_idx == 5 ? md_b5_x : md_max_idx == 6 ? md_b6_x : md_max_idx == 7 ? md_b7_x : na
+// md min
+md_min_y = array.min(md_values)
+md_min_idx = array.indexof(md_values, md_min_y) + 1
+md_min_x = md_min_idx == 1 ? md_b1_x : md_min_idx == 2 ? md_b2_x : md_min_idx == 3 ? md_b3_x : 
+  md_min_idx == 4 ? md_b4_x : md_min_idx == 5 ? md_b5_x : md_min_idx == 6 ? md_b6_x : md_min_idx == 7 ? md_b7_x : na
+// md fib config dir
+md_fib_dir = md_min_x < md_max_x ? 1 : md_min_x > md_max_x ? -1 : 0
+// }}}
+
+// -- DRAW FIB SOURCE {{{
+var line mdfibconfig_line = na
+line.delete(mdfibconfig_line)
+mdfibconfig_line := show_fib_src_line ? drawFibSrcLine(md_fib_dir, md_min_x, md_min_y, md_max_x, md_max_y ) : na
+
+var label mdfibconfig_label_low = na
+label.delete(mdfibconfig_label_low)
+mdfibconfig_label_low := show_fib_src_label ? drawFibSrcLabel("MD", "L", md_min_x, md_min_y) : na
+
+var label mdfibconfig_label_high = na
+label.delete(mdfibconfig_label_high)
+mdfibconfig_label_high := show_fib_src_label ? drawFibSrcLabel("MD", "H", md_max_x, md_max_y) : na
+// }}}
+
+// -- GET FIB LEVEL VALUES {{{
+
+var fibs_md_values = array.new_float(0)
+if (md_bag_ready and md_b1_changed) // {{{
+    array.clear(fibs_md_values)
+    fibs_md_values := getFibRetracements(
+      md_fib_dir, 
+      (md_fib_dir == 1) ? md_min_y : md_max_y, 
+      (md_fib_dir == 1) ? md_max_y : md_min_y )
+// }}}
+
+// }}}
+
+// -- GET FIB LEVEL STATES {{{
+
+fib0_state   = (array.size(fibs_md_values) >= 1) ? 
+  getFibState(
+  md_fib_dir, 
+  -1, 
+  array.get(fibs_md_values, 0), 
+  array.get(fibs_md_values, 1)) : 0
+
+fib236_state = (array.size(fibs_md_values) >= 2) ? 
+  getFibState(
+  md_fib_dir, 
+  array.get(fibs_md_values, 0), 
+  array.get(fibs_md_values, 1), 
+  array.get(fibs_md_values, 2)) : 0
+
+fib382_state = (array.size(fibs_md_values) >= 3) ? 
+  getFibState(
+  md_fib_dir, 
+  array.get(fibs_md_values, 1), 
+  array.get(fibs_md_values, 2), 
+  array.get(fibs_md_values, 3)) : 0
+
+fib50_state  = (array.size(fibs_md_values) >= 4) ? 
+  getFibState(
+  md_fib_dir, 
+  array.get(fibs_md_values, 2), 
+  array.get(fibs_md_values, 3), 
+  array.get(fibs_md_values, 4)) : 0
+
+fib618_state = (array.size(fibs_md_values) >= 5) ? 
+  getFibState(
+  md_fib_dir, 
+  array.get(fibs_md_values, 3), 
+  array.get(fibs_md_values, 4), 
+  array.get(fibs_md_values, 5)) : 0
+
+fib786_state = (array.size(fibs_md_values) >= 6) ? 
+  getFibState(
+  md_fib_dir, 
+  array.get(fibs_md_values, 4), 
+  array.get(fibs_md_values, 5), 
+  array.get(fibs_md_values, 6)) : 0
+
+fib1_state   = (array.size(fibs_md_values) >= 7) ? 
+  getFibState(
+  md_fib_dir, 
+  array.get(fibs_md_values, 5), 
+  array.get(fibs_md_values, 6), 
+  -1) : 0
+
+// }}}
+
+// == DRAW FIB LEVEL LINES / LABELS {{{
+
+// declare {{{
+var line fib0 = na
+var line fib236 = na
+var line fib382 = na
+var line fib50 = na
+var line fib618 = na
+var line fib786 = na
+var line fib1 = na
+var label fib0_label = na
+var label fib236_label = na
+var label fib382_label = na
+var label fib50_label = na
+var label fib618_label = na
+var label fib786_label = na
+var label fib1_label = na
+// }}}
+
+// delete {{{
+line.delete(fib0)
+line.delete(fib236)
+line.delete(fib382)
+line.delete(fib50)
+line.delete(fib618)
+line.delete(fib786)
+line.delete(fib1)
+label.delete(fib0_label)
+label.delete(fib236_label)
+label.delete(fib382_label)
+label.delete(fib50_label)
+label.delete(fib618_label)
+label.delete(fib786_label)
+label.delete(fib1_label)
+// }}}
+
+// draw lines {{{
+fib0   :=  (array.size(fibs_md_values) >= 1) ? drawFibLvLine(array.get(fibs_md_values, 0), fib0_state) : na
+fib236 :=  (array.size(fibs_md_values) >= 2) ? drawFibLvLine(array.get(fibs_md_values, 1), fib236_state) : na
+fib382 :=  (array.size(fibs_md_values) >= 3) ? drawFibLvLine(array.get(fibs_md_values, 2), fib382_state) : na
+fib50  :=  (array.size(fibs_md_values) >= 4) ? drawFibLvLine(array.get(fibs_md_values, 3), fib50_state) : na
+fib618 :=  (array.size(fibs_md_values) >= 5) ? drawFibLvLine(array.get(fibs_md_values, 4), fib618_state) : na
+fib786 :=  (array.size(fibs_md_values) >= 6) ? drawFibLvLine(array.get(fibs_md_values, 5), fib786_state) : na
+fib1   :=  (array.size(fibs_md_values) >= 7) ? drawFibLvLine(array.get(fibs_md_values, 6), fib1_state) : na
+// }}}
+
+// draw labels {{{
+// -- md_fib_dir
+// FIB DIR ORDER 
+// fib0 0 / 6
+// fib236 1 / 5
+// fib382 2 / 4
+// fib50 3
+// fib618 4 / 3
+// fib786 5 / 2
+// fib1 6 / 0
+fib0_label := (array.size(fibs_md_values) >= 1) ? 
+  drawFibLvLabel( 
+  md_fib_dir, 
+  (md_fib_dir == 1) ? 0 : 6,
+  "0", 
+  array.get(fibs_md_values, 0), 
+  fib0_state) : na
+
+fib236_label := (array.size(fibs_md_values) >= 2) ? 
+  drawFibLvLabel( 
+  md_fib_dir, 
+  (md_fib_dir == 1) ? 1 : 5,
+  ".236", 
+  array.get(fibs_md_values, 1), 
+  fib236_state) : na
+
+fib382_label := (array.size(fibs_md_values) >= 3) ? 
+  drawFibLvLabel( 
+  md_fib_dir, 
+  (md_fib_dir == 1) ? 2 : 4,
+  ".382", 
+  array.get(fibs_md_values, 2), 
+  fib382_state) : na
+
+fib50_label  := (array.size(fibs_md_values) >= 4) ? 
+  drawFibLvLabel( 
+  md_fib_dir, 
+  3,
+  ".5", 
+  array.get(fibs_md_values, 3), 
+  fib50_state) : na
+
+fib618_label := (array.size(fibs_md_values) >= 5) ? 
+  drawFibLvLabel( 
+  md_fib_dir, 
+  (md_fib_dir == 1) ? 4 : 3,
+  ".618", 
+  array.get(fibs_md_values, 4), 
+  fib618_state) : na
+
+fib786_label := (array.size(fibs_md_values) >= 6) ? 
+  drawFibLvLabel( 
+  md_fib_dir, 
+  (md_fib_dir == 1) ? 5 : 2,
+  ".768", 
+  array.get(fibs_md_values, 5), 
+  fib786_state) : na
+  
+fib1_label := (array.size(fibs_md_values) >= 7) ? 
+  drawFibLvLabel( 
+  md_fib_dir, 
+  (md_fib_dir == 1) ? 6 : 0,
+  "1", 
+  array.get(fibs_md_values, 6), 
+  fib1_state) : na
+// }}}
+
+// }}}
+
+// }}}
+
+// +++++++++++++++++++++++++++++++++++++++++++++++ DEV LABEL {{{
+// var label devlabel = na 
+// label.delete(devlabel)
+// devlabel := show_dev ? label.new(
+//   time + (candle_size_ms * 50), 
+//   55500, 
+//   xloc=xloc.bar_time,
+//   text= "--- " +
+//   "\nFib Lvls length( " + tostring(array.size(fibs_md_values)) + " ):" +
+//   "\n --- " +
+//   "\nDIR: " + tostring(md_fib_dir) +
+//   "\nL: " + tostring(md_min_y) +
+//   "\nH: " + tostring(md_max_y) +
+//   "\n --- " +
+//   "\nFibs 1( " + ((array.size(fibs_md_values) >= 1) ? tostring(array.get(fibs_md_values, 0)) : "--") + " ):" +
+//   "\nFibs 2( " + ((array.size(fibs_md_values) >= 2) ? tostring(array.get(fibs_md_values, 1)) : "--") + " )" +
+//   "\nFibs 3( " + ((array.size(fibs_md_values) >= 3) ? tostring(array.get(fibs_md_values, 2)) : "--") + " )" +
+//   "\nFibs 4( " + ((array.size(fibs_md_values) >= 4) ? tostring(array.get(fibs_md_values, 3)) : "--") + " )" +
+//   "\nFibs 5( " + ((array.size(fibs_md_values) >= 5) ? tostring(array.get(fibs_md_values, 4)) : "--") + " )" +
+//   "\nFibs 6( " + ((array.size(fibs_md_values) >= 6) ? tostring(array.get(fibs_md_values, 5)) : "--") + " )" +
+//   "\nFibs 7( " + ((array.size(fibs_md_values) >= 7) ? tostring(array.get(fibs_md_values, 6)) : "--") + " )" +
+//   "\n\n Candle Size: " + tostring(candle_size_ms) 
+//   ) : na
+// }}}
+
+

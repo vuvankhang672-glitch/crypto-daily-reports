@@ -1,0 +1,45 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © TheViciousVB
+
+//@version=4
+study("Vicious Mortgage Rates V1.0")
+res = input(title="Resolution", type=input.resolution, defval="D")
+sh_51ARM = input(true,title="5 /1 ARM")
+sh_71ARM = input(true,title="7 /1 ARM")
+
+//// 5-1 Adjustable Rate
+
+WFCRRCON51APR = security("QUANDL:WFC/RR_CON_51ARM_APR", res, close)
+WFCRRCON51IR = security("QUANDL:WFC/RR_CON_51ARM_IR", res, close)
+
+WFCPRCON51APR = security("QUANDL:WFC/PR_CON_51ARM_APR", res, close)
+WFCPRCON51IR = security("QUANDL:WFC/PR_CON_51ARM_IR", res, close)
+
+WFCRRCON51APRPLOT1 = plot(sh_51ARM ? WFCRRCON51APR : na , title="Mortgage-Refi-Cnfrm-5/1ARM-APR", color=color.new(color.red, 20))
+WFCRRCON51IRPLOT2 = plot(sh_51ARM ? WFCRRCON51IR : na, title="Mortgage-Refi-Cnfrm-5/1ARM-IR", color=color.new(color.red, 40))
+
+fill(WFCRRCON51APRPLOT1, WFCRRCON51IRPLOT2,color=color.new(color.red,95))
+
+WFCPRCON51APRPLOT1 =  plot(sh_51ARM ? WFCPRCON51APR : na, title="Mortgage-Purchase-Cnfrm-5/1ARM-APR", color=color.new(color.red, 10))
+WFCPRCON51IRPLOT2 = plot(sh_51ARM ? WFCPRCON51IR : na, title="Mortgage-Purchase-Cnfrm-5/1ARM-IR", color=color.new(color.red, 30))
+
+fill(WFCPRCON51APRPLOT1, WFCPRCON51IRPLOT2,color=color.new(color.red,95))
+
+
+//// 7-1 Adjustable Rate
+
+WFCRRCON71APR = security("QUANDL:WFC/RR_CON_71ARM_APR", res, close)
+WFCRRCON71IR = security("QUANDL:WFC/RR_CON_71ARM_IR", res, close)
+
+WFCPRCON71APR = security("QUANDL:WFC/PR_CON_51ARM_APR", res, close)
+WFCPRCON71IR = security("QUANDL:WFC/PR_CON_51ARM_IR", res, close)
+
+WFCRRCON71APRPLOT1 = plot(sh_71ARM ? WFCRRCON71APR : na, title="Mortgage-Refi-Cnfrm-7/1ARM-APR", color=color.new(color.orange, 20))
+WFCRRCON71IRPLOT2 = plot(sh_71ARM ? WFCRRCON71IR : na, title="Mortgage-Refi-Cnfrm-7/1ARM-IR", color=color.new(color.orange, 40))
+
+fill(WFCRRCON71APRPLOT1, WFCRRCON71IRPLOT2,color=color.new(color.orange,95))
+
+WFCPRCON71APRPLOT1 = plot(sh_71ARM ? WFCPRCON71APR : na , title="Mortgage-Purchase-Cnfrm-7/1ARM-APR", color=color.new(color.orange, 10))
+WFCPRCON71IRPLOT2 = plot(sh_71ARM ? WFCPRCON71IR : na , title="Mortgage-Purchase-Cnfrm-7/1ARM-IR", color=color.new(color.orange, 30))
+
+fill(WFCPRCON71APRPLOT1, WFCPRCON71IRPLOT2,color=color.new(color.red,95))

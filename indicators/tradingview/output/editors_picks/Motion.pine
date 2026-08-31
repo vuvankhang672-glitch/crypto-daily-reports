@@ -1,0 +1,121 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © cryptolinx - jango_blockchained - open-source 💙
+
+//@version=5
+library("Motion", overlay = true)
+
+// ———— New Features {
+//
+// -- Now as library version :) https://www.tradingview.com/script/1jhinKYw-CLX-01-Animation-Price-Ticker-Marquee/
+// -- LIVE DATA FEED. Market data gets updated in real-time on every tick without a string position reset.
+// -- Performance optimization. Reduced memory consumption up to >90% by kicking the output to the "stdout".
+// -- Use marquee-effect on any possible string location.
+// }
+
+
+//  ▪ TYPES ────
+// ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+
+
+// ———— Type Keyframe `<motion.keyframe>` {
+//
+// @type keyframe A keyframe object.
+// @param seq Set the sequence.
+// @param intv Set the interval.
+// @param step Set the steps per execution.
+// @param length The sequence length.
+// @param update_no Current update number.
+// @param frame_no Current frame number.
+// @param ltr Set the direction.
+// @param hold Hold execution.
+// --
+export type keyframe
+    // --
+    string seq = na
+    int intv = 0
+    int step = 1
+    int length = 0
+    int update_no = 0
+    int frame_no = 0
+    // --
+    bool ltr = false
+    bool hold = false
+    // --
+
+
+//  ▪ UTILITY FUNCTIONS ────
+// ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+
+// ———— Shadowing Build-In Function 'Normalized' {
+//
+// @function nz Replace `na` with a default value.
+// @param _src Set source value.
+// @param _replacement Set replacement value.
+// @returns string
+// --
+nz(string _src, string _replacement) => na(_src) or _src == string(na) ? _replacement : _src
+// }
+
+// ----------------------------------------------------------------------------------------------
+
+// ———— Get Mono-Spaced String {
+//
+// @function _whitespace Get a mono-spaced string.
+// @param _str Used string.
+// @param _len Length of the string.
+// @param _sep Optional separator.
+// @returns string
+// --
+export _getStringMono(int _len, string _str = ' ', string _sep = '') => array.join(array.new_string(_len, _str), _sep)
+// }
+
+
+//  ▪ PRIMARY FUNCTIONS ────
+// ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+
+// ———— Function Marquee Effect {
+//
+// @function marquee Generates a marquee effect.
+// @param this Main `<keyframe>` object.
+// @param _extern External input source. If not set, the internal sequence will be used. Recommanded for LIVE data feed. 
+// @param _ws Whitespaces between the input source.
+// @param _subLen Optional substring length. If not set, the whole string will be returned.
+// @param _subStart Optinonal substring start. If not set, the whole string will be returned.
+// @returns string 
+// --
+export marquee(keyframe this, string _extern = na, int _ws = na, int _subLen = na, int _subStart = na) =>
+    // --
+    this.update_no += 1, this.frame_no += this.intv == 0 ? this.step : this.update_no % this.intv == 0 and not this.hold ? this.step : 0
+    this.length := str.length(this.seq)
+    // --
+    str.substring(str.substring(nz(_extern, this.seq) + _getStringMono(nz(_ws)), (this.length + this.frame_no) % this.length, this.length)
+     + str.substring(nz(_extern, this.seq) + _getStringMono(nz(_ws)), 0, (this.length + this.frame_no) % this.length),
+     nz(_subStart, 0), nz(_subLen, this.length))
+// }
+
+// ----------------------------------------------------------------------------------------------
+
+// ———— Function Animated Text {
+//
+// @function motion Motion
+// @param this Main `<keyframe>` object.
+// @param _subLen Substring length.
+// @param _subStart Substring start.
+// @returns string
+// --
+export transition(keyframe this, int _subLen = 1, int _subStart = 0) => marquee(this, _subLen = _subLen, _subStart = _subStart)
+// }
+
+// ----------------------------------------------------------------------------------------------
+
+// ———— Function Hold Execution{
+//
+// @function stop Holds/Starts execution.
+// @param this Main `<keyframe>` object.
+// @returns string
+// --
+export hold(keyframe this) => this.hold := not this.hold
+// }
+
+
+// #EOF

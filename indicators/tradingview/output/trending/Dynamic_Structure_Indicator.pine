@@ -1,0 +1,37 @@
+// Dynamic Structure Indicator v1.0
+// Created by Matthew J. Slabosz
+study("[MJS] Dynamic Structure Indicator", shorttitle="DSI", overlay=true)
+// User input settings
+lookback = input(title="Lookback Period (In Bars):", type=integer, defval=8)
+higherRes = input(title="Reference Timeframe:", defval="240", type=resolution)
+drawResistance = input(title="Draw Resistance Zones?", type=bool, defval=true)
+drawSupport = input(title="Draw Support Zones?", type=bool, defval=true)
+enableMaxZoneSize = input(title="Enable Max Zone Size?", type=bool, defval=false)
+maxZoneSize = input(title="Max Zone Size:", type=float, defval=0.003, minval=0)
+minZoneSize = input(title="Min Zone Size:", type=float, defval=0.0001, minval=0)
+drawZoneSize = input(title="Draw Zone Size Values?", type=bool, defval=false)
+// Get HTF data
+htfClose = security(tickerid, higherRes, close[1])
+htfHigh = security(tickerid, higherRes, high[1])
+htfLow = security(tickerid, higherRes, low[1])
+// Gather previous major swing high/lows and then grab their wick and close data to map future potential reversal/support zones
+resTop = valuewhen(htfHigh >= highest(htfHigh, lookback) and htfHigh[1] < htfHigh and htfHigh[2] < htfHigh, htfHigh, 0)
+resBot = valuewhen(htfClose >= highest(htfClose, lookback) and htfHigh[1] < htfHigh and htfHigh[2] < htfHigh, htfClose, 0)
+supTop = valuewhen(htfLow <= lowest(htfLow, lookback) and htfLow[1] > htfLow and htfLow[2] > htfLow, htfLow, 0)
+supBot = valuewhen(htfClose <= lowest(htfClose, lookback) and htfLow[1] > htfLow and htfLow[2] > htfLow, htfClose, 0)
+// Calculate zone sizes in pips
+resistanceSize = abs(resTop - resBot)
+supportSize = abs(supTop - supBot)
+// Zone size validation
+plot(drawZoneSize ? resistanceSize : na, color=black, transp=0, title="Resistance Zone Size (pips)")
+plot(drawZoneSize ? supportSize : na, color=black, transp=0, title="Support Zone Size (pips)")
+validResistance = (not enableMaxZoneSize or (resistanceSize <= maxZoneSize and resistanceSize >= minZoneSize)) and resTop == resTop[1] and resBot == resBot[1] and drawResistance
+validSupport = (not enableMaxZoneSize or (supportSize <= maxZoneSize and supportSize >= minZoneSize)) and supTop == supTop[1] and supBot == supBot[1] and drawSupport
+// Draw invisible plot lines required for zone color fill
+r1 = plot(resTop == resTop[1] and validResistance ? resTop : na, color = na, transp=100)
+r2 = plot(resBot == resBot[1] and validResistance ? resBot : na, color = na, transp=100)
+s1 = plot(supTop == supTop[1] and validSupport ? supTop : na, color = na, transp=100)
+s2 = plot(supBot == supBot[1] and validSupport ? supBot : na, color = na, transp=100)
+// Fill zones
+fill(r1, r2, color=resTop != resTop[1] or resBot != resBot[1] or not validResistance ? white : (close > resTop ? green : red), transp=50)
+fill(s1, s2, color=supTop != supTop[1] or supBot != supBot[1] or not validSupport ? white : (close < supBot ? red : green), transp=50)

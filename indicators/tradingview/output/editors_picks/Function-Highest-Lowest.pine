@@ -1,0 +1,24 @@
+//@version=2
+study(title='Function Highest/Lowest', overlay=true)
+src = input(close)
+length = input(10)
+
+f_highest(_src, _length)=>
+    _adjusted_length = _length < 1 ? 1 : _length
+    _value = _src
+    for _i = 0 to (_adjusted_length-1)
+        _value := _src[_i] >= _value ? _src[_i] : _value
+    _return = _value
+
+f_lowest(_src, _length)=>
+    _adjusted_length = _length < 1 ? 1 : _length
+    _value = _src
+    for _i = 0 to (_adjusted_length-1)
+        _value := _src[_i] <= _value ? _src[_i] : _value
+    _return = _value
+
+h = f_highest(src, length)
+l = f_lowest(src, length)
+
+plot(h)
+plot(l)

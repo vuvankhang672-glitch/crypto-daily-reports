@@ -1,0 +1,31 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © RicardoSantos
+
+//@version=4
+study(title='Tick Delta Volume')
+varip float[] track_deltas = array.new_float(0)
+varip float[] track_devs = array.new_float(0)
+varip float[] deltas = array.new_float(0)
+varip float current_tick_delta_volume = (volume)
+varip float previous_tick_volume = (volume)
+if barstate.isnew
+    if bar_index > 0
+        array.unshift(track_deltas, array.avg(deltas))
+        array.unshift(track_devs, array.stdev(deltas))
+    array.clear(deltas)
+    current_tick_delta_volume := volume
+    previous_tick_volume := volume
+else
+    current_tick_delta_volume := volume - previous_tick_volume
+    array.unshift(deltas, current_tick_delta_volume)
+    previous_tick_volume := volume
+
+string t = '' + 
+  'Total: ' + tostring(volume) + '\n' +
+  'Last Delta: ' + tostring(current_tick_delta_volume) + '\n' + 
+  'Nominal Avg: ' + tostring(array.avg(deltas)) + ' +/- ' + tostring(array.stdev(deltas)) + '\n' +
+  'Reference Avg: ' + tostring(array.avg(track_deltas)) + ' +/- ' + tostring(array.avg(track_devs))
+
+var label info = label.new(x=bar_index, y=0.0, text='', xloc=xloc.bar_index, yloc=yloc.price, color=color.silver, textcolor=color.black, size=size.normal, textalign=text.align_left)
+label.set_xy(id=info, x=bar_index, y=0.0)
+label.set_text(id=info, text=t)

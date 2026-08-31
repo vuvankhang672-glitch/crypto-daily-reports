@@ -1,0 +1,8 @@
+//@version=2
+study("Inside Bar")
+
+isInside(position) =>
+    high < high[position] and low > low[position]
+
+secLast = 1
+barcolor(isInside(secLast)? #FF9800: na)

@@ -1,0 +1,94 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © jarzido
+
+//@version=4
+study("Oscillator Edges", overlay=true)
+
+osc=input(title="Oscillator Edges", defval=close)
+builtIn = input(title="Use Built in RSI on Osc", type=input.bool, defval=false)
+length = input(title="Built In RSI Length", defval=14, type=input.integer)
+
+
+//High Inputs
+osc_stupidHigh = input(title ="Oscillator Stupid High",  defval = 95)
+shC = input(title = "", defval=#FD1717)
+
+osc_megaHigh = input(title ="Oscillator Mega High",  defval = 90)
+mhC = input(title = "", defval=#FBB806)
+
+osc_ultraHigh = input(title ="Oscillator Ultra High",  defval = 85)
+uhC = input(title = "", defval=#F24D11)
+
+osc_high = input(title="Oscillator High Indicator", defval = 80)
+hC = input(title = "", defval=#FFEE00)
+
+
+//Low Inputs
+osc_low = input(title ="Oscillator Low Indicator",  defval = 20)
+lC = input(title="", defval=#003193)
+
+osc_ultraLow = input(title ="Oscillator Ultra Low",  defval = 15)
+ulC = input(title="", defval=#007185)
+
+osc_megaLow = input(title ="Oscillator Mega Low",  defval = 10)
+mlC = input(title="", defval=#009658) //#aaff00
+
+osc_stupidLow = input(title ="Oscillator Stupid Low",  defval = 5)
+slC = input(title="", defval=#00FF0E) //#52ff52
+
+
+if builtIn
+    osc := rsi(osc, length)
+plot(osc, title="Oscillator") 
+
+
+
+
+val = osc[0]                //I'm lazy. 
+
+
+vsH = val >= osc_stupidHigh
+vmH = val >= osc_megaHigh and not vsH
+vuH = val >= osc_ultraHigh and not vmH
+vH = val >= osc_high and not vuH
+
+vsL = val <= osc_stupidLow
+vuL = val <= osc_ultraLow and not vsL
+vmL = val <= osc_megaLow and not vuL
+vL = val <= osc_low and not vmL
+
+alertcondition(vsH, "Oscillator Stupid High," ,"Oscillator at or above stupid high")
+alertcondition(vmH, "Oscillator Mega High," ,"Oscillator at or above mega high")
+alertcondition(vuH, "Oscillator Ultra High," ,"Oscillator at or above ultra high")
+alertcondition(vH, "Oscillator High," ,"Oscillator high")
+
+alertcondition(vsL, "Oscillator Stupid Low," ,"Oscillator at or below stupid low")
+alertcondition(vmL, "Oscillator Mega Low," ,"Oscillator at or below mega low")
+alertcondition(vuL, "Oscillator Ultra Low," ,"Oscillator at or below ultra low")
+alertcondition(vL, "Oscillator Low," ,"Oscillator low")
+
+
+
+
+ohC = hC
+if vsH
+    ohC := shC
+else if vmH
+    ohC := mhC 
+else if vuH 
+    ohC := uhC
+
+
+olC = lC
+if vsL
+    olC := slC
+else if vmL
+    olC := mlC 
+else if vuL
+    olC := ulC
+
+
+plotshape(val <= osc_low, title="Oscillator Low", style=shape.triangleup, color=olC, location=location.bottom, size=size.small)
+plotshape(val >= osc_high, title="Oscillator High", style=shape.triangledown, color=ohC, location=location.top, size=size.small)
+
+

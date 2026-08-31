@@ -1,0 +1,37 @@
+//@version=4
+//
+// @author James Ray [jcray]
+// Top cap for Uniswap. Modified from Top Cap for BTC by aamonkey.
+// 
+study("UNI Top Cap [jcray]",shorttitle="UNI Top Cap [jr]", overlay=true)
+
+//input
+mul = input(4.5, title = "Multiplier")
+// "Mining will begin on September 18th 2020 12am UTC."
+// —https://uniswap.org/blog/uni/
+launchYear = input(2020, title = "Launch Year")
+launchMonth = input(09, title = "Launch Month")
+launchDay = input(18, title = "Launch Day")
+
+//Getting start of chart
+date = valuewhen(bar_index==0, time, 0)
+
+//Converting start of chart
+secondsRaw = floor(date/ 1000)
+minutesRaw = floor(secondsRaw / 60)
+hoursRaw = floor(minutesRaw / 60)
+daysRaw = floor(hoursRaw / 24)
+
+//Start of ETH
+startETH = timestamp(launchYear,launchMonth,launchDay,00,00)
+secondsRawB = floor(startETH / 1000)
+minutesRawB = floor(secondsRawB / 60)
+hoursRawB = floor(minutesRawB / 60)
+daysRawB = floor(hoursRawB / 24)
+
+//Calculation
+difference = daysRaw - daysRawB
+csum = mul*cum(close)/(difference+bar_index+1) 
+
+//Plot
+plot(csum, title="Delta Cap", color = color.yellow, linewidth = 3)

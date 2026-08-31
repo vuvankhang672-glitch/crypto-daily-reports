@@ -1,0 +1,13 @@
+//@version=3
+study(title="MA EMA RSI", shorttitle="MAEMARSI", overlay=true)
+len = input(9, minval=1, title="Length")
+src = input(close, title="Source")
+tpc = close * 0.03
+out = sma(src, len)
+out2 = ema(src, 40)
+rsiout = rsi(src, 14)
+plot(out2, color=red, title="MA")
+tooHigh = (out - out2) > tpc and rsiout > 70
+barcolor(tooHigh? #ff00ff: na)
+tooLow = (out2 - out) > tpc and rsiout < 30
+barcolor(tooLow? #0000ff: na)

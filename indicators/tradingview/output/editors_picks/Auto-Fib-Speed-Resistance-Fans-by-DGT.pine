@@ -1,0 +1,322 @@
+//@version=4
+// ══════════════════════════════════════════════════════════════════════════════════════════════════ //
+//# * ══════════════════════════════════════════════════════════════════════════════════════════════
+//# *
+//# * Study       : Auto Fibonacci Speed Resistance Fan
+//# *                - Auto Fibonacci Speed Resistance Fan, derived from build-in Auto Fib Retracement
+//# *                - Zig Zag, derived from build-in Auto Fib Retracement 
+//# * Author      : © dgtrd
+//# *
+//# * Revision History
+//# *  Release    : Apr 04, 2021
+//# *
+//# * ══════════════════════════════════════════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════════════════════════════════════════════ //
+
+study("Auto Fib Speed Resistance Fans by DGT", "FibFans ʙʏ DGT ☼☾", true)
+
+// -Inputs ══════════════════════════════════════════════════════════════════════════════════════ //
+
+// ---------------------------------------------------------------------------------------- //
+// pivots threshold
+
+threshold_multiplier = input(3 , "Deviation", type=input.float  , minval=0, inline = "Pivots")
+dev_threshold        = atr(10) / close * 100 * threshold_multiplier
+depth                = input(11, "Depth"    , type=input.integer, minval=1, inline = "Pivots")
+
+prevPivot            = input(false, "Historical Fans", inline = "hPVT")
+histPivot            = input(1, "", minval = 1       , inline = "hPVT")
+
+reverse              = input(false, "Reverse Fan Levels")
+
+show_grid            = input(true   , "Grid"                                     , inline = "grid")
+color_grid           = input(#153899ce, "  "                                       , inline = "grid")
+width_grid           = input(1      , "", minval = 1                             , inline = "grid")
+style_grid           = input("Solid", "", options = ["Dashed", "Dotted", "Solid"], inline = "grid")
+
+ZigZag               = input(false  , "Zig Zag"                                  , inline = "ZZ")
+zzColor              = input(color.red, ""                                       , inline = "ZZ")
+zzWidth              = input(1      , "", minval = 1                             , inline = "ZZ")
+zzStyle              = input("Solid", "", options = ["Dashed", "Dotted", "Solid"], inline = "ZZ")
+
+group_price_levels   = "Price Levels"
+group_time_levels    = "Time Levels"
+
+extendPGrid          = input(false, "Price Grid Lines : Extend  |  Apply Level Colors", inline = "EL", group = group_price_levels)
+pGridColor           = input(false, ""                                              , inline = "EL", group = group_price_levels)
+var lbLeft           = input(true , "Left Labels   |   Right Labels"            , inline = "PL", group = group_price_levels)
+var lbRight          = input(true , ""                                              , inline = "PL", group = group_price_levels)
+
+var tpLabel          = input(true , "Top Labels   |   Bottom Lables"            , inline = "TL", group = group_time_levels )
+var btLabel          = input(true , ""                                              , inline = "TL", group = group_time_levels )
+
+// -Calculations ════════════════════════════════════════════════════════════════════════════════ //
+
+var line lineLast = na
+var int iLast     = 0
+var int iPrev     = 0
+var float pLast   = 0
+var isHighLast    = false // otherwise the last pivot is a low pivot
+
+var iPrevPivot    = 0
+var pPrevPivot    = 0.
+var iLastPivot    = 0
+var pLastPivot    = 0.
+
+
+pivots(src, length, isHigh) =>
+    l2 = length * 2
+    c  = nz(src[length])
+    ok = true
+    
+    for i = 0 to l2
+        if isHigh and src[i] > c
+            ok := false
+
+        if not isHigh and src[i] < c
+            ok := false
+    if ok
+        [bar_index[length], c]
+    else
+        [int(na), float(na)]
+
+[iH, pH] = pivots(high, depth / 2, true )
+[iL, pL] = pivots(low , depth / 2, false)
+
+calc_dev(base_price, price) => 100 * (price - base_price) / price
+
+pivotFound(dev, isHigh, index, price) =>
+    if isHighLast == isHigh and not na(lineLast)
+        // same direction
+        if isHighLast ? price > pLast : price < pLast
+            line.set_xy2(lineLast, index, price)
+            [lineLast, isHighLast]
+        else
+            [line(na), bool(na)]
+    else // reverse the direction (or create the very first line)
+        if abs(dev) > dev_threshold
+            // price move is significant
+            
+            // ---------------------------------------------------------------------------------------- //
+            [zzCol, zzWid, zzSty] = if not ZigZag
+                [#00000000, 1, line.style_dashed]
+            else
+                [zzColor, zzWidth, zzStyle == "Solid" ? line.style_solid : zzStyle == "Dotted" ? line.style_dotted : line.style_dashed]
+            // ---------------------------------------------------------------------------------------- //
+
+            id = line.new(iLast, pLast, index, price, color = zzCol, width = zzWid, style = zzSty)
+            [id, isHigh]
+        else
+            [line(na), bool(na)]
+
+iStartM   = prevPivot ? valuewhen(change(iPrevPivot), iPrevPivot, histPivot - 1) : iLastPivot
+pStartM   = prevPivot ? valuewhen(change(pPrevPivot), pPrevPivot, histPivot - 1) : pLastPivot
+iEndM     = prevPivot ? valuewhen(change(iLastPivot), iLastPivot, histPivot - 1) : line.get_x2(lineLast)
+pEndM     = prevPivot ? valuewhen(change(pLastPivot), pLastPivot, histPivot - 1) : line.get_y2(lineLast)
+
+iPvtDiff  = abs(iStartM - iEndM)
+pPvtDiff  = abs(pStartM - pEndM)
+
+var a_lb  = array.new_label()
+
+a_lb_size = array.size(a_lb)
+if change(time) and a_lb_size > 0
+    for i = 1 to a_lb_size
+        lb = array.shift(a_lb)
+        label.delete(lb)
+
+f_crossing_level(sr, r) =>
+    (r > sr and r < sr[1]) or (r < sr and r > sr[1])
+
+rounded(_x) => round(_x / syminfo.mintick) * syminfo.mintick
+
+f_draw_label(_x1, _y1, _x2, _y2, _c, _lb, _st) =>
+    if _st
+        if lbRight
+            array.push(a_lb, label.new(_x2, _y2, tostring(_lb), xloc.bar_index, yloc.price, #00000000, label.style_label_left , _c, size.normal, tooltip=tostring(rounded(_y1))))
+        if lbLeft
+            array.push(a_lb, label.new(_x1, _y2, tostring(_lb), xloc.bar_index, yloc.price, #00000000, label.style_label_right, _c, size.normal, tooltip=tostring(rounded(_y1))))
+    else
+        if tpLabel
+            array.push(a_lb, label.new(_x1, max(_y1, _y2), tostring(_lb), xloc.bar_index, yloc.price, #00000000, label.style_label_down, _c, size.normal))
+        if btLabel
+            array.push(a_lb, label.new(_x1, min(_y1, _y2), tostring(_lb), xloc.bar_index, yloc.price, #00000000, label.style_label_up  , _c, size.normal))
+
+f_draw_line(_iStart, _pStart, _iEnd, _pEnd, _color, _width, _style, _extend, _level) =>
+    style = _style == "Solid" ? line.style_solid : _style == "Dotted" ? line.style_dotted : line.style_dashed
+
+    var fibfan = line.new(_iStart, _pStart, _iEnd, _pEnd, xloc.bar_index, _extend ? extend.right : extend.none, _color, style, _width)
+    line.set_xy1(fibfan, _iStart, _pStart)
+    line.set_xy2(fibfan, _iEnd  , _pEnd  )
+    
+    if f_crossing_level(close, line.get_price(fibfan, bar_index))
+        alert("AutoFibFan: " + syminfo.ticker + " crossing level " + tostring(_level))
+
+processPriceLevels(show, level, colorL, widthL, styleL) => 
+    iEndY       = iEndM
+    pEndY       = pStartM > pEndM ? pEndM + pPvtDiff * (reverse ? (1 - level) : level) : pEndM - pPvtDiff * (reverse ? (1 - level) : level)
+    
+    if show
+        f_draw_line(iStartM, pStartM, int(round(iEndY)), pEndY, colorL, widthL, styleL, true, level)
+        
+        if show_grid or extendPGrid
+            f_draw_line(iStartM, pEndY  , int(round(iEndY)), pEndY, pGridColor ? colorL : color_grid, width_grid, style_grid, extendPGrid, level)
+
+        f_draw_label(iStartM, pStartM, int(round(iEndY)), pEndY, colorL, level, true)
+
+processTimeLevels(show, level, colorL, widthL, styleL) => 
+    iEndX       = iEndM - iPvtDiff * (reverse ? (1 - level) : level)
+    pEndX       = pEndM
+    
+    if show
+        f_draw_line(iStartM, pStartM, int(round(iEndX)), pEndX, colorL, widthL, styleL, true, level)
+
+        if show_grid
+            f_draw_line(int(round(iEndX)), pStartM  , int(round(iEndX)), pEndX, color_grid, width_grid, style_grid, false, level)
+
+        f_draw_label(int(round(iEndX)), pStartM , int(round(iEndX)), pEndX, colorL, level, false)
+
+if not na(iH)
+    dev          = calc_dev(pLast, pH)
+    [id, isHigh] = pivotFound(dev, true, iH, pH)
+
+    if not na(id)
+        if id != lineLast
+            // ---------------------------------------------------------------------------------------- //
+            iPrevPivot  := line.get_x1(lineLast)
+            pPrevPivot  := line.get_y1(lineLast)
+            iLastPivot  := line.get_x2(lineLast)
+            pLastPivot  := line.get_y2(lineLast)
+            
+            if not ZigZag
+            // ---------------------------------------------------------------------------------------- //
+
+                line.delete(lineLast)
+        
+        lineLast   := id
+        isHighLast := isHigh
+        iPrev      := iLast
+        iLast      := iH
+        pLast      := pH
+else
+    if not na(iL)
+        dev          = calc_dev(pLast, pL)
+        [id, isHigh] = pivotFound(dev, false, iL, pL)
+        
+        if not na(id)
+            if id != lineLast
+                // ---------------------------------------------------------------------------------------- //
+                iPrevPivot  := line.get_x1(lineLast)
+                pPrevPivot  := line.get_y1(lineLast)
+                iLastPivot  := line.get_x2(lineLast)
+                pLastPivot  := line.get_y2(lineLast)
+
+                if not ZigZag
+                // ---------------------------------------------------------------------------------------- //
+
+                    line.delete(lineLast)
+            
+            lineLast   := id
+            isHighLast := isHigh
+            iPrev      := iLast
+            iLast      := iL
+            pLast      := pL
+
+pshow_0      = input(true   , ""                                         , inline = "pLevel_0"    , group = group_price_levels)
+pvalue_0     = input(0.     , "", step = .1                              , inline = "pLevel_0"    , group = group_price_levels)
+pcolor_0     = input(#787b86, ""                                         , inline = "pLevel_0"    , group = group_price_levels)
+pwidth_0     = input(1      , "", minval = 1                             , inline = "pLevel_0"    , group = group_price_levels)
+pstyle_0     = input("Solid", "", options = ["Dashed", "Dotted", "Solid"], inline = "pLevel_0"    , group = group_price_levels)
+processPriceLevels(pshow_0, pvalue_0, pcolor_0, pwidth_0, pstyle_0)
+
+pshow_0_25   = input(true   , ""                                         , inline = "pLevel_0_25" , group = group_price_levels)
+pvalue_0_25  = input(.25    , "", step = .1                              , inline = "pLevel_0_25" , group = group_price_levels)
+pcolor_0_25  = input(#f57c00, ""                                         , inline = "pLevel_0_25" , group = group_price_levels)
+pwidth_0_25  = input(1      , "", minval = 1                             , inline = "pLevel_0_25" , group = group_price_levels)
+pstyle_0_25  = input("Solid", "", options = ["Dashed", "Dotted", "Solid"], inline = "pLevel_0_25" , group = group_price_levels)
+processPriceLevels(pshow_0_25, pvalue_0_25, pcolor_0_25, pwidth_0_25, pstyle_0_25)
+
+pshow_0_382  = input(true   , ""                                         , inline = "pLevel_0_382", group = group_price_levels)
+pvalue_0_382 = input(.382   , "", step = .1                              , inline = "pLevel_0_382", group = group_price_levels)
+pcolor_0_382 = input(#81c784, ""                                         , inline = "pLevel_0_382", group = group_price_levels)
+pwidth_0_382 = input(1      , "", minval = 1                             , inline = "pLevel_0_382", group = group_price_levels)
+pstyle_0_382 = input("Solid", "", options = ["Dashed", "Dotted", "Solid"], inline = "pLevel_0_382", group = group_price_levels)
+processPriceLevels(pshow_0_382, pvalue_0_382, pcolor_0_382, pwidth_0_382, pstyle_0_382)
+
+pshow_0_50   = input(true   , ""                                         , inline = "pLevel_0_50" , group = group_price_levels)
+pvalue_0_50  = input(.5     , "", step = .1                              , inline = "pLevel_0_50" , group = group_price_levels)
+pcolor_0_50  = input(#4caf50, ""                                         , inline = "pLevel_0_50" , group = group_price_levels)
+pwidth_0_50  = input(1      , "", minval = 1                             , inline = "pLevel_0_50" , group = group_price_levels)
+pstyle_0_50  = input("Solid", "", options = ["Dashed", "Dotted", "Solid"], inline = "pLevel_0_50" , group = group_price_levels)
+processPriceLevels(pshow_0_50, pvalue_0_50, pcolor_0_50, pwidth_0_50, pstyle_0_50)
+
+pshow_0_618  = input(true   , ""                                         , inline = "pLevel_0_618", group = group_price_levels)
+pvalue_0_618 = input(.618   , "", step = .1                              , inline = "pLevel_0_618", group = group_price_levels)
+pcolor_0_618 = input(#009688, ""                                         , inline = "pLevel_0_618", group = group_price_levels)
+pwidth_0_618 = input(1      , "", minval = 1                             , inline = "pLevel_0_618", group = group_price_levels)
+pstyle_0_618 = input("Solid", "", options = ["Dashed", "Dotted", "Solid"], inline = "pLevel_0_618", group = group_price_levels)
+processPriceLevels(pshow_0_618, pvalue_0_618, pcolor_0_618, pwidth_0_618, pstyle_0_618)
+
+pshow_0_75   = input(true   , ""                                         , inline = "pLevel_0_75" , group = group_price_levels)
+pvalue_0_75  = input(.75    , "", step = .1                              , inline = "pLevel_0_75" , group = group_price_levels)
+pcolor_0_75  = input(#2196f3, ""                                         , inline = "pLevel_0_75" , group = group_price_levels)
+pwidth_0_75  = input(1      , "", minval = 1                             , inline = "pLevel_0_75" , group = group_price_levels)
+pstyle_0_75  = input("Solid", "", options = ["Dashed", "Dotted", "Solid"], inline = "pLevel_0_75" , group = group_price_levels)
+processPriceLevels(pshow_0_75, pvalue_0_75, pcolor_0_75, pwidth_0_75, pstyle_0_75)
+
+pshow_1      = input(true   , ""                                         , inline = "pLevel_1"    , group = group_price_levels)
+pvalue_1     = input(1.     , "", step = .1                              , inline = "pLevel_1"    , group = group_price_levels)
+pcolor_1     = input(#787b86, ""                                         , inline = "pLevel_1"    , group = group_price_levels)
+pwidth_1     = input(1      , "", minval = 1                             , inline = "pLevel_1"    , group = group_price_levels)
+pstyle_1     = input("Solid", "", options = ["Dashed", "Dotted", "Solid"], inline = "pLevel_1"    , group = group_price_levels)
+processPriceLevels(pshow_1, pvalue_1, pcolor_1, pwidth_1, pstyle_1)
+
+tshow_0      = input(true   , ""                                         , inline = "tLevel_0"    , group = group_time_levels)
+tvalue_0     = input(0.     , "", maxval = 1, step = .1                  , inline = "tLevel_0"    , group = group_time_levels)
+tcolor_0     = input(#787b86, ""                                         , inline = "tLevel_0"    , group = group_time_levels)
+twidth_0     = input(1      , "", minval = 1                             , inline = "tLevel_0"    , group = group_time_levels)
+tstyle_0     = input("Solid", "", options = ["Dashed", "Dotted", "Solid"], inline = "tLevel_0"    , group = group_time_levels)
+processTimeLevels(tshow_0, tvalue_0, tcolor_0, twidth_0, tstyle_0)
+
+tshow_0_25   = input(true   , ""                                         , inline = "tLevel_0_25" , group = group_time_levels)
+tvalue_0_25  = input(.25    , "", maxval = 1, step = .1                  , inline = "tLevel_0_25" , group = group_time_levels)
+tcolor_0_25  = input(#f57c00, ""                                         , inline = "tLevel_0_25" , group = group_time_levels)
+twidth_0_25  = input(1      , "", minval = 1                             , inline = "tLevel_0_25" , group = group_time_levels)
+tstyle_0_25  = input("Solid", "", options = ["Dashed", "Dotted", "Solid"], inline = "tLevel_0_25" , group = group_time_levels)
+processTimeLevels(tshow_0_25, tvalue_0_25, tcolor_0_25, twidth_0_25, tstyle_0_25)
+
+tshow_0_382  = input(true   , ""                                         , inline = "tLevel_0_382", group = group_time_levels)
+tvalue_0_382 = input(.382   , "", maxval = 1, step = .1                  , inline = "tLevel_0_382", group = group_time_levels)
+tcolor_0_382 = input(#81c784, ""                                         , inline = "tLevel_0_382", group = group_time_levels)
+twidth_0_382 = input(1      , "", minval = 1                             , inline = "tLevel_0_382", group = group_time_levels)
+tstyle_0_382 = input("Solid", "", options = ["Dashed", "Dotted", "Solid"], inline = "tLevel_0_382", group = group_time_levels)
+processTimeLevels(tshow_0_382, tvalue_0_382, tcolor_0_382, twidth_0_382, tstyle_0_382)
+
+tshow_0_50   = input(true   , ""                                         , inline = "tLevel_0_50" , group = group_time_levels)
+tvalue_0_50  = input(.5     , "", maxval = 1, step = .1                  , inline = "tLevel_0_50" , group = group_time_levels)
+tcolor_0_50  = input(#4caf50, ""                                         , inline = "tLevel_0_50" , group = group_time_levels)
+twidth_0_50  = input(1      , "", minval = 1                             , inline = "tLevel_0_50" , group = group_time_levels)
+tstyle_0_50  = input("Solid", "", options = ["Dashed", "Dotted", "Solid"], inline = "tLevel_0_50" , group = group_time_levels)
+processTimeLevels(tshow_0_50, tvalue_0_50, tcolor_0_50, twidth_0_50, tstyle_0_50)
+
+tshow_0_618  = input(true   , ""                                         , inline = "tLevel_0_618", group = group_time_levels)
+tvalue_0_618 = input(.618   , "", maxval = 1, step = .1                  , inline = "tLevel_0_618", group = group_time_levels)
+tcolor_0_618 = input(#009688, ""                                         , inline = "tLevel_0_618", group = group_time_levels)
+twidth_0_618 = input(1      , "", minval = 1                             , inline = "tLevel_0_618", group = group_time_levels)
+tstyle_0_618 = input("Solid", "", options = ["Dashed", "Dotted", "Solid"], inline = "tLevel_0_618", group = group_time_levels)
+processTimeLevels(tshow_0_618, tvalue_0_618, tcolor_0_618, twidth_0_618, tstyle_0_618)
+
+tshow_0_75   = input(true   , ""                                         , inline = "tLevel_0_75" , group = group_time_levels)
+tvalue_0_75  = input(.75    , "", maxval = 1, step = .1                  , inline = "tLevel_0_75" , group = group_time_levels)
+tcolor_0_75  = input(#2196f3, ""                                         , inline = "tLevel_0_75" , group = group_time_levels)
+twidth_0_75  = input(1      , "", minval = 1                             , inline = "tLevel_0_75" , group = group_time_levels)
+tstyle_0_75  = input("Solid", "", options = ["Dashed", "Dotted", "Solid"], inline = "tLevel_0_75" , group = group_time_levels)
+processTimeLevels(tshow_0_75, tvalue_0_75, tcolor_0_75, twidth_0_75, tstyle_0_75)
+
+tshow_1      = input(true   , ""                                         , inline = "tLevel_1"    , group = group_time_levels)
+tvalue_1     = input(1.     , "", maxval = 1, step = .1                  , inline = "tLevel_1"    , group = group_time_levels)
+tcolor_1     = input(#787b86, ""                                         , inline = "tLevel_1"    , group = group_time_levels)
+twidth_1     = input(1      , "", minval = 1                             , inline = "tLevel_1"    , group = group_time_levels)
+tstyle_1     = input("Solid", "", options = ["Dashed", "Dotted", "Solid"], inline = "tLevel_1"    , group = group_time_levels)
+processTimeLevels(tshow_1, tvalue_1, tcolor_1, twidth_1, tstyle_1)
+

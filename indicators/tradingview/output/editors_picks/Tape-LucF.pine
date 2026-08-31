@@ -1,0 +1,138 @@
+//@version=4
+//@author=LucF
+
+// Tape [LucF]
+//  v1.0, 2021.05.02 12:58 — LucF
+
+// Prints an ersatz of the order book's "tape" section.
+//   Shows time, price and volume of each new update to the chart's feed. Also shows the average price of all the updates as a line.
+
+// This code was written using:
+//  • The PineCoders Coding Conventions for Pine: http://www.pinecoders.com/coding_conventions/
+//  • Code inspired by the PineCoders publication on `varip`: https://www.tradingview.com/script/ppQxBISk-Using-varip-variables-PineCoders/
+
+// This indicator's page on TV: 
+
+study("Tape [LucF]", "Tape", true)
+
+
+int   i_lines   = input(40,         "Lines", minval = 1) + 1
+color i_c_text  = input(color.gray, "Text color")
+bool  i_showAvg = input(true,       "Show average price")
+
+
+// ————— Function producing a string format usable with `tostring()` to restrict precision to ticks. Note that `tostring()` will also round the value.
+f_tickFormat() =>
+    string _s = tostring(syminfo.mintick)
+    _s := str.replace_all(_s, "25", "00")
+    _s := str.replace_all(_s, "5",  "0")
+    _s := str.replace_all(_s, "1",  "0")
+
+// ————— Function returning the average of `close` for all realtime updates.
+f_avgCloses() =>
+    // Declare an array that will hold successive `close` values across realtime updates.
+    varip float[] closes = array.new_float(0)
+    if barstate.isrealtime
+        if barstate.isnew
+            // New realtime bar or first realtime update; clear the array from the value(s) gathered during the previous bar.
+            array.clear(closes)
+        // Save the current `close` on each historical bar or realtime update.
+        array.push(closes, close)
+    float _return = array.avg(closes)
+
+f_printTape(_lines, _c_text, _tickFormat) =>
+    // int    _lines     : number of lines in tape (not counting header and deltas).
+    // color  _c_text    : color of text.
+    // string _tickFormat: format string for price.
+    
+    // Relative position of price. Will be used to position tape vertically.
+    float pricePosition = percentrank(open, 200)[1]
+    
+    if barstate.isrealtime
+        // One array per text column, handled as a queue. Element 0 is the first line. 
+        // Bottom lines are added at the end of the array, old ones removed from its beginning.
+        varip string[] _column0 = array.new_string(_lines, "")
+        varip string[] _column1 = array.new_string(_lines, "")
+        varip string[] _column2 = array.new_string(_lines, "")
+        varip float _lastPrice   = na
+        varip float _lastVolume  = 0.
+        varip float _deltaVolume = 0.
+        var int _digitsInPriceIntegerPart    = ceil(max(1, log10(int(close))))
+        var int _digitsInPriceFractionalPart = str.length(_tickFormat) - 2
+        var string _COLUMN0_PADDING = "  "
+        var string _COLUMN1_PADDING = _COLUMN0_PADDING + "         "
+        var string _COLUMN2_PADDING = _COLUMN0_PADDING + _COLUMN1_PADDING + array.join(array.new_string(_digitsInPriceIntegerPart + _digitsInPriceFractionalPart + 5, " "))
+        var label _label0 = label.new(bar_index, open, "", color = color(na), style = label.style_label_left, textcolor = _c_text, textalign = text.align_left)
+        var label _label1 = label.new(bar_index, open, "", color = color(na), style = label.style_label_left, textcolor = _c_text, textalign = text.align_left)
+        var label _label2 = label.new(bar_index, open, "", color = color(na), style = label.style_label_left, textcolor = _c_text, textalign = text.align_left)
+        
+        if barstate.isnew or na(_lastPrice)
+            // New realtime bar or first realtime update; reset data.
+            _lastPrice   := open
+            _lastVolume  := 0.
+            _deltaVolume := 0.
+            for _i = 0 to _lines - 1
+                array.set(_column0, _i, "")
+                array.set(_column1, _i, "")
+                array.set(_column2, _i, "")
+
+        // Add line for new update at the bottom and remove one from the top.
+        float _direction = sign(close - _lastPrice)
+        float _newVolume = volume - _lastVolume
+        _deltaVolume := _deltaVolume + (_newVolume * _direction)
+        array.push(_column0, _COLUMN0_PADDING + str.format("{0, number,00:}{1, number,00:}{2, number,00}", hour(timenow), minute(timenow), second(timenow), "00"))
+        array.push(_column1, _COLUMN1_PADDING + tostring(close, _tickFormat) + (na(_lastPrice) ? "" : _direction == 1 ? "＋" : _direction == -1 ? "－" : ""))
+        array.push(_column2, _COLUMN2_PADDING + tostring(_newVolume))
+        array.shift(_column0)
+        array.shift(_column1)
+        array.shift(_column2)
+        // Replace first line with column headers.
+        array.set(_column0, 0, _COLUMN0_PADDING + "TIME")
+        array.set(_column1, 0, _COLUMN1_PADDING + "PRICE")
+        array.set(_column2, 0, _COLUMN2_PADDING + "VOLUME")
+        // Append deltas at the very bottom. We'll remove them after label display is updated.
+        array.push(_column0, "\n" + _COLUMN0_PADDING + "DELTAS")
+        array.push(_column1, "\n")
+        array.push(_column2, "\n")
+        float _secondsElapsed = timeframe.isintraday ? (timenow - time) / 1000 : 0
+        float _hours   = floor(_secondsElapsed / (60 * 60))
+        float _minutes = floor((_secondsElapsed % (60 * 60)) / 60)
+        float _seconds = _secondsElapsed % 60
+        array.push(_column0, _COLUMN0_PADDING + str.format("{0, number,00:}{1, number,00:}{2, number,00}", _hours, _minutes, _seconds))
+        array.push(_column1, _COLUMN1_PADDING + tostring(abs(close - open), _tickFormat) + (na(_lastPrice) ? "" : close > open ? "＋" : close < open ? "－" : ""))
+        array.push(_column2, _COLUMN2_PADDING + tostring(_deltaVolume))
+        // Build each column and update label with new text.
+        label.set_xy(_label0, bar_index, open)
+        label.set_xy(_label1, bar_index, open)
+        label.set_xy(_label2, bar_index, open)
+        label.set_text(_label0, array.join(_column0, "\n"))
+        label.set_text(_label1, array.join(_column1, "\n"))
+        label.set_text(_label2, array.join(_column2, "\n"))
+        // Place label at optimal height using position of price in relation to its recent history.
+        string labelStyle = pricePosition > 70 ? label.style_label_upper_left : pricePosition < 30 ? label.style_label_lower_left : label.style_label_left
+        label.set_style(_label0, labelStyle)
+        label.set_style(_label1, labelStyle)
+        label.set_style(_label2, labelStyle)
+        // Remove deltas.
+        array.pop(_column0)
+        array.pop(_column0)
+        array.pop(_column1)
+        array.pop(_column1)
+        array.pop(_column2)
+        array.pop(_column2)
+        // Save current price and volume for comparison on next update.
+        _lastPrice   := close
+        _lastVolume  := volume
+
+
+var string tickFormat = f_tickFormat()
+f_printTape(i_lines, i_c_text, tickFormat)
+
+// Show average price line.
+float avgCloses   = f_avgCloses()
+color c_avgCloses = close > avgCloses ? color.lime : close < avgCloses ? color.fuchsia : color.gray
+var line lineAvgCloses = line.new(na, na, na, na, width = 1)
+if i_showAvg and barstate.isrealtime
+    line.set_xy1(lineAvgCloses, bar_index - 1, avgCloses)
+    line.set_xy2(lineAvgCloses, bar_index, avgCloses)
+    line.set_color(lineAvgCloses, c_avgCloses)

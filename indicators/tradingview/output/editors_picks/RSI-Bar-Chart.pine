@@ -1,0 +1,209 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © fikira
+//@version=4
+//    ≠ ≈ ◊ ~ ∞ ‡ ∂ ƒ ¬ π º † • ∏ ª Ω ∑ ∆ · | \ ı ∫ √ 
+// ᵃᵇᶜᵈᵉᶠᵍʰⁱᶦʲᵏˡᵐⁿᵒᵖᵠʳˢᵗᵘᵛʷˣʸᶻ ¹²³⁴⁵⁶⁷⁸⁹⁰ ⁻
+
+study("RSI Bar Chart", overlay=false)
+
+src1 = input(close, "", input.source    , group="RSI (source, length, TF)", inline="RSI 1")
+len1 = input(7    , "",                   group="RSI (source, length, TF)", inline="RSI 1")
+tf1  = input(""   , "", input.resolution, group="RSI (source, length, TF)", inline="RSI 1")
+
+src2 = input(close, "", input.source    , group="RSI (source, length, TF)", inline="RSI 2")
+len2 = input(14   , "",                   group="RSI (source, length, TF)", inline="RSI 2")
+tf2  = input(""   , "", input.resolution, group="RSI (source, length, TF)", inline="RSI 2")
+
+src3 = input(close, "", input.source    , group="RSI (source, length, TF)", inline="RSI 3")
+len3 = input(20   , "",                   group="RSI (source, length, TF)", inline="RSI 3")
+tf3  = input(""   , "", input.resolution, group="RSI (source, length, TF)", inline="RSI 3")
+
+src4 = input(close, "", input.source    , group="RSI (source, length, TF)", inline="RSI 4")
+len4 = input(14   , "",                   group="RSI (source, length, TF)", inline="RSI 4")
+tf4  = input("D"  , "", input.resolution, group="RSI (source, length, TF)", inline="RSI 4")
+
+src5 = input(close, "", input.source    , group="RSI (source, length, TF)", inline="RSI 5")
+len5 = input(14   , "",                   group="RSI (source, length, TF)", inline="RSI 5")
+tf5  = input("W"  , "", input.resolution, group="RSI (source, length, TF)", inline="RSI 5")
+
+rsi1_ = rsi(src1, len1), rsi2_ = rsi(src2, len2), rsi3_ = rsi(src3, len3)
+rsi4_ = rsi(src4, len4), rsi5_ = rsi(src5, len5)
+
+rsi1  = barstate.islast ? security(syminfo.tickerid, tf1, rsi1_, lookahead = barmerge.lookahead_on) : na
+rsi2  = barstate.islast ? security(syminfo.tickerid, tf2, rsi2_, lookahead = barmerge.lookahead_on) : na
+rsi3  = barstate.islast ? security(syminfo.tickerid, tf3, rsi3_, lookahead = barmerge.lookahead_on) : na
+rsi4  = barstate.islast ? security(syminfo.tickerid, tf4, rsi4_, lookahead = barmerge.lookahead_on) : na
+rsi5  = barstate.islast ? security(syminfo.tickerid, tf5, rsi5_, lookahead = barmerge.lookahead_on) : na
+
+buy_ = input(30                              , title="limit buy"            , group="    ———~~~~~~~~~~~~~~~~~~~~~~~~~~~~———")
+sel_ = input(70                              , title="limit sell"           , group="    ———~~~~~~~~~~~~~~~~~~~~~~~~~~~~———")
+
+size = input(size.tiny                       , title="Label Size"           , group="Labels"         ,                               
+ options=[size.tiny, size.small, size.normal, size.large, size.auto]                                                        ) 
+lb   = input(1                               , title="offset labels (right)", group="Labels"                                )
+
+plot   = input("line"                        , title="Type RSI line"        , group="RSI line"       , 
+ options=["line", "arrow"]                                                                                                  )
+w      = input(2                             , title="RSI linewidth"        , group="RSI line"                              )
+
+colS   = input(color.red   , type=input.color, title=""                     , group="rsi line colors", inline="col1"        )
+col50H = input(color.green , type=input.color, title=" < SELL "             , group="rsi line colors", inline="col1"        )
+col50L = input(color.orange, type=input.color, title="< 50 >"               , group="rsi line colors", inline="col1"        )
+colB   = input(color.lime  , type=input.color, title=" BUY > "              , group="rsi line colors", inline="col1"        )
+
+left   = input(color.new(color.red  , 60)    , title=""                     , group="bar colors"     , inline="bar colors"  )
+middle = input(color.new(color.white, 80)    , title=""                     , group="bar colors"     , inline="bar colors"  )
+right  = input(color.new(color.lime , 60)    , title=""                     , group="bar colors"     , inline="bar colors"  )
+
+max  = input(20, minval=10, step=10          , title=""                     , group="size of indicator"                     )
+
+div  = 100  / max
+buy  = buy_ / div
+sel  = sel_ / div
+mid  = max  / 2
+
+// functions
+
+f_brst(index) =>
+    barstate.islast ? bar_index[index] : na
+ 
+bi0  = f_brst(0), bi5 = f_brst(buy), bi10 = f_brst(mid), bi15 = f_brst(sel), bi20 = f_brst(max) 
+
+f_plot(rsi) =>
+    bir  = rsi > 50 ? mid + round((rsi - 50) / div) : round(rsi / div)
+    
+f_txt(rsi) =>
+    bto  = rsi > 50 ? bi10 + 1 : bi10 - 1
+
+f_arrow(brsi) =>
+    arrow = brsi > mid ? line.style_arrow_right : line.style_arrow_left
+
+f_col(rsi) =>
+    col  = rsi >= sel_ ? colS : rsi > 50 ? col50H : rsi < 50 ? col50L : colB
+ 
+barstateIsReallyLast = barstate.isrealtime and not barstate.isconfirmed
+// —————————— PineCoders MTF Selection Framework functions
+f_resInMinutes() => 
+    _resInMinutes = timeframe.multiplier * 
+     (
+     timeframe.isseconds ? 1. / 60. : 
+     timeframe.isminutes ? 1.       : 
+     timeframe.isdaily   ? 1440.    : 
+     timeframe.isweekly  ? 10080.   : 
+     timeframe.ismonthly ? 43800.   : na
+     )
+
+f_htfLabel(_txt, _y, _color, _offsetLabels) => 
+    _t = int(time + (f_resInMinutes() * _offsetLabels * 60000))
+    var _lbl = label.new(_t, _y, _txt, xloc.bar_time, yloc.price, #00000000, label.style_none, color.gray, size)
+    if barstateIsReallyLast
+        label.set_xy(_lbl, _t, _y), label.set_text(_lbl, _txt), label.set_textcolor(_lbl, _color) 
+
+
+bir1  = f_plot(rsi1), bir2  = f_plot(rsi2), bir3  = f_plot(rsi3), bir4  = f_plot(rsi4), bir5  = f_plot(rsi5)
+bto1  = f_txt(rsi1) , bto2  = f_txt(rsi2) , bto3  = f_txt(rsi3) , bto4  = f_txt(rsi4) , bto5  = f_txt(rsi5)
+brsi1 = f_brst(bir1), brsi2 = f_brst(bir2), brsi3 = f_brst(bir3), brsi4 = f_brst(bir4), brsi5 = f_brst(bir5)
+col1  = f_col(rsi1) , col2  = f_col(rsi2) , col3  = f_col(rsi3) , col4  = f_col(rsi4) , col5  = f_col(rsi5)
+
+linar1 = plot == "line" ? line.style_solid : f_arrow(brsi1)
+linar2 = plot == "line" ? line.style_solid : f_arrow(brsi2)
+linar3 = plot == "line" ? line.style_solid : f_arrow(brsi3)
+linar4 = plot == "line" ? line.style_solid : f_arrow(brsi4)
+linar5 = plot == "line" ? line.style_solid : f_arrow(brsi5)
+
+_0  =-0.25  // vertical line - bottom
+_4  = 4.25  // vertical line - top
+
+y_  =-1     // lower text (50,...) 
+
+
+y1t = 3.5   // text right (RSI 1 + length)
+y1  = 4     // RSI 1 line
+
+y2t = 2.5   // text right (RSI 2 + length)
+y2  = 3     // RSI 2 line
+
+y3t = 1.5   // text right (RSI 3 + length)
+y3  = 2     // RSI 3 line
+
+y4t = 0.5   // text right (RSI 4 + length)
+y4  = 1     // RSI 4 line
+
+y5t =-0.5   // text right (RSI 5 + length)
+y5  = 0     // RSI 5 line
+
+
+line.new(x1=bi0 , y1=_0, x2=bi0  , y2=_4, color=color.new(color.white, 30), width=1)
+line.new(x1=bi5 , y1=_0, x2=bi5  , y2=_4, color=color.new(color.lime , 30), width=1)
+line.new(x1=bi10, y1=_0, x2=bi10 , y2=_4, color=color.new(color.white, 30), width=1)
+line.new(x1=bi15, y1=_0, x2=bi15 , y2=_4, color=color.new(color.red  , 30), width=1)
+line.new(x1=bi20, y1=_0, x2=bi20 , y2=_4, color=color.new(color.white, 30), width=1)
+
+// RSI 1
+line.new(x1=bi10, y1=y1, x2=brsi1, y2=y1, color=col1  , style=linar1, width=w)
+
+line.new(x1=bi0 , y1=y1, x2=bi5  , y2=y1, color=right , width=6)
+line.new(x1=bi5 , y1=y1, x2=bi10 , y2=y1, color=middle, width=6)
+line.new(x1=bi10, y1=y1, x2=bi15 , y2=y1, color=middle, width=6)
+line.new(x1=bi15, y1=y1, x2=bi20 , y2=y1, color=left  , width=6)
+
+label.new(x=bto1, y=y1t, text= tostring(round(rsi1 * 10) / 10), style=label.style_none, 
+ textcolor=col1, size=size.tiny, textalign=text.align_center)
+f_htfLabel("RSI 1 " + " (" + tostring(len1) + ") " + tf1, y1t, col1, lb)
+
+// RSI 2
+line.new(x1=bi10, y1=y2, x2=brsi2, y2=y2, color=col2  , style=linar2, width=w)
+
+line.new(x1=bi0 , y1=y2, x2=bi5  , y2=y2, color=right , width=6)
+line.new(x1=bi5 , y1=y2, x2=bi10 , y2=y2, color=middle, width=6)
+line.new(x1=bi10, y1=y2, x2=bi15 , y2=y2, color=middle, width=6)
+line.new(x1=bi15, y1=y2, x2=bi20 , y2=y2, color=left  , width=6)
+
+label.new(x=bto2, y=y2t, text= tostring(round(rsi2 * 10) / 10), style=label.style_none, 
+ textcolor=col2, size=size.tiny, textalign=text.align_center)
+f_htfLabel("RSI 2 " + " (" + tostring(len2) + ") " + tf2, y2t, col2, lb)
+
+// RSI 3
+line.new(x1=bi10, y1=y3, x2=brsi3, y2=y3, color=col3  , style=linar3, width=w)
+
+line.new(x1=bi0 , y1=y3, x2=bi5  , y2=y3, color=right , width=6)
+line.new(x1=bi5 , y1=y3, x2=bi10 , y2=y3, color=middle, width=6)
+line.new(x1=bi10, y1=y3, x2=bi15 , y2=y3, color=middle, width=6)
+line.new(x1=bi15, y1=y3, x2=bi20 , y2=y3, color=left  , width=6)
+
+label.new(x=bto3, y=y3t, text= tostring(round(rsi3 * 10) / 10), style=label.style_none, 
+ textcolor=col3, size=size.tiny, textalign=text.align_center)
+f_htfLabel("RSI 3 " + " (" + tostring(len3) + ") " + tf3, y3t, col3, lb)
+
+// RSI 4
+line.new(x1=bi10, y1=y4, x2=brsi4, y2=y4, color=col4  , style=linar4, width=w)
+
+line.new(x1=bi0 , y1=y4, x2=bi5  , y2=y4, color=right , width=6)
+line.new(x1=bi5 , y1=y4, x2=bi10 , y2=y4, color=middle, width=6)
+line.new(x1=bi10, y1=y4, x2=bi15 , y2=y4, color=middle, width=6)
+line.new(x1=bi15, y1=y4, x2=bi20 , y2=y4, color=left  , width=6)
+
+label.new(x=bto4, y=y4t, text= tostring(round(rsi4 * 10) / 10), style=label.style_none, 
+ textcolor=col4, size=size.tiny, textalign=text.align_center)
+f_htfLabel("RSI 4 " + " (" + tostring(len4) + ") " + tf4, y4t, col4, lb)
+
+// RSI 5
+line.new(x1=bi10, y1=y5, x2=brsi5, y2=y5, color=col5  , style=linar5, width=w)
+
+line.new(x1=bi0 , y1=y5, x2=bi5  , y2=y5, color=right , width=6)
+line.new(x1=bi5 , y1=y5, x2=bi10 , y2=y5, color=middle, width=6)
+line.new(x1=bi10, y1=y5, x2=bi15 , y2=y5, color=middle, width=6)
+line.new(x1=bi15, y1=y5, x2=bi20 , y2=y5, color=left  , width=6)
+
+label.new(x=bto5, y=y5t, text= tostring(round(rsi5 * 10) / 10), style=label.style_none, 
+ textcolor=col5, size=size.tiny, textalign=text.align_center)
+f_htfLabel("RSI 5 " + " (" + tostring(len5) + ") " + tf5, y5t, col5, lb)
+
+// text below
+label.new(x=bi0 , y=y_, text="0"           , style=label.style_none, textcolor=color.lime , size=size.tiny, textalign=text.align_center)
+label.new(x=bi5 , y=y_, text=tostring(buy_), style=label.style_none, textcolor=color.lime , size=size.tiny, textalign=text.align_center)
+label.new(x=bi10, y=y_, text="50"          , style=label.style_none, textcolor=color.white, size=size.tiny, textalign=text.align_center)
+label.new(x=bi15, y=y_, text=tostring(sel_), style=label.style_none, textcolor=color.red  , size=size.tiny, textalign=text.align_center)
+label.new(x=bi20, y=y_, text="100"         , style=label.style_none, textcolor=color.red  , size=size.tiny, textalign=text.align_center)
+
+

@@ -1,0 +1,23 @@
+//@version=2
+study(title="Multiple Moving Averages", shorttitle="MMA", overlay=true)
+
+// === INPUTS ===
+src = input(close)
+
+sma1 = input(50,title='MA-1')
+sma2 = input(200,title='MA-2')
+ema1 = input(9,title='EMA-1')
+ema2 = input(20,title='EMA-2')
+
+psma1 = sma(src, sma1)
+psma2 = sma(src, sma2)
+pema1 = ema(src, ema1)
+pema2 = ema(src, ema2)
+
+//plot moving averages
+
+plot(psma1,title='MA-1',color=green)
+plot(psma2,title='MA-2',color=blue)
+plot(pema1,title='EMA-1',color=red)
+plot(pema2,title='EMA-2',color=orange)
+

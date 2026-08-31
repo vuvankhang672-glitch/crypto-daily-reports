@@ -1,0 +1,71 @@
+//@version=3
+
+study(title="TRIX Histogram R1-12 by JustUncleL", shorttitle="TRIXHIS R1")
+
+//  Author: JustUncleL
+//  Revision: R1-12
+//
+//  Description:
+//    This study is an implementation of the Standard TRIX indicator, shown
+//    in coloured histogram format by default, with optional Bar colouring of TRIX zero
+//    cross overs. Other options include showing TRIX as a linegraph instead of histogram
+//    and optional TRIX signal line with difference histogram.
+//   
+//
+//  References:
+//  - http://forex-indicators.net/momentum-indicators/trix
+//  - "TRIX MA" by munkeefonix
+//
+
+// --- INPUTS ---
+//
+length    = input(12, minval=1, title="TRIX length")
+signallen = input(4,  minval=1, title="Signal Length")
+showZeroX = input(true,  title="Show Coloured Bars on TRIX zero cross")
+showSignal= input(false, title="Show Signal line")
+showLine  = input(false, title="Show TRIX as Line instead of Histogram")
+//
+// --- /INPUTS ---
+
+// --- CONSTANTS ---
+//
+blue100  = #0000FFFF
+aqua100  = #00FFFFFF
+scaleup  = 2
+//
+// --- /CONSTANTS
+
+// --- FUNCTIONS ---
+//
+// Triple EMA function
+tema(a, b)=>ema(ema(ema(a, b), b), b)
+
+// TRIX function
+trix(a, b)=>
+    t = tema(a,b)
+    10000* ((t-t[1]) / t[1])
+
+// --- /FUNCTIONS ---
+
+// --- SERIES ---
+//
+TRIX    = trix(close,length)
+TRIXsig = ema(TRIX,signallen)
+TRIXdiff= (TRIX - TRIXsig) * scaleup
+//
+// --- /SERIES ---
+
+// --- PLOTTING
+//
+hline(0, title="Zero")
+plot(showLine?na:TRIX, title="TRIX Histogram", color = TRIX>=0 ? rising(TRIX,3)?lime:green : falling(TRIX,3)?maroon:red, style=histogram, linewidth=4, transp=10)
+plot(showLine?TRIX:na, title="TRIX Line", color = TRIX>=0 ? lime :red, style=line, linewidth=2, transp=10)
+plot(showSignal?TRIXsig:na, title="TRIX Signal", color = orange, style=circles, join=true, linewidth=2, transp=10)
+plot(showSignal?TRIXdiff:na, title="TRIX Diff", color = gray, style=area, linewidth=1, transp=70)
+
+bclr = crossover(TRIX,0)? aqua100 : crossunder(TRIX,0)? blue100: na
+barcolor(showZeroX?bclr:na,title="TRIX Zero X Bar")
+
+// --- /PLOTTING ---
+
+// eof

@@ -1,0 +1,23 @@
+//@version=4
+study("Accurate Swing Trading System",overlay=true)
+
+no=input(3,title="Swing")
+Barcolor=input(true,title="Barcolor")
+Bgcolor=input(true,title="Bgcolor")
+
+res=highest(high,no)
+sup=lowest(low,no)
+avd=iff(close>res[1],1,iff(close<sup[1],-1,0))
+avn=valuewhen(avd!=0,avd,1)
+tsl=iff(avn==1,sup,res)
+
+Buy=close>tsl and close[1]<tsl[1]
+Sell=tsl>close and tsl[1]<close[1]
+
+plotshape(Buy,title="Buy", color=color.green, style=shape.arrowup,location=location.belowbar, text="Buy")
+plotshape(Sell,title="Sell", color=color.red, style=shape.arrowdown,text="Sell")
+
+colr = close>=tsl ? color.green : close<=tsl ? color.red : na
+plot(tsl, color=colr, linewidth=3, title="TSL")
+barcolor(Barcolor ? colr : na)
+bgcolor(Bgcolor ? colr :na)

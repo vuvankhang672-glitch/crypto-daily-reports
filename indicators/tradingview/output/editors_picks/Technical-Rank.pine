@@ -1,0 +1,75 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © LonesomeTheBlue
+
+//@version=4
+study("Technical Rank")
+sym1 = input(defval = "NASDAQ:MSFT", title = "Symbol 1", type = input.string)
+sym2 = input(defval = "NASDAQ:AAPL", title = "Symbol 2", type = input.string)
+sym3 = input(defval = "NASDAQ:AMZN", title = "Symbol 3", type = input.string)
+sym4 = input(defval = "NASDAQ:GOOGL", title = "Symbol 4", type = input.string)
+sym5 = input(defval = "NASDAQ:FB", title = "Symbol 5", type = input.string)
+sym6 = input(defval = "NASDAQ:INTC", title = "Symbol 6", type = input.string)
+sym7 = input(defval = "NASDAQ:CSCO", title = "Symbol 7", type = input.string)
+sym8 = input(defval = "NASDAQ:CMCSA", title = "Symbol 8", type = input.string)
+sym9 = input(defval = "NASDAQ:PEP", title = "Symbol 9", type = input.string)
+sym10= input(defval = "NASDAQ:ADBE", title = "Symbol 10", type = input.string)
+labcol = input(defval = color.yellow, title = "Label Color", type = input.color)
+txtcol = input(defval = color.black, title = "Text Color", type = input.color)
+
+Technical_Rank(clsval)=>
+    ma200 = sma(clsval, 200)
+    ma50  = sma(clsval, 50)
+    longtermma = 0.30 * 100 * (clsval - ma200) / ma200
+    longtermroc = 0.30 * roc(clsval, 125)
+    
+    midtermma = 0.15 * 100 * (clsval - ma50) / ma50
+    midtermroc = 0.15  * roc(clsval, 20)
+    
+    ma12 = ema(clsval, 12)
+    ma26 = ema(clsval, 26)
+    ppo = 100 * (ma12 - ma26) / ma26
+    sig = ema(ppo, 9)
+    ppoHist = ppo - sig
+    
+    slope = (ppoHist - ppoHist[8]) / 3
+    stPpo = .05 * 100 * slope
+    
+    stRsi = .05 * rsi(clsval, 14)
+    trank = longtermma + longtermroc + midtermma + midtermroc + stPpo + stRsi
+    trank := trank < 0 ? 0 : trank > 100 ? 100 : trank
+
+get_sym(x)=>
+    ret = x == 1 ? sym1 : x == 2 ? sym2 : x == 3 ? sym3 : x == 4 ? sym4 : x == 5 ? sym5 : x == 6 ? sym6 : x == 7 ? sym7 : x == 8 ? sym8 : x == 9 ? sym9 : sym10
+
+// assign
+var trlist = array.new_float(20, 0) // 10 x 2 matrix
+array.set(trlist,  0,  1), array.set(trlist, 1, Technical_Rank(security(sym1, timeframe.period, close)))
+array.set(trlist,  2,  2), array.set(trlist, 3, Technical_Rank(security(sym2, timeframe.period, close)))
+array.set(trlist,  4,  3), array.set(trlist, 5, Technical_Rank(security(sym3, timeframe.period, close)))
+array.set(trlist,  6,  4), array.set(trlist, 7, Technical_Rank(security(sym4, timeframe.period, close)))
+array.set(trlist,  8,  5), array.set(trlist, 9, Technical_Rank(security(sym5, timeframe.period, close)))
+array.set(trlist, 10,  6), array.set(trlist,11, Technical_Rank(security(sym6, timeframe.period, close)))
+array.set(trlist, 12,  7), array.set(trlist,13, Technical_Rank(security(sym7, timeframe.period, close)))
+array.set(trlist, 14,  8), array.set(trlist,15, Technical_Rank(security(sym8, timeframe.period, close)))
+array.set(trlist, 16,  9), array.set(trlist,17, Technical_Rank(security(sym9, timeframe.period, close)))
+array.set(trlist, 18, 10), array.set(trlist,19, Technical_Rank(security(sym10,timeframe.period, close)))
+
+// sort
+for x = 0 to 8
+    for y = x + 1 to 9
+        if array.get(trlist, y * 2 + 1) > array.get(trlist, x * 2 + 1)
+            float tmp = array.get(trlist, y * 2)
+            array.set(trlist, y * 2, array.get(trlist, x * 2))
+            array.set(trlist, x * 2, tmp)
+            tmp := array.get(trlist, y * 2 + 1)
+            array.set(trlist, y * 2 + 1, array.get(trlist, x * 2 + 1))
+            array.set(trlist, x * 2 + 1, tmp)
+
+// show
+trtext = "---------- TECHNICAL RANK ----------\n\n"
+for x = 0 to 9
+    trtext := trtext + tostring(x + 1) + ". " + get_sym(array.get(trlist, x * 2)) + " : " + tostring(array.get(trlist, x * 2 + 1), '#.###') + "\n"
+
+var label lab = na
+label.delete(lab)
+lab := label.new(bar_index - 50, 0, text = trtext, textalign = text.align_left, style = label.style_label_left, color = labcol, textcolor = txtcol)

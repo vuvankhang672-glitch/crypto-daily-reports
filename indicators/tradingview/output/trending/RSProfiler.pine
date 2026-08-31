@@ -1,0 +1,127 @@
+//@version=4
+//  |{-------------------------------------------------------------------------||
+//  ||  author: RicardoSantos
+//  ||-------------------------------------------------------------------------||
+//  ||  description:
+//  ||      • Show the price and volume occurance levels for a determined price range.
+//  ||      • Tags: profiler, range, volume, levels
+//  ||---}---------------------------------------------------------------------||
+//  |{-------------------------------------------------------------------------||
+study(
+	 title = "[RS]Profiler",
+	 shorttitle = "P",
+	 overlay = true
+	 )
+//  ||---}---------------------------------------------------------------------||
+
+window = input(defval=100, title="Window period to pool values:", type=input.integer, minval=0)
+h = highest(window)
+l = lowest(window)
+r = h - l
+
+//	||	Function to check occurances within length period.
+f_check_range(_src, _l, _h, _r, _length, _percent_of_range, _error)=>
+    int _hits = 0
+    float _volume = 0.0
+    for _i = 0 to _length
+        _v = _src[_i] - _l
+        if _v > _r * (_percent_of_range - _error) and _v < _r * (_percent_of_range + _error)
+            _hits := _hits + 1
+            _volume := _volume + volume[_i]
+    [_volume, _hits]
+
+error = 0.025
+[v000, r000] = f_check_range(close, l, h, r, window, 0.00, error)
+[v005, r005] = f_check_range(close, l, h, r, window, 0.05, error)
+[v010, r010] = f_check_range(close, l, h, r, window, 0.10, error)
+[v015, r015] = f_check_range(close, l, h, r, window, 0.15, error)
+[v020, r020] = f_check_range(close, l, h, r, window, 0.20, error)
+[v025, r025] = f_check_range(close, l, h, r, window, 0.25, error)
+[v030, r030] = f_check_range(close, l, h, r, window, 0.30, error)
+[v035, r035] = f_check_range(close, l, h, r, window, 0.35, error)
+[v040, r040] = f_check_range(close, l, h, r, window, 0.40, error)
+[v045, r045] = f_check_range(close, l, h, r, window, 0.45, error)
+[v050, r050] = f_check_range(close, l, h, r, window, 0.50, error)
+[v055, r055] = f_check_range(close, l, h, r, window, 0.55, error)
+[v060, r060] = f_check_range(close, l, h, r, window, 0.60, error)
+[v065, r065] = f_check_range(close, l, h, r, window, 0.65, error)
+[v070, r070] = f_check_range(close, l, h, r, window, 0.70, error)
+[v075, r075] = f_check_range(close, l, h, r, window, 0.75, error)
+[v080, r080] = f_check_range(close, l, h, r, window, 0.80, error)
+[v085, r085] = f_check_range(close, l, h, r, window, 0.85, error)
+[v090, r090] = f_check_range(close, l, h, r, window, 0.90, error)
+[v095, r095] = f_check_range(close, l, h, r, window, 0.95, error)
+[v100, r100] = f_check_range(close, l, h, r, window, 1.00, error)
+
+sum_r = r000 + r005 + r010 + r015 + r020 + r025 + r030 + r035 + r040 + r045 + r050 + r055 + r060 + r065 + r070 + r075 + r080 + r085 + r090 + r095 + r100
+sum_v = v000 + v005 + v010 + v015 + v020 + v025 + v030 + v035 + v040 + v045 + v050 + v055 + v060 + v065 + v070 + v075 + v080 + v085 + v090 + v095 + v100
+
+//	||	Function to draw price level Bars on the profiler.
+f_line(_price_rate, _volume_rate, _level, _length)=>
+    float _lvl = l + r * _level
+    int _base_t = time + int(change(time) * max(100, _length))
+    int _target_p = _base_t - int((change(time) * _length) * _price_rate)
+    int _target_v = _base_t - int((change(time) * _length) * _volume_rate)
+    var line _li1 = na
+    var line _li2 = na
+    line.delete(_li1)
+    line.delete(_li2)
+    _li1 := line.new(
+             x1 = _base_t, y1 = _lvl, 
+             x2 = _target_p, y2 = _lvl,
+             xloc=xloc.bar_time, extend=extend.none, 
+             color=color.new(color.gray, 20), style=line.style_solid, width=10
+             )
+    _li2 := line.new(
+             x1 = _base_t, y1 = _lvl, 
+             x2 = _target_v, y2 = _lvl,
+             xloc=xloc.bar_time, extend=extend.none, 
+             color=color.new(color.maroon, 20), style=line.style_solid, width=4
+             )
+
+
+f_line(r000/sum_r, v000/sum_v, 0.00, window)
+f_line(r005/sum_r, v005/sum_v, 0.05, window)
+f_line(r010/sum_r, v010/sum_v, 0.10, window)
+f_line(r015/sum_r, v015/sum_v, 0.15, window)
+f_line(r020/sum_r, v020/sum_v, 0.20, window)
+f_line(r025/sum_r, v025/sum_v, 0.25, window)
+f_line(r030/sum_r, v030/sum_v, 0.30, window)
+f_line(r035/sum_r, v035/sum_v, 0.35, window)
+f_line(r040/sum_r, v040/sum_v, 0.40, window)
+f_line(r045/sum_r, v045/sum_v, 0.45, window)
+f_line(r050/sum_r, v050/sum_v, 0.50, window)
+f_line(r055/sum_r, v055/sum_v, 0.55, window)
+f_line(r060/sum_r, v060/sum_v, 0.60, window)
+f_line(r065/sum_r, v065/sum_v, 0.65, window)
+f_line(r070/sum_r, v070/sum_v, 0.70, window)
+f_line(r075/sum_r, v075/sum_v, 0.75, window)
+f_line(r080/sum_r, v080/sum_v, 0.80, window)
+f_line(r085/sum_r, v085/sum_v, 0.85, window)
+f_line(r090/sum_r, v090/sum_v, 0.90, window)
+f_line(r095/sum_r, v095/sum_v, 0.95, window)
+f_line(r100/sum_r, v100/sum_v, 1.00, window)
+
+//	||	Function to draw base lines on chart.
+f_limit_lines(_length)=>
+    int _base_t = time + int(change(time) * _length)
+    int _start_t = time - int(change(time) * _length)
+    
+    var line _start = na
+    var line _end = na
+    line.delete(_start)
+    line.delete(_end)
+    _start := line.new(
+             x1 = _base_t, y1 = l, 
+             x2 = _base_t, y2 = h,
+             xloc=xloc.bar_time, extend=extend.none, 
+             color=color.new(color.silver, 0), style=line.style_solid, width=1
+             )
+    _end := line.new(
+             x1 = _start_t, y1 = l, 
+             x2 = _start_t, y2 = h,
+             xloc=xloc.bar_time, extend=extend.none, 
+             color=color.new(color.silver, 0), style=line.style_solid, width=1
+             )
+
+f_limit_lines(window)

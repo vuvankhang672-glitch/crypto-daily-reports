@@ -1,0 +1,29 @@
+//@version=2
+// B3 DTI
+study("B3 Directional Trend Index", overlay=false)
+i1=input(2, "Momentum Period", minval=1) //Keep at 2 usually
+i2=input(20, "Slow Period", minval=1)
+i3=input(5, "Fast Period", minval=1)
+i4=input(3, "Smoothing Period", minval=1)
+i5=input(4, "Signal Period", minval=1)
+i6=input(50, "Extreme Value", minval=1)
+hiDif = high - high[1]
+loDif = low[1] - low
+uDM = hiDif > loDif and hiDif > 0 ? hiDif : 0
+dDM =  loDif > hiDif and loDif > 0 ? loDif : 0
+ATR = rma(tr(true), i1)
+DIu = 100 * rma(uDM, i1) / ATR
+DId = 100 * rma(dDM, i1) / ATR
+HLM2 =  DIu - DId
+DTI = (100 * ema(ema(ema(HLM2, i2), i3), i4)) /  ema(ema(ema(abs(HLM2), i2), i3), i4)
+signal = ema(DTI, i5)
+col = DTI > DTI[1] ? green : maroon
+col2 = DTI > signal ? lime : red
+col3 = DTI > 0 ? teal : purple
+p1=plot(DTI,title="DTI", color=col, style=area, linewidth=5, transp=10)
+p2=plot(signal,title="Signal", color=col2)
+p3=plot(0,title="zero", color=gray)
+p4=plot(i6,title="overbought",color=purple, linewidth=5, transp=75)
+p5=plot(-i6,title="oversold",color=teal, linewidth=5, transp=75)
+fill(p1,p3, col3, transp=50)
+fill(p1, p2, col2, transp=0)

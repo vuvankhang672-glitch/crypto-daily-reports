@@ -1,0 +1,147 @@
+//@version=4
+study("Hancock - RSI Volume", overlay = false, max_bars_back = 5000)
+
+values = input(close, title = "Source")
+
+resolution = input("15", title = "Volume - Resolution", type = input.resolution)
+use_wicks = input(true, title = "Volume - Weighted Wicks", type = input.bool)
+
+rsi_length = input(14, title = "RSI - Length", type = input.integer, minval = 1, step = 1)
+rsi_overbought = input(80, title = "RSI - Overbought", type = input.integer, minval = 50, maxval = 100, step = 1)
+rsi_oversold = input(20, title = "RSI - Oversold", type = input.integer, minval = 0, maxval = 50, step = 1)
+
+
+get_volume_up_wicks() =>
+    
+    up    = 0.0
+    
+    is_up   = close > open
+    is_down = close < open
+    
+    if (is_up)
+        
+        wick_top = high - close
+        wick_bot = open - low
+        body     = close - open
+        
+        diff = volume / ((wick_top * 2) + body + (wick_bot * 2))
+        
+        up   := diff * (wick_top + body + wick_bot)
+    
+    if (is_down)
+        
+        wick_top = high - open
+        wick_bot = close - low
+        body     = open - close
+        
+        diff = volume / ((wick_top * 2) + body + (wick_bot * 2))
+        
+        up   := diff * (wick_top + wick_bot)
+
+    up
+
+get_volume_down_wicks() =>
+
+    down  = 0.0
+    
+    is_up   = close > open
+    is_down = close < open
+    
+    if (is_up)
+        
+        wick_top = high - close
+        wick_bot = open - low
+        body     = close - open
+        
+        diff = volume / ((wick_top * 2) + body + (wick_bot * 2))
+        
+        down := diff * (wick_top + wick_bot)
+    
+    if (is_down)
+        
+        wick_top = high - open
+        wick_bot = close - low
+        body     = open - close
+        
+        diff = volume / ((wick_top * 2) + body + (wick_bot * 2))
+        
+        down := diff * (wick_top + body + wick_bot)
+    
+    down
+
+get_volume_up(w) => w ? get_volume_up_wicks() : open <= close ? volume : 0
+
+get_volume_down(w) => w ? get_volume_down_wicks() : open > close ? volume : 0
+
+get_elapsed_time() => 
+    min(security(syminfo.tickerid, timeframe.period, time - time[1]), security(syminfo.tickerid, timeframe.period, timenow - time)) / (60 * 1000)
+
+get_resolution_minutes(r) =>
+    multiplier = security(syminfo.tickerid, r, timeframe.multiplier)
+    
+    frame = security(
+         syminfo.tickerid, r, 
+         timeframe.isseconds ? 1 : 
+         timeframe.isintraday ? 2 : 
+         timeframe.isdaily ? 3 : 
+         timeframe.isweekly ? 4 : 
+         timeframe.ismonthly ? 5 : na)
+    
+    result = 
+      frame == 1 ? multiplier / 60 : 
+      frame == 2 ? multiplier : 
+      frame == 3 ? multiplier * 1440 : 
+      frame == 4 ? multiplier * 10080 : 
+      frame == 5 ? multiplier * 43800 : na
+
+get_bar_index(r) =>
+    get_elapsed_time() / get_resolution_minutes(r)
+    
+sum_volume(v, r) => 
+    index = get_bar_index(r)
+ 
+    sum = cum(v)
+    sum - sum[nz(index, 1)]
+
+get_corrected_volume() =>
+
+    up   = security(
+         syminfo.tickerid, 
+         resolution,
+         sum_volume(get_volume_up(use_wicks), resolution),
+         gaps = false,
+         lookahead = false)
+    
+    down = security(
+         syminfo.tickerid, 
+         resolution,
+         sum_volume(get_volume_down(use_wicks), resolution),
+         gaps = false,
+         lookahead = false)
+    
+    d = volume / nz(up + down, 1)
+    
+    [up * d, down * d, (up + down) * d]
+
+get_wilder_average(v, l) => 
+    float avg = 0.0
+    avg := (v + nz(avg[1] * (l - 1))) / l
+    avg
+
+get_rsi_volume(v, u, d, l) =>
+    e = abs(v - v[1])
+    up   = get_wilder_average(v > v[1] ? e * u : 0, l)
+    down = get_wilder_average(v < v[1] ? e * d : 0, l)
+    	
+    r = 100 * (up / (up + down))
+
+[vol_up, vol_down, vol_total] = get_corrected_volume()
+
+rsi = get_rsi_volume(values, vol_up, vol_down, rsi_length)
+
+plot(rsi, color = #FF6D00, linewidth = 2)
+
+top = hline(rsi_overbought)
+bot = hline(rsi_oversold)
+
+fill(top, bot, color = #9915FF, transp = 90)

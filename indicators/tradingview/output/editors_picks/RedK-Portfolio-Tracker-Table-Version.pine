@@ -1,0 +1,190 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © RedKTrader
+
+//@version=4
+study(title="RedK_Portfolio Tracker [Table Version]", shorttitle="Redk_PTable v1", overlay = true, scale = scale.none, format = format.volume) 
+
+p_1      = input(title = "Pos #1 ", type = input.bool,   defval = true,   inline = "#1", group = "Portfolio Details:")
+sym_1    = input(title = "",        type = input.symbol, defval = "MSFT", inline = "#1", group = "Portfolio Details:")
+qty_1    = input(title = "Qty",     type = input.float,  defval = 1000,   inline = "#1", group = "Portfolio Details:")
+cost_1   = input(title = "Cost",    type = input.float,  defval = 100,    inline = "#1", group = "Portfolio Details:")
+
+val_1    = p_1 ? security(sym_1, timeframe.period, close, barmerge.gaps_off) : 0
+tvalue_1 = p_1 ? val_1 * qty_1 : 0
+tcost_1  = p_1 ? cost_1 * qty_1 : 0
+PnL_1    = p_1 ? tvalue_1 - tcost_1 : 0
+//=======================================================================================
+
+p_2      = input(title = "Pos #2 ", type = input.bool,   defval = true,   inline = "#2", group = "Portfolio Details:")
+sym_2    = input(title = "",        type = input.symbol, defval = "AAPL", inline = "#2", group = "Portfolio Details:")
+qty_2    = input(title = "Qty",     type = input.float,  defval = 1000,   inline = "#2", group = "Portfolio Details:")
+cost_2   = input(title = "Cost",    type = input.float,  defval = 100,    inline = "#2", group = "Portfolio Details:")
+
+val_2    = p_2 ? security(sym_2, timeframe.period, close, barmerge.gaps_off) : 0
+tvalue_2 = p_2 ? val_2 * qty_2 : 0
+tcost_2  = p_2 ? cost_2 * qty_2 : 0
+PnL_2    = p_2 ? tvalue_2 - tcost_2 : 0
+//=======================================================================================
+
+p_3      = input(title = "Pos #3 ", type = input.bool,   defval = true,   inline = "#3", group = "Portfolio Details:")
+sym_3    = input(title = "",        type = input.symbol, defval = "INTC", inline = "#3", group = "Portfolio Details:")
+qty_3    = input(title = "Qty",     type = input.float,  defval = 1000,   inline = "#3", group = "Portfolio Details:")
+cost_3   = input(title = "Cost",    type = input.float,  defval = 40,     inline = "#3", group = "Portfolio Details:")
+
+val_3    = p_3 ? security(sym_3, timeframe.period, close, barmerge.gaps_off) : 0
+tvalue_3 = p_3 ? val_3 * qty_3 : 0
+tcost_3  = p_3 ? cost_3 * qty_3 : 0
+PnL_3    = p_3 ? tvalue_3 - tcost_3 : 0
+//=======================================================================================
+
+p_4      = input(title = "Pos #4 ", type = input.bool,   defval = false,  inline = "#4", group = "Portfolio Details:")
+sym_4    = input(title = "",        type = input.symbol, defval = "AMZN", inline = "#4", group = "Portfolio Details:")
+qty_4    = input(title = "Qty",     type = input.float,  defval = 100,    inline = "#4", group = "Portfolio Details:")
+cost_4   = input(title = "Cost",    type = input.float,  defval = 50,     inline = "#4", group = "Portfolio Details:")
+
+val_4    = p_4 ? security(sym_4, timeframe.period, close, barmerge.gaps_off) : 0
+tvalue_4 = p_4 ? val_4 * qty_4 : 0
+tcost_4  = p_4 ? cost_4 * qty_4 : 0
+PnL_4    = p_4 ? tvalue_4 - tcost_4 : 0
+//=======================================================================================
+
+p_5      = input(title = "Pos #5 ", type = input.bool,   defval = false,  inline = "#5", group = "Portfolio Details:")
+sym_5    = input(title = "",        type = input.symbol, defval = "TSLA",   inline = "#5", group = "Portfolio Details:")
+qty_5    = input(title = "Qty",     type = input.float,  defval = 100,    inline = "#5", group = "Portfolio Details:")
+cost_5   = input(title = "Cost",    type = input.float,  defval = 100,    inline = "#5", group = "Portfolio Details:")
+
+val_5    = p_5 ? security(sym_5, timeframe.period, close, barmerge.gaps_off) : 0
+tvalue_5 = p_5 ? val_5 * qty_5 : 0
+tcost_5  = p_5 ? cost_5 * qty_5 : 0
+PnL_5    = p_5 ? tvalue_5 - tcost_5 : 0
+//=======================================================================================
+p_6      = input(title = "Pos #6 ", type = input.bool,   defval = false,  inline = "#6", group = "Portfolio Details:")
+sym_6    = input(title = "",        type = input.symbol, defval = "MSFT", inline = "#6", group = "Portfolio Details:")
+qty_6    = input(title = "Qty",     type = input.float,  defval = 100,    inline = "#6", group = "Portfolio Details:")
+cost_6   = input(title = "Cost",    type = input.float,  defval = 100,    inline = "#6", group = "Portfolio Details:")
+
+val_6    = p_6 ? security(sym_6, timeframe.period, close, barmerge.gaps_off) : 0
+tvalue_6 = p_6 ? val_6 * qty_6 : 0
+tcost_6  = p_6 ? cost_6 * qty_6 : 0
+PnL_6    = p_6 ? tvalue_6 - tcost_6 : 0
+//=======================================================================================
+p_7      = input(title = "Pos #7 ", type = input.bool,   defval = false,  inline = "#7", group = "Portfolio Details:")
+sym_7    = input(title = "",        type = input.symbol, defval = "MSFT", inline = "#7", group = "Portfolio Details:")
+qty_7    = input(title = "Qty",     type = input.float,  defval = 100,    inline = "#7", group = "Portfolio Details:")
+cost_7   = input(title = "Cost",    type = input.float,  defval = 100,    inline = "#7", group = "Portfolio Details:")
+
+val_7    = p_7 ? security(sym_7, timeframe.period, close, barmerge.gaps_off) : 0
+tvalue_7 = p_7 ? val_7 * qty_7 : 0
+tcost_7  = p_7 ? cost_7 * qty_7 : 0
+PnL_7    = p_7 ? tvalue_7 - tcost_7 : 0
+//=======================================================================================
+p_8      = input(title = "Pos #8 ", type = input.bool,   defval = false,  inline = "#8", group = "Portfolio Details:")
+sym_8    = input(title = "",        type = input.symbol, defval = "MSFT", inline = "#8", group = "Portfolio Details:")
+qty_8    = input(title = "Qty",     type = input.float,  defval = 100,    inline = "#8", group = "Portfolio Details:")
+cost_8   = input(title = "Cost",    type = input.float,  defval = 100,    inline = "#8", group = "Portfolio Details:")
+
+val_8    = p_8 ? security(sym_8, timeframe.period, close, barmerge.gaps_off) : 0
+tvalue_8 = p_8 ? val_8 * qty_8 : 0
+tcost_8  = p_8 ? cost_8 * qty_8 : 0
+PnL_8    = p_8 ? tvalue_8 - tcost_8 : 0
+//=======================================================================================
+p_9      = input(title = "Pos #9 ", type = input.bool,   defval = false,  inline = "#9", group = "Portfolio Details:")
+sym_9    = input(title = "",        type = input.symbol, defval = "MSFT", inline = "#9", group = "Portfolio Details:")
+qty_9    = input(title = "Qty",     type = input.float,  defval = 10,     inline = "#9", group = "Portfolio Details:")
+cost_9   = input(title = "Cost",    type = input.float,  defval = 100,    inline = "#9", group = "Portfolio Details:")
+
+val_9    = p_9 ? security(sym_9, timeframe.period, close, barmerge.gaps_off) : 0
+tvalue_9 = p_9 ? val_9 * qty_9 : 0
+tcost_9  = p_9 ? cost_9 * qty_9 : 0
+PnL_9    = p_9 ? tvalue_9 - tcost_9 : 0
+//=======================================================================================
+p_10      = input(title = "Pos #10", type = input.bool,   defval = false,  inline = "#10", group = "Portfolio Details:")
+sym_10    = input(title = "",        type = input.symbol, defval = "MSFT", inline = "#10", group = "Portfolio Details:")
+qty_10    = input(title = "Qty",     type = input.float,  defval = 10,     inline = "#10", group = "Portfolio Details:")
+cost_10   = input(title = "Cost",    type = input.float,  defval = 100,    inline = "#10", group = "Portfolio Details:")
+
+val_10    = p_10 ? security(sym_10, timeframe.period, close, barmerge.gaps_off) : 0
+tvalue_10 = p_10 ? val_10 * qty_10 : 0
+tcost_10  = p_10 ? cost_10 * qty_10 : 0
+PnL_10    = p_10 ? tvalue_10 - tcost_10 : 0
+//=======================================================================================
+
+c_0       = input(title = "Cash (Avaiable to trade)",   type = input.bool,    defval = true,    inline = "Cash")
+cash_0    = input(title = "",       type = input.float,   defval = 10000,   inline = "Cash")
+
+Cash      = c_0 ? cash_0 : 0
+//========================================================================================
+
+TotalValue      = tvalue_1 + tvalue_2 + tvalue_3 + tvalue_4 + tvalue_5 + tvalue_6 + tvalue_7 + tvalue_8 + tvalue_9 + tvalue_10
+TotalPortfolio  = TotalValue + Cash
+TotalCost       = tcost_1 + tcost_2 + tcost_3 + tcost_4 + tcost_5 + tcost_6 + tcost_7 + tcost_8 + tcost_9 + tcost_10
+TotalPnL        = TotalValue - TotalCost
+
+numpos          = (p_1? 1 : 0) + (p_2? 1 : 0) + (p_3? 1 : 0) + (p_4? 1 : 0) + (p_5? 1 : 0) + (p_6? 1 : 0 ) + (p_7? 1 : 0) + (p_8? 1 : 0) + (p_9? 1 : 0) + (p_10? 1 : 0)
+
+PortfolioChange = change(TotalPortfolio)
+PortfolioUp     = PortfolioChange > 0
+PnLChange       = change(TotalPnL)
+PnLUp           = PnLChange > 0
+
+c_up            = color.new(color.blue,     0)
+c_dn            = color.new(color.orange,   0)
+
+plot(TotalPortfolio,    "TotalPortfolio",   color = PortfolioUp ? c_up : c_dn,          linewidth = 3, style = plot.style_stepline)
+plot(TotalPnL,          "Total P&L",        color = PnLUp ? color.green : color.red,    linewidth = 3, style = plot.style_columns, display = 0)
+
+// ==============================================================================================================================================================
+// Prepare Table
+numformat   = "$ #,###" //"#.##"
+pctformat   ="#.## %"
+//n           = bar_index
+NL          = "\n"
+arrowup     = "   ↗ ↗" , arrowdn = "   ↘ ↘"
+
+txt_sz1  = size.tiny, txt_sz2 = size.small, txt_sz3 = size.normal, txt_sz4 = size.large, txt_sz5 = size.huge, txt_sz0 = size.auto
+tbl_pos1 = position.top_right, tbl_pos2 = position.middle_right, tbl_pos3 = position.bottom_right 
+
+ctable      = input(title = "Table Color",  type = input.color,     defval = #1111ff,                                           inline = "Table",   group="Table:")
+cframe      = input(title = "Frame Color",  type = input.color,     defval = #ffeb3b,                                           inline = "Table",   group="Table:")
+i_position  = input(title = "Table Position:",  defval = tbl_pos1, options=[tbl_pos1, tbl_pos2, tbl_pos3],                      inline = "Table",   group="Table:")
+i_text_size = input(title = "Text Size:", defval = txt_sz0, options=[txt_sz0, txt_sz1, txt_sz2, txt_sz3, txt_sz4, txt_sz5],     inline = "Text",    group="Table:")
+ctext       = input(title = "Text color",   type = input.color,     defval = #ffffff,                                           inline = "Text",    group="Table:")
+ctitle      = input(title = "Title Row",    type = input.color,     defval = #000000,                                           inline = "BG",      group="Backgrounds:")
+v_up        = input(title = "Up BG",        type = input.color,     defval = #2962ff,                                           inline = "BG",      group="Backgrounds:")
+v_dn        = input(title = "Down BG",      type = input.color,     defval = #d32f2f,                                           inline = "BG",      group="Backgrounds:")
+
+NoValue     = int(na)                           // nice trick to pass no value for label rows
+PnLpct      = TotalPnL / (TotalCost + Cash)     // Note: no divide by 100 as the percentage is built into the number formatting
+Gainpct     = PnLChange/TotalPortfolio[1]
+
+var PTable  = table.new(position = i_position, columns = 2, rows = 10, 
+              bgcolor = ctable, frame_color = cframe, frame_width = 2, border_color = ctitle, border_width = 2)
+
+// fill table
+// =====================================================================================================================
+f_FillRow(_table, _row, _label, _value, _vFormat) =>
+    TitleRow    = na(_value) ? true : false
+    l_color     = TitleRow ? ctitle : ctable
+    v_color     = TitleRow ? ctitle : _value >= 0 ? v_up : v_dn
+    _ValueText  = TitleRow ? "" : tostring(_value, _vFormat) 
+    
+    table.cell(_table, 0, _row, _label, bgcolor = l_color, text_color = ctext, 
+      text_size = i_text_size, text_halign = TitleRow ? text.align_right : text.align_left)
+    
+    table.cell(_table, 1, _row, _ValueText, bgcolor = v_color, text_color = ctext, 
+      text_size = i_text_size, text_halign = text.align_right) 
+// =====================================================================================================================
+
+
+if barstate.islast
+    f_FillRow(PTable, 0, "Portfolio Summary",       NoValue,        "")
+    f_FillRow(PTable, 1, "# Active Positions   ",   numpos,         "")
+    f_FillRow(PTable, 2, "Cost of Positions    ",   TotalCost,      numformat)
+    f_FillRow(PTable, 3, "Cash in Account      ",   Cash,           numformat)
+    f_FillRow(PTable, 4, "Total Potfolio       ",   TotalPortfolio, numformat)
+    f_FillRow(PTable, 5, "Total PnL            ",   TotalPnL,       numformat)
+    f_FillRow(PTable, 6, "PnL %                ",   PnLpct,         pctformat)    
+    f_FillRow(PTable, 7, "Last Bar Change",         NoValue,        "")
+    f_FillRow(PTable, 8, "$ Gain    ",              PnLChange,      numformat)
+    f_FillRow(PTable, 9, "% Gain    ",              Gainpct,        pctformat)
+    

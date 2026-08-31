@@ -1,0 +1,42 @@
+//@version  = 4
+
+study(title="Daily Range", precision=2, overlay=true)
+
+f_tickSize() =>
+    tk = syminfo.mintick
+    blockMult = tk < 0.1 and (tk != 0.01 or syminfo.pointvalue < 10 or syminfo.pointvalue * tk <= 1) and (tk != 0.001 or syminfo.pointvalue <= 1) and tk != 0.005 and tk != 0.0001 and tk != 0.0005 and tk != 0.03125 and tk != 0.015625 ? tk == 0.00005 or tk * 100 == 0.00005 ? 2 : 10 : 1
+    tk * blockMult
+
+calcResult_ = 1 / f_tickSize() * sum(high-low, 70) / 70
+calcResult = security(syminfo.tickerid, "D", calcResult_[0] , barmerge.gaps_off, barmerge.lookahead_on)
+
+other = if barstate.islast and timeframe.period != "W" and timeframe.period != "M" and syminfo.ticker != "US30USD" and syminfo.ticker != "GRXEUR" and syminfo.ticker != "BTCUSD" and syminfo.ticker != "BTCEUR" and syminfo.ticker != "EOSUSD" and syminfo.ticker != "USOIL" and syminfo.ticker != "DAX" and syminfo.ticker != "BTCGBP" and syminfo.ticker != "USDWTI" and syminfo.ticker != "UKOIL" and syminfo.ticker != "USDBRO" and syminfo.tickerid != "OANDA:XPTUSD" and syminfo.tickerid != "BINANCE:LTCUSD" and syminfo.ticker != "XAGEUR" and syminfo.ticker != "XAGGBP" and syminfo.ticker != "XAGUSD" and syminfo.tickerid != "OANDA:XAUUSD" and syminfo.tickerid != "BITMEX:ETHUSD" and syminfo.ticker != "DE30EUR" and syminfo.ticker != "XBTUSD" and syminfo.ticker != "USDMXN" and syminfo.tickerid != "IDC:USDINR" and syminfo.ticker != "USDSEK" and syminfo.ticker != "USDTRY"
+    true
+else
+    false
+
+special1 = if barstate.islast and timeframe.period != "W" and timeframe.period != "M" and syminfo.ticker != "USOIL" and syminfo.ticker != "USDWTI" and syminfo.ticker != "UKOIL" and syminfo.ticker != "USDBRO" and syminfo.tickerid != "BINANCE:LTCUSD" and syminfo.tickerid != "IDC:XAGEUR" and syminfo.tickerid != "IDC:XAGGBP" and syminfo.tickerid != "IDC:XAGUSD" and syminfo.tickerid != "FOREX.com:XAGUSD" and syminfo.tickerid != "BITMEX:ETHUSD" and syminfo.tickerid != "IDC:USDINR"
+    special1_ = if syminfo.ticker == "US30USD" or syminfo.ticker == "GRXEUR" or syminfo.ticker == "BTCEUR" or syminfo.ticker == "EOSUSD" or syminfo.ticker == "DAX" or syminfo.ticker == "BTCUSD" or syminfo.ticker == "BTCGBP" or syminfo.tickerid == "OANDA:XPTUSD" or syminfo.tickerid == "SAXO:XAGEUR" or syminfo.tickerid == "OANDA:XAGEUR" or syminfo.tickerid == "OANDA:XAGGBP" or syminfo.tickerid == "OANDA:XAGUSD" or syminfo.tickerid == "SAXO:XAGUSD" or syminfo.tickerid == "OANDA:XAUUSD" or syminfo.ticker == "DE30EUR" or syminfo.ticker == "XBTUSD" or syminfo.ticker == "USDMXN" or syminfo.ticker == "USDSEK" or syminfo.ticker == "USDTRY"
+        true
+    else
+        false
+else
+    false
+    
+special2 = if barstate.islast and timeframe.period != "W" and timeframe.period != "M" and syminfo.tickerid != "BINANCE:LTCUSD" and syminfo.tickerid != "IDC:USDINR"
+    special2_ = if syminfo.ticker == "USOIL" or syminfo.ticker == "USDWTI" or syminfo.ticker == "UKOIL" or syminfo.ticker == "USDBRO" or syminfo.tickerid == "IDC:XAGEUR" or syminfo.tickerid == "IDC:XAGGBP" or syminfo.tickerid == "FOREX.com:XAGUSD" or syminfo.tickerid == "IDC:XAGUSD" or syminfo.tickerid == "BITMEX:ETHUSD"
+        true
+    else
+        false
+else
+    false
+    
+special3 = if barstate.islast and timeframe.period != "W" and timeframe.period != "M" and syminfo.tickerid != "IDC:USDINR" and syminfo.tickerid != "IDC:USDRUB" and syminfo.tickerid != "MOEX:USDRUB" and syminfo.tickerid != "SAXO:USDRUB"
+    special3_ = if syminfo.tickerid == "BINANCE:LTCUSD"
+        true
+    else
+        false
+else
+    false
+
+plot(other ? calcResult : special1 ? calcResult / 10 : special2 ? calcResult * 10 : special3 ? calcResult / 10000 : na, title="Color", color=#E91E63, transp=100)

@@ -1,0 +1,132 @@
+//@version=3
+study("BitMEX Funding [m59]", precision=4, max_bars_back=481)
+
+
+//----- DESCRIPTION
+
+// This indicator emulates BitMEX funding rates with reasonably accurate results.
+// Daily, Weekly, and Monthly views show the total of fundings within the bar.
+// i.e. a daily bar contains 3 funding periods, so if funding were 0.1 each of those times, the daily funding is 0.3.
+// There are 21 funding periods in a week, so a week during which the funding was 0.1 on average will have a Weekly bar with a funding value of 2.1
+
+
+//----- PRINTED VALUES
+
+// Predicted Funding Rate | Paid Funding Rate | Funding Rate Bar
+
+
+//----- OPTIONS
+
+// - Print Value Buffer: This just provides some space where the values are printed so they don't get as obstructed by graphics.
+// - Cap Funding: BitMEX funding has a cap. Disable this if you want to see what the value would be without the funding cap.
+
+
+//----- INPUTS
+
+printValueBuffer = input(0.05, step=0.005, title="Print Value Buffer")
+capFunding = input(true, "Cap Funding")
+
+
+//----- HELPERS
+
+clamp (lowest, highest, subject) => max(lowest, min(highest, subject))
+
+minutesToBars (minutes) =>
+    startTime = time - (1000 * 60 * minutes)
+    bars = 0.0
+    for i = 0 to minutes
+        if (time[i] <= startTime)
+            bars := i
+            break
+    bars
+
+total (src, length) =>
+    result = 0.0
+    for i = 0 to length - 1
+        if (i < 0)
+            result := na
+            break
+        result := result + src[i]
+    result
+
+simpleMovingAverage (src, length) => total(src, length) / length
+
+checkIsBitmexFundingBar () =>
+    // Funding occurs every 8 hours at 04:00 UTC, 12:00 UTC and 20:00 UTC.
+    isFundingHour = hour == 4 or hour == 12 or hour == 20
+    isFundingMinute = minute == 0
+    (isFundingHour and isFundingMinute) or isdwm
+
+bitmexFundingRate (capFunding) =>
+    fundingPeriodMinutes = 480
+    dampenerAmount = 0.0005
+    fundingCapAmount = 0.00375
+    fallbackInterestRate = 0.0001
+    fundingPeriodBars = minutesToBars(fundingPeriodMinutes)
+    accuracyReduced = false
+
+    //----- Interest Rate Component
+
+    // Every contract traded on BitMEX consists of two instruments: a Base currency and a Quote currency.
+    // For example, on XBTUSD, the Base currency is XBT while the quote currency is USD.
+    // The Interest Rate is a function of interest rates between these two currencies:
+
+    interestBaseIndex = security("BITMEX:XBTBON", "1", close) // The Interest Rate for borrowing the Base currency
+    interestQuoteIndex = security("BITMEX:USDBON", "1", close) // The Interest Rate for borrowing the Quote currency
+    fundingInterval = 3 // (Since funding occurs every 8 hours)
+    interestRate = nz((interestQuoteIndex - interestBaseIndex) / fundingInterval, fallbackInterestRate)
+    interestRateTWAP = simpleMovingAverage(interestRate, fundingPeriodBars)
+
+    //----- Premium / Discount Component
+
+    // The perpetual contract may trade at a significant premium or discount to the Mark Price.
+    // In those situations, a Premium Index will be used to raise or lower the next Funding Rate to levels consistent with where the contract is trading.
+    // Each contract’s Premium Index is available on the specific instrument’s Contract Specifications page and is calculated as follows:
+    // Premium Index (P) = (Max(0, Impact Bid Price - Mark Price) - Max(0, Mark Price - Impact Ask Price)) / Spot Price + Fair Basis used in Mark Price
+
+    premiumIndexFallback = security("BITMEX:XBTUSDPI", period, ohlc4)
+    premiumIndexTWAPFallback = simpleMovingAverage(premiumIndexFallback, fundingPeriodBars)
+    premiumIndexTWAPIdeal = security("BITMEX:XBTUSDPI", "1", sma(ohlc4, fundingPeriodMinutes))
+    premiumIndexTWAP = na(premiumIndexTWAPIdeal) ? premiumIndexTWAPFallback : premiumIndexTWAPIdeal
+    accuracyReduced := na(premiumIndexTWAPIdeal) ? true : accuracyReduced
+
+    calculatedBaseFundingRateRatio = premiumIndexTWAP + clamp(-dampenerAmount, dampenerAmount, interestRateTWAP - premiumIndexTWAP)
+    calculatedFundingRateRatio = capFunding ? clamp(-fundingCapAmount, fundingCapAmount, calculatedBaseFundingRateRatio) : calculatedBaseFundingRateRatio
+    calculatedFundingRate = calculatedFundingRateRatio * 100
+
+    fundingOffset = fundingPeriodBars + 1
+    predictedFundingRateIntraday = calculatedFundingRate[fundingOffset]
+
+    dwmIntervalModifier = isdaily ? 3 :
+       isweekly ? 3 * 7 :
+       ismonthly ? 3 * 30 :
+       na
+    dwmModifier = interval * dwmIntervalModifier
+
+    predictedFundingRate = isintraday ? predictedFundingRateIntraday : (security(ticker, "240", predictedFundingRateIntraday) * dwmModifier)
+
+    [ predictedFundingRate, accuracyReduced ]
+
+
+//----- VALUES
+
+isFundingBar = checkIsBitmexFundingBar()
+[ predictedFundingRate, accuracyReduced ] = bitmexFundingRate(capFunding)
+paidFundingRate = 0.1
+paidFundingRate := isFundingBar ? predictedFundingRate : paidFundingRate[1]
+fundingBarValue = isFundingBar ? paidFundingRate : na
+shortsPayLongs = predictedFundingRate < 0
+
+
+//----- RENDER
+
+longsColor = #53B987
+shortsColor = #EB4D5C
+fundingColor = shortsPayLongs ? shortsColor : longsColor
+
+plot(predictedFundingRate, title="Predicted Funding Rate", color=gray)
+plot(paidFundingRate, title="Paid Funding Rate", color=fundingColor, transp=100)
+plot(fundingBarValue, title="Funding Bar", style=histogram, linewidth=4, color=fundingColor, transp=0)
+
+hline(0, title="Zero Line", linestyle=dotted, color=gray)
+hline(printValueBuffer, title="Print Value Buffer", color=color(white, 100))

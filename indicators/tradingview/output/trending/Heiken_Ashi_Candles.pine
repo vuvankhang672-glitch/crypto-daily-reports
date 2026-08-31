@@ -1,0 +1,14 @@
+study("Heiken Ashi Candles", "Heiken Ashi", overlay=true)
+
+//Heiken Ashi
+isHA = input(true, "HA Candles", bool)
+
+data = isHA ? heikenashi(tickerid) : tickerid
+
+o = security(data, period, open)
+h = security(data, period, high)
+l = security(data, period, low)
+c = security(data, period, close)
+col = c > o ? green : red
+
+plotcandle(o, h, l, c, "Heiken Ashi", col, black)

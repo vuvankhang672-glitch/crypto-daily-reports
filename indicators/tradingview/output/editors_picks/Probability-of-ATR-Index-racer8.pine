@@ -1,0 +1,70 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © racer8
+//@version=4
+study("Probability of ATR Index [racer8]","PAI",precision=1)
+
+pi = 3.1415926535897932384626 
+c = sqrt(2*pi)
+
+m = input(1.5,"ATR (distance)",minval=0)
+n = input(8,"# Bars (time)")
+r = atr(max(8,n))
+a = stdev(close,max(8,n))
+d = (m*r)/(n*a)     // d's range: [0,3]
+
+x = d>=0? (d<=3? d:na):na
+t1 = x/c 
+t2 = pow(x,3)/(6*c)
+t3 = pow(x,5)/(40*c)
+t4 = pow(x,7)/(336*c)
+t5 = pow(x,9)/(3456*c)
+t6 = pow(x,11)/(42240*c)
+t7 = pow(x,13)/(599040*c)
+t8 = pow(x,15)/(9676800*c)
+t9 = pow(x,17)/(175472640*c)
+t10 = pow(x,19)/(3530096640*c)
+t11 = pow(x,21)/(78033715200*c)
+t12 = pow(x,23)/(1880240947200*c)
+t13 = pow(x,25)/(49049763840000*c)
+t14 = pow(x,27)/(1377317368627200*c)
+t15 = pow(x,29)/(41421544567603200*c)
+t16 = pow(x,31)/(1328346084409344000*c)
+Fx = t1 - t2 + t3 - t4 + t5 - t6 + t7 - t8 + t9 - t10 + t11 - t12 + t13 - t14 + t15 - t16  
+
+j1 = 3/c 
+j2 = pow(3,3)/(6*c)
+j3 = pow(3,5)/(40*c)
+j4 = pow(3,7)/(336*c)
+j5 = pow(3,9)/(3456*c)
+j6 = pow(3,11)/(42240*c)
+j7 = pow(3,13)/(599040*c)
+j8 = pow(3,15)/(9676800*c)
+j9 = pow(3,17)/(175472640*c)
+j10 = pow(3,19)/(3530096640*c)
+j11 = pow(3,21)/(78033715200*c)
+j12 = pow(3,23)/(1880240947200*c)
+j13 = pow(3,25)/(49049763840000*c)
+j14 = pow(3,27)/(1377317368627200*c)
+j15 = pow(3,29)/(41421544567603200*c)
+j16 = pow(3,31)/(1328346084409344000*c)
+F3 = j1 - j2 + j3 - j4 + j5 - j6 + j7 - j8 + j9 - j10 + j11 - j12 + j13 - j14 + j15 - j16  
+
+P = 100*(1 - ( F3 + Fx ))     // P represents the probability of price reaching the ATR distance over a certain number of bars.
+Ma = sma(P,1000)
+col = P>Ma? color.red:color.blue
+plot(P,color=col,style=plot.style_columns,title="Probability",transp=50)
+plot(Ma,color=color.yellow,style=plot.style_circles,title="Avg Probability",transp=20,linewidth=1)
+
+co(P) =>
+    if P>40 
+        color.red
+    else if P>30
+        color.orange
+    else if P>20
+        color.yellow
+    else if P>10 
+        color.blue
+    else if P>0
+        color.purple
+    
+barcolor(co(P))

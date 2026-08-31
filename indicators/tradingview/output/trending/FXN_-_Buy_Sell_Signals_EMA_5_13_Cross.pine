@@ -1,0 +1,80 @@
+//@version=4
+study(title="FXN - Buy Sell Signals, EMA 5 / 13 Cross", shorttitle= "FXN - Buy Sell Signals", overlay=true)
+
+
+// This is a simple script to show a signal when the 5 EMA and 13 EMA Cross.
+// These signals are set to only show when they appear in a valid trading session (configurable)
+// These signals should not be considered as trade signals in isolation and must only be used
+// in confirmation of other confluences
+//
+
+emafast = input(defval=5, type=input.integer, minval=1, title="Length of the Fast EMA (Default 5)")
+emaslow = input(defval=13, type=input.integer, minval=1, title="Length of the Slow EMA (Default 13)")
+
+
+plotEMAonChart = input(defval=false, type=input.bool, title="Plot EMA's on Chart")
+
+restrictToTradingSessions = input(defval=true, type=input.bool, title="Only Show Signal During London and New York Sessions")
+london_session = input(defval='0315-0630', type=input.session, title="London Session")
+ny_session = input(defval='0815-1130', type=input.session, title="New York Session")
+
+
+user_signal_style = input(title="Buy / Sell Signal Type", defval="default", options=["label", "arrow", "triangle", "flag", "circle", "square", "diamond", "cross", "xcross", "default"])
+
+//Can not set the size dynamically
+//user_signal_size = input(title="Buy / Sell Signal Size", defval="default", options=["tiny", "small", "normal", "large", "huge", "default"])
+
+user_buysignal_color = input(title="Buy Signal Color", defval="green", options=["aqua", "black", "blue", "fuchsia", "gray", "green", "lime", "maroon", "navy", "olive", "orange", "purple", "red", "silver", "teal", "white", "yellow"])
+user_buytext_color = input(title="Buy Text Color", defval="white", options=["aqua", "black", "blue", "fuchsia", "gray", "green", "lime", "maroon", "navy", "olive", "orange", "purple", "red", "silver", "teal", "white", "yellow"])
+user_buy_location = input(title="Location for Buy Signal", defval="default", options=["above bar", "below bar", "top", "bottom", "large", "huge", "default"])
+
+user_sellsignal_color = input(title="Sell Signal Color", defval="red", options=["aqua", "black", "blue", "fuchsia", "gray", "green", "lime", "maroon", "navy", "olive", "orange", "purple", "red", "silver", "teal", "white", "yellow"])
+user_selltext_color = input(title="Sell Text Color", defval="white", options=["aqua", "black", "blue", "fuchsia", "gray", "green", "lime", "maroon", "navy", "olive", "orange", "purple", "red", "silver", "teal", "white", "yellow"])
+user_sell_location = input(title="Location for Sell Signal", defval="default", options=["above bar", "below bar", "top", "bottom", "large", "huge", "default"])
+
+
+
+buysignal_color = user_buysignal_color == "aqua" ? color.aqua : user_buysignal_color == "black" ? color.black : user_buysignal_color == "blue" ? color.blue : user_buysignal_color == "fuchsia" ? color.fuchsia : user_buysignal_color == "gray" ? color.gray : user_buysignal_color == "green" ? color.green : user_buysignal_color == "lime" ? color.lime : user_buysignal_color == "maroon" ? color.maroon : user_buysignal_color == "navy" ? color.navy : user_buysignal_color == "olive" ? color.olive : user_buysignal_color == "orange" ? color.orange : user_buysignal_color == "purple" ? color.purple : user_buysignal_color == "red" ? color.red : user_buysignal_color == "silver" ? color.silver : user_buysignal_color == "teal" ? color.teal : user_buysignal_color == "white" ? color.white : user_buysignal_color == "yellow" ? color.yellow : color.green
+sellsignal_color = user_sellsignal_color == "aqua" ? color.aqua : user_sellsignal_color == "black" ? color.black : user_sellsignal_color == "blue" ? color.blue : user_sellsignal_color == "fuchsia" ? color.fuchsia : user_sellsignal_color == "gray" ? color.gray : user_sellsignal_color == "green" ? color.green : user_sellsignal_color == "lime" ? color.lime : user_sellsignal_color == "maroon" ? color.maroon : user_sellsignal_color == "navy" ? color.navy : user_sellsignal_color == "olive" ? color.olive : user_sellsignal_color == "orange" ? color.orange : user_sellsignal_color == "purple" ? color.purple : user_sellsignal_color == "red" ? color.red : user_sellsignal_color == "silver" ? color.silver : user_sellsignal_color == "teal" ? color.teal : user_sellsignal_color == "white" ? color.white : user_sellsignal_color == "yellow" ? color.yellow : color.red
+
+buytext_color = user_buytext_color == "aqua" ? color.aqua : user_buytext_color == "black" ? color.black : user_buytext_color == "blue" ? color.blue : user_buytext_color == "fuchsia" ? color.fuchsia : user_buytext_color == "gray" ? color.gray : user_buytext_color == "green" ? color.green : user_buytext_color == "lime" ? color.lime : user_buytext_color == "maroon" ? color.maroon : user_buytext_color == "navy" ? color.navy : user_buytext_color == "olive" ? color.olive : user_buytext_color == "orange" ? color.orange : user_buytext_color == "purple" ? color.purple : user_buytext_color == "red" ? color.red : user_buytext_color == "silver" ? color.silver : user_buytext_color == "teal" ? color.teal : user_buytext_color == "white" ? color.white : user_buytext_color == "yellow" ? color.yellow : color.white
+selltext_color = user_selltext_color == "aqua" ? color.aqua : user_selltext_color == "black" ? color.black : user_selltext_color == "blue" ? color.blue : user_selltext_color == "fuchsia" ? color.fuchsia : user_selltext_color == "gray" ? color.gray : user_selltext_color == "green" ? color.green : user_selltext_color == "lime" ? color.lime : user_selltext_color == "maroon" ? color.maroon : user_selltext_color == "navy" ? color.navy : user_selltext_color == "olive" ? color.olive : user_selltext_color == "orange" ? color.orange : user_selltext_color == "purple" ? color.purple : user_selltext_color == "red" ? color.red : user_selltext_color == "silver" ? color.silver : user_selltext_color == "teal" ? color.teal : user_selltext_color == "white" ? color.white : user_selltext_color == "yellow" ? color.yellow : color.white
+
+
+sell_signal_style = user_signal_style == "default" ? shape.labeldown : user_signal_style == "Label" ? shape.labeldown : user_signal_style == "Arrow" ? shape.arrowdown : user_signal_style == "Triangle" ? shape.triangledown : user_signal_style == "Flag" ? shape.flag : user_signal_style == "Circle" ? shape.circle : user_signal_style == "Square" ? shape.square : user_signal_style == "Diamonds" ? shape.diamond : user_signal_style == "Cross" ? shape.cross : user_signal_style == "XCross" ? shape.xcross : shape.labeldown
+buy_signal_style = user_signal_style == "default" ? shape.labelup : user_signal_style == "Label" ? shape.labelup : user_signal_style == "Arrow" ? shape.arrowup : user_signal_style == "Triangle" ? shape.triangleup : user_signal_style == "Flag" ? shape.flag : user_signal_style == "Circle" ? shape.circle : user_signal_style == "Square" ? shape.square : user_signal_style == "Diamonds" ? shape.diamond : user_signal_style == "Cross" ? shape.cross : user_signal_style == "XCross" ? shape.xcross : shape.labelup
+
+sell_location = user_sell_location == "default" ? location.abovebar : user_sell_location == "above bar" ? location.abovebar : user_sell_location == "below bar" ? location.belowbar : user_sell_location == "top" ? location.top : user_sell_location == "bottom" ? location.bottom : location.abovebar
+buy_location = user_sell_location == "default" ? location.belowbar : user_sell_location == "above bar" ? location.abovebar : user_sell_location == "below bar" ? location.belowbar : user_sell_location == "top" ? location.top : user_sell_location == "bottom" ? location.bottom : location.abovebar
+
+
+
+// Can not set the size dynamically
+//signal_size = user_signal_size == "default" ? size.auto : user_signal_size == "tiny" ? size.tiny : user_signal_size == "small" ? size.small : user_signal_size == "normal" ? size.normal : user_signal_size == "large" ? size.large : user_signal_size == "Huge" ? size.huge : size.auto
+
+
+isOpen(ses) =>
+    not na(time(timeframe.period, ses))
+  
+isLondon = isOpen(london_session) 
+isNewYork = isOpen(ny_session) 
+
+canTrade = (restrictToTradingSessions ? ((isLondon or isNewYork) ? true : false) : true)
+
+ema5 = ema(close[0], emafast)
+ema13 = ema(close[0], emaslow)
+
+
+isLong = crossover(ema5, ema13)
+isShort = crossunder(ema5, ema13)
+
+// If option to put the EMA lines on chart then plot
+plot(plotEMAonChart ? ema5 : na, color = color.yellow)
+plot(plotEMAonChart ? ema13 : na, color = color.red)
+
+// Dynamic setting of size is not supported in pine yet
+//user_signal_size == "default" ? size.auto : user_signal_size == "tiny" ? size.tiny : user_signal_size == "small" ? size.small : user_signal_size == "normal" ? size.normal : user_signal_size == "large" ? size.large : user_signal_size == "Huge" ? size.huge : size.auto
+
+// Put the buy sell signal on chart, is within trading window
+plotshape(canTrade and isLong, color=buysignal_color, style=buy_signal_style, text="Buy", textcolor=buytext_color, location=buy_location, size=size.auto, editable= false)
+plotshape(canTrade and isShort, color=sellsignal_color, style=sell_signal_style, text="Sell", textcolor=selltext_color, location=sell_location, size=size.auto, editable= false)

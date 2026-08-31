@@ -1,0 +1,20 @@
+//@version=5
+library("ta")
+
+// @function Calculates the "Compound Annual Growth Rate" between two points in time.
+// @param entryTime The starting timestamp.
+// @param entryPrice The starting point's price.
+// @param exitTime The ending timestamp.
+// @param exitPrice The ending point's price.
+// @returns CAGR in % (50 is 50%). Returns `na` if there is not >=1D between `entryTime` and `exitTime`, or until the two time points have not been reached by the script.
+export cagr(int entryTime, float entryPrice, int exitTime, float exitPrice) =>
+    int   MS_IN_ONE_DAY = 24 * 60 * 60 * 1000
+    float daysBetween = (exitTime - entryTime) / MS_IN_ONE_DAY
+    float result = if daysBetween >= 1 and not (na(entryPrice) or na(exitPrice))
+        float years = daysBetween / 365.
+        float rate  = exitPrice / entryPrice
+        100 * (math.pow(rate, 1 / years) - 1)
+    else
+        na
+
+plot(cagr(time[1], close[1], time, close))

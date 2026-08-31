@@ -1,0 +1,22 @@
+study("[RS]Renko ZigZag V0", shorttitle="[RS]RZ.V0", overlay=true)
+mode = input('ATR')
+modeValue = input(14.000, type=float)
+bricksize = mode == 'ATR' ? atr(round(modeValue)) : mode == 'Traditional' ? modeValue : na
+showOverlay = input(false)
+propen = nz(ropen[1])
+ropen = close > propen+bricksize or high > propen+bricksize ? propen+bricksize :
+        close < propen-bricksize or low < propen-bricksize ? propen-bricksize : propen
+
+rclose = ropen > propen ? ropen-bricksize : ropen < propen ? ropen+bricksize : nz(rclose[1])
+direction = ropen > propen ? 1 : ropen < propen ? -1 : nz(direction[1])
+rc = direction == 1 ? green : direction == -1 ? maroon : na
+
+p00 = plot(not showOverlay ? na : ropen, style=cross, color=rc, linewidth=3)
+p01 = plot(not showOverlay ? na : rclose, style=circles, color=gray, linewidth=2)
+
+fill(p00, p01, color=gray, transp=75)
+
+//  ||-->   ZigZag:
+prev_extreme = change(direction) != 0 ? ropen : fixnan(extreme[1])
+extreme = direction == 1 and high >= prev_extreme ? high : direction == -1 and low <= prev_extreme ? low : prev_extreme
+plot(change(direction) != 0 ? extreme[1] : na)

@@ -1,0 +1,93 @@
+//@version=3
+//  @NeoButane 31 July 2018
+//
+//  As noted here: 
+//  Volume Zone Oscillator, uses and formula
+//      https://www.investopedia.com/articles/active-trading/072815/how-interpret-volume-zone-oscillator.asp
+//
+//  Volume Zone Oscillator, uses and formula
+//      https://www.investopedia.com/terms/p/price-zone-oscillator.asp
+//
+//  Volume Zone Oscillator, uses and formula (in depth)
+//      http://capitalsynergy.com/resources/IFTA09VZO.pdf
+//
+//  Usage:
+//    Positive -> bullish, negative -> bearish
+//    -60/60 is seen as the limit of the oscillator range, and a pullback should be expected from there
+//
+//      Tips appreciated!   BTC tip jar: 1AFcCKkHXjjgNkEekVhBinYhhdBfLUrsyY |   ETH tip jar: 0x028c8fd32f4261fcb923630418119c453716178f   |   GAS tip jar: AMDBFHfVTC9WZ5TMp4TdDnyfvAb9g17bFw
+//
+study("Volume Zone Oscillator and Price Zone Oscillator (VZO/PZO) [NeoButane]", shorttitle="VZO/PZO [NB]", precision=1)
+
+zone(_type, _len) =>
+    vp = close > close[1] ? _type : close < close[1] ? -_type : close == close[1] ? 0 : 0
+    z = 100 * (ema(vp, _len) / ema(_type, _len))
+
+showv  = input(true,  title="Show VZO")
+showp  = input(false, title="Show PZO")
+zlen   = input(21,    title="VZO/PZO Length", minval=1)
+thresh = input(40,    title="VZO/PZO Label Threshold", minval=0, step=5)
+shows  = input(true,  title="Show Labels")
+alert  = input(65,    title="VZO/PZO Alarm Threshold", minval=0, step=5)
+outer  = input(false, title="Show 80/100 Levels")
+vol    = volume
+src    = close
+tp     = 75
+
+vzo  = zone(vol, zlen)
+pzo  = zone(src, zlen)
+
+//-----
+
+bg = outer ? -100 : -60
+plot(outer?100:60, title="Background Fill", style=area, histbase=bg, color=silver, transp=0, editable=false)
+
+plot(showv?vzo:na, title="Volume Zone Oscillator", color=purple, transp=0)
+plot(showp?pzo:na, title="Price Zone Oscillator", color=red, transp=0)
+
+//-----
+
+p100 = plot(outer?100:na,  title="100",  color=color(gray, 100), editable=false)
+p80  = plot(outer?80:na,   title="80",   color=color(gray, 100), editable=false)
+p60  = plot(60,   title="60",   color=color(gray, 100), editable=false)
+p40  = plot(40,   title="40",   color=color(gray, 100), editable=false)
+p20  = plot(20,   title="20",   color=color(gray, 100), editable=false)
+zero = plot(0,    title="0",    color=color(gray, 100), editable=false)
+n20  = plot(-20,   title="-20",   color=color(gray, 100), editable=false)
+n40  = plot(-40,  title="-40",  color=color(gray, 100), editable=false)
+n60  = plot(-60,  title="-60",  color=color(gray, 100), editable=false)
+n80  = plot(outer?-80:na,  title="-80",  color=color(gray, 100), editable=false)
+n100 = plot(outer?-100:na, title="-100", color=color(gray, 100), editable=false)
+
+
+fill(p100, p80, title="80-100", color=lime, transp=tp)
+fill(p80, p60,  title="60-80",  color=teal, transp=tp)
+fill(p60, p40,  title="40-60",  color=lime, transp=tp)
+fill(p40, p20,  title="20-40",  color=teal, transp=tp)
+fill(p20, zero, title="0-20",   color=lime, transp=tp)
+
+fill(zero, n20, title="0-(20)",     color=red,    transp=tp)
+fill(n20, n40,  title="(20)-(40)",  color=orange, transp=tp)
+fill(n40, n60,  title="(40)-(60)",  color=red,    transp=tp)
+fill(n60, n80,  title="(60)-(80)",  color=orange, transp=tp)
+fill(n80, n100, title="(80)-(100)", color=red,    transp=tp)
+
+//-----
+
+v1 = shows and vzo > thresh, v2 = shows and vzo < -thresh
+p1 = shows and pzo > thresh, p2 = shows and pzo < -thresh
+
+
+plotchar(v1 and outer ? 107 : v1 ? 67 : na, title="VZO Bullish Sign", location=location.absolute, color=green, char="+", size=size.tiny)
+plotchar(v2 and outer ? 110 : v2 ? 70 : na, title="VZO Bearish Sign", location=location.absolute, color=maroon, char="-", size=size.tiny)
+
+plotchar(p1 and outer ? -107 : p1 ? -67 : na, title="PZO Bullish Sign", location=location.absolute, color=green, char="+", size=size.tiny)
+plotchar(p2 and outer ? -105 : p2 ? -65 : na, title="PZO Bearish Sign", location=location.absolute, color=maroon, char="-", size=size.tiny)
+
+//-----
+
+alertcondition(vzo >= alert, title="VZO Above Threshold", message="VZO is trading above the defined threshold (positive)")
+alertcondition(vzo <= -alert, title="VZO Below Threshold", message="VZO is trading below the defined threshold (negative)")
+
+alertcondition(pzo >= alert, title="PZO Above Threshold", message="PZO is trading above the defined threshold (positive)")
+alertcondition(pzo <= -alert, title="PZO Below Threshold", message="PZO is trading below the defined threshold (negative)")

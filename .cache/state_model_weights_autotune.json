@@ -1,0 +1,1 @@
+{"BTC-USD": {"last_realized_week": "2026-08-31", "updated_at": "2026-08-31T07:24:45.887156", "window_weeks": 12, "algo_version": "ewma_composite_v5", "half_life_weeks": 6.0}, "ETH-USD": {"last_realized_week": "2026-08-31", "updated_at": "2026-08-31T07:27:58.534507", "window_weeks": 12, "algo_version": "ewma_composite_v5", "half_life_weeks": 6.0}}

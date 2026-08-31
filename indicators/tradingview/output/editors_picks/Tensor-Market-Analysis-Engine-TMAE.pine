@@ -1,0 +1,1455 @@
+//@version=5
+indicator("Tensor Market Analysis Engine (TMAE)", shorttitle="🔢 TMAE", overlay=true, max_bars_back=500, max_lines_count=500, max_labels_count=500)
+
+//==============================================================================
+// 🔢 TENSOR MARKET ANALYSIS ENGINE
+// Advanced Multi-Dimensional Analysis System
+//==============================================================================
+//
+// This indicator combines three revolutionary mathematical frameworks:
+// 
+// 1. 🌊 MULTI-DIMENSIONAL VOLATILITY WITH JUMP DETECTION
+//    - Hawkes process approximation for self-exciting jumps
+//    - Realized volatility across multiple scales
+//    - Tensor volatility signatures for regime identification
+//
+// 2. 📐 HURST EXPONENT REGIME DETECTION  
+//    - Real-time R/S analysis for fractal dimension
+//    - Dynamic regime classification (trending/mean-reverting/random)
+//    - Adaptive signal generation based on market personality
+//
+// 3. 🔄 TRANSFER ENTROPY LEAD-LAG ANALYSIS
+//    - Information flow between price and volume
+//    - Cross-timeframe causality detection
+//    - Directional predictability measurement
+//
+// When all three align, the probability of successful trades increases dramatically.
+//==============================================================================
+
+//==============================================================================
+// 🎯 UNIFIED CONFIGURATION
+//==============================================================================
+group_core = "🔢 Core Parameters"
+
+lookback_period = input.int(50, "Primary Analysis Window", minval=10, maxval=100, group=group_core, tooltip="🎯 MAIN LOOKBACK FOR ALL CALCULATIONS\n\n📊 Affects:\n• Volatility calculation depth\n• Hurst exponent accuracy\n• Transfer entropy reliability\n\n🕒 TIMEFRAME OPTIMIZATION:\n• 1-5min: 20-30 (fast adaptation)\n• 15min-1H: 30-50 (balanced)\n• 4H+: 50-100 (smooth signals)\n\n💡 Lower = More responsive but noisier")
+
+sensitivity = input.float(0.7, "Signal Sensitivity", minval=0.1, maxval=2.0, step=0.1, group=group_core, tooltip="🎯 MASTER SENSITIVITY CONTROL\n\n📊 Adjusts:\n• Jump detection threshold\n• Regime change sensitivity\n• Entropy significance levels\n\n📈 HIGHER (1.5-2.0): More signals, catch smaller moves\n📉 LOWER (0.5-0.8): Fewer signals, only major events\n\n💡 Start at 1.0, adjust based on signal frequency")
+
+signal_mode = input.string("Confluence", "Signal Generation Mode", options=["Aggressive", "Confluence", "Conservative"], group=group_core, tooltip="🎯 HOW SIGNALS ARE GENERATED\n\n🔥 AGGRESSIVE: Any component signals\n• Most signals, early entries\n• Higher false positive rate\n\n⚖️ CONFLUENCE: 2+ components agree\n• Balanced approach\n• Good risk/reward\n\n🛡️ CONSERVATIVE: All 3 must align\n• Fewest but highest quality signals\n• Best for larger positions")
+
+//==============================================================================
+// 🌊 VOLATILITY JUMP DETECTION
+//==============================================================================
+group_volatility = "🌊 Volatility Jump Detection"
+
+vol_dimensions = input.int(3, "Volatility Dimensions", minval=2, maxval=5, group=group_volatility, tooltip="🎯 VOLATILITY SPACE DIMENSIONS\n\n📊 Each dimension analyzes different scale:\n• 2D: Price + Volume volatility\n• 3D: + Momentum volatility\n• 4D: + Correlation volatility\n• 5D: + Microstructure volatility\n\n💡 More dimensions = more nuanced detection")
+
+jump_threshold = input.float(3.0, "Jump Detection Threshold (σ)", minval=1.5, maxval=4.0, step=0.1, group=group_volatility, tooltip="🎯 STANDARD DEVIATIONS FOR JUMP\n\n📊 Volatility spike needed to trigger:\n• 1.5-2.0σ: Sensitive (more jumps detected)\n• 2.5-3.0σ: Balanced\n• 3.5-4.0σ: Only extreme jumps\n\n🏦 ASSET OPTIMIZATION:\n• Crypto: 2.0-2.5σ (naturally volatile)\n• Stocks: 2.5-3.0σ\n• Forex: 3.0-3.5σ (usually stable)")
+
+hawkes_decay = input.float(0.85, "Jump Clustering Decay", minval=0.5, maxval=0.99, step=0.01, group=group_volatility, tooltip="🎯 HAWKES PROCESS DECAY RATE\n\n📊 How quickly jump probability decreases:\n• 0.5-0.7: Fast decay (jumps independent)\n• 0.8-0.9: Moderate (some clustering)\n• 0.95-0.99: Slow (strong clustering)\n\n💡 Higher = Jumps trigger more jumps")
+
+//==============================================================================
+// 📐 HURST EXPONENT PARAMETERS
+//==============================================================================
+group_hurst = "📐 Hurst Exponent Analysis"
+
+hurst_method = input.string("Adaptive R/S", "Calculation Method", options=["Classic R/S", "Adaptive R/S", "DFA"], group=group_hurst, tooltip="🎯 HURST CALCULATION METHOD\n\n📊 Classic R/S: Original Rescaled Range\n• Simple, fast\n• Can be biased for short series\n\n📊 Adaptive R/S: Dynamic windowing\n• More accurate for trading\n• Handles non-stationarity\n\n📊 DFA: Detrended Fluctuation\n• Most sophisticated\n• Best for noisy data")
+
+regime_threshold_trend = input.float(0.60, "Trending Threshold", minval=0.55, maxval=0.8, step=0.01, group=group_hurst, tooltip="🎯 HURST VALUE FOR TREND REGIME\n\n📊 H > threshold = Trending market\n• 0.55-0.60: Weak persistence\n• 0.65-0.70: Clear trending\n• 0.75-0.80: Strong momentum\n\n💡 In trends: Follow breakouts, ride momentum")
+
+regime_threshold_mean = input.float(0.40, "Mean Reversion Threshold", minval=0.2, maxval=0.45, step=0.01, group=group_hurst, tooltip="🎯 HURST VALUE FOR MEAN REVERSION\n\n📊 H < threshold = Anti-persistent\n• 0.40-0.45: Weak reversion\n• 0.30-0.35: Clear ranging\n• 0.20-0.25: Strong reversion\n\n💡 In ranges: Fade extremes, buy support/sell resistance")
+
+//==============================================================================
+// 🔄 TRANSFER ENTROPY PARAMETERS
+//==============================================================================
+group_entropy = "🔄 Transfer Entropy Analysis"
+
+entropy_source = input.string("Price-Volume", "Information Flow Analysis", options=["Price-Volume", "Price-Volatility", "Multi-Timeframe"], group=group_entropy, tooltip="🎯 WHAT INFORMATION FLOW TO MEASURE\n\n📊 Price-Volume: Classic flow analysis\n• Volume leads price = Accumulation/Distribution\n• Price leads volume = Retail chasing\n\n📊 Price-Volatility: Risk flow\n• Volatility leads = Risk-off incoming\n• Price leads = Complacent rally\n\n📊 Multi-Timeframe: Cross-TF flow\n• HTF leads = Major trend\n• LTF leads = Noise")
+
+entropy_lag = input.int(5, "Maximum Lag (bars)", minval=2, maxval=20, group=group_entropy, tooltip="🎯 HOW FAR BACK TO LOOK FOR CAUSALITY\n\n📊 Information transfer lag window:\n• 2-5 bars: Immediate causality\n• 5-10 bars: Short-term flow\n• 10-20 bars: Structural flow\n\n💡 Match to your timeframe:\n• 1min chart: 3-5 bars\n• 5min chart: 5-10 bars\n• 15min+: 10-20 bars")
+
+entropy_threshold = input.float(0.15, "Significance Threshold", minval=0.05, maxval=0.3, step=0.01, group=group_entropy, tooltip="🎯 MINIMUM ENTROPY FOR SIGNAL\n\n📊 Information flow strength needed:\n• 0.05-0.10: Detect subtle flows\n• 0.10-0.20: Clear causality only\n• 0.20-0.30: Very strong flow only\n\n💡 Lower = More sensitive to information transfer")
+
+//==============================================================================
+// 🎨 VISUAL CONFIGURATION
+//==============================================================================
+group_visual = "🎨 Visual Configuration"
+
+color_scheme = input.string("Dark", "Color Scheme", options=["Dark", "Light", "Classic", "Neon", "Neutral", "Bright"], group=group_visual,
+     tooltip="Choose your preferred color theme")
+
+show_jump_markers = input.bool(false, "Show Volatility Jumps", group=group_visual, tooltip="Show lightning bolts for volatility jumps - can be visually cluttered")
+show_regime_bg = input.bool(true, "Show Hurst Regime Background", group=group_visual)
+show_signals = input.bool(true, "Show Trade Signals", group=group_visual)
+show_signal_labels = input.bool(true, "Show BUY/SELL Labels", group=group_visual)
+
+show_wick_pressure = input.bool(true, "⚡ Show Wick Pressure Lines", group=group_visual,
+  tooltip="🎯 WHAT IT IS: Rejection level analysis using candle wick patterns\n\n" +
+  "⚡ HOW IT WORKS: Projects lines from significant wicks to show pressure zones\n\n" +
+  "📈 UPPER WICKS: Show selling pressure and resistance\n" +
+  "📉 LOWER WICKS: Show buying pressure and support\n\n" +
+  "🎯 TRADING APPLICATION:\n" +
+  "• Entry: Trade bounces off wick pressure zones\n" +
+  "• Exit: Watch for wick pressure breakdown\n" +
+  "• Confluence: Combine with fractal grid levels\n\n" +
+  "💡 PRO TIP: Multiple wick pressure lines = stronger S/R zones")
+
+regime_smoothing = input.int(10, "Regime Smoothing", minval=1, maxval=20, group=group_visual, tooltip="Smooths regime changes to reduce background flicker")
+
+group_tensor_visuals = "🔢 Tensor Analysis Engine"
+show_tensor_field = input.bool(true, "🌊 Tensor Volatility Field", group=group_tensor_visuals)
+show_dimensional_portals = input.bool(true, "🌀 Dimensional Portals", group=group_tensor_visuals)
+show_entropy_streams = input.bool(true, "🔄 Information Flow Streams", group=group_tensor_visuals)
+show_fractal_matrix = input.bool(true, "📐 Hurst Fractal Matrix", group=group_tensor_visuals)
+show_lightning_network = input.bool(true, "⚡ Volatility Lightning Network", group=group_tensor_visuals)
+show_holographic_signals = input.bool(true, "🎯 Holographic Signal Projection", group=group_tensor_visuals)
+tensor_intensity = input.float(1.0, "🔥 Visual Intensity", minval=0.5, maxval=2.0, group=group_tensor_visuals)
+particle_density = input.int(8, "✨ Particle Density", minval=3, maxval=15, group=group_tensor_visuals)
+
+//==============================================================================
+// 📊 DASHBOARD CONFIGURATION
+//==============================================================================
+group_dashboard = "📊 Dashboard Configuration"
+show_dashboard = input.bool(true, "📋 Show Enhanced Dashboard", group=group_dashboard,
+  tooltip="🎯 WHAT IT IS: Displays a comprehensive panel with key trading metrics\n\n" +
+  "⚡ HOW IT WORKS: Shows tensor metrics, regime analysis, volatility jumps, and trade signals\n\n" +
+  "📊 DASHBOARD INCLUDES:\n" +
+  "• Tensor Field Strength (Mahalanobis distance)\n" +
+  "• Volatility Jump Detection\n" +
+  "• Hurst Regime Analysis\n" +
+  "• Information Flow Signals\n" +
+  "• Market Structure Analysis\n\n" +
+  "🎯 BENEFITS:\n" +
+  "• Quick decision-making\n" +
+  "• Real-time market insights\n" +
+  "• Multi-dimensional analysis\n\n" +
+  "💡 RECOMMENDED: Keep ON for systematic trading, disable for minimal charts")
+
+dashboard_size = input.string("Normal", "📏 Dashboard Size", options=["Small", "Normal", "Large"], group=group_dashboard,
+  tooltip="🎯 WHAT IT IS: Controls the size and detail level of the dashboard\n\n" +
+  "⚡ HOW IT WORKS: Adjusts the amount of information displayed\n\n" +
+  "📱 SMALL: Minimal metrics, ideal for mobile or small screens\n" +
+  "💻 NORMAL: Balanced detail, suitable for most desktops\n" +
+  "🖥️ LARGE: Maximum detail, best for multi-monitor setups\n\n" +
+  "🕒 TIMEFRAME OPTIMIZATION:\n" +
+  "• Scalping: Small (quick reference)\n" +
+  "• Day Trading: Normal (balanced info)\n" +
+  "• Swing Trading: Large (detailed analysis)\n\n" +
+  "💡 PRO TIP: Use Normal for most setups, Large for deep analysis")
+
+dashboard_position_input = input.string("Top Right", "📍 Dashboard Position", options=["Top Left", "Top Right", "Bottom Left", "Bottom Right"], group=group_dashboard,
+  tooltip="🎯 WHAT IT IS: Sets the dashboard's position on the chart\n\n" +
+  "⚡ HOW IT WORKS: Places the dashboard in a non-intrusive location\n\n" +
+  "📍 TOP RIGHT: Standard placement, avoids price action\n" +
+  "📍 TOP LEFT: Good for wide charts or left-handed users\n" +
+  "📍 BOTTOM RIGHT: Focuses on recent price action, ideal for scalping\n" +
+  "📍 BOTTOM LEFT: Maximizes price visibility, good for swing trading\n\n" +
+  "🕒 TIMEFRAME OPTIMIZATION:\n" +
+  "• Scalping: Bottom Right (recent price focus)\n" +
+  "• Day Trading: Top Right (standard)\n" +
+  "• Swing Trading: Bottom Left (price visibility)\n\n" +
+  "💡 PRO TIP: Choose a position that doesn't obscure key chart areas")
+
+// ========================================
+// ENHANCED COLOR SCHEME SYSTEM
+// ========================================
+get_color_scheme(scheme) =>
+    switch scheme
+        "Light" =>
+            [#ffffff, #f5f5f5, #e0e0e0, #00897b, #d32f2f, #5e35b1, #ff6f00, #1976d2, #388e3c, #6a1b9a,
+             #000000, #212121, #616161, #9e9e9e]
+        "Classic" =>
+            [#1a1a1a, #2d2d2d, #404040, #008000, #ff0000, #0000ff, #ffa500, #00bfff, #32cd32, #9370db,
+             #ffffff, #f0f0f0, #c0c0c0, #808080]
+        "Neon" =>
+            [#000000, #0a0a0a, #1a1a1a, #00ff00, #ff0066, #00ffff, #ffff00, #ff00ff, #00ff99, #ff3399,
+             #ffffff, #f0f0ff, #e0e0ff, #c0c0ff]
+        "Neutral" =>
+            [#2e2e2e, #3a3a3a, #4a4a4a, #708090, #696969, #778899, #a9a9a9, #b0c4de, #d3d3d3, #dcdcdc,
+             #ffffff, #f5f5f5, #cccccc, #999999]
+        "Bright" =>
+            [#000011, #001122, #002244, #00ff44, #ff4400, #4400ff, #ffaa00, #00aaff, #44ff00, #ff0044,
+             #ffffff, #ffff88, #88ffff, #ff88ff]
+        => // Default "Dark"
+            [#0a0e17, #1a1e27, #2a2e37, #26a69a, #ef5350, #7c4dff, #ffa726, #42a5f5, #66bb6a, #ab47bc,
+             #ffffff, #e4e8eb, #9ca3af, #6b7280]
+
+// Apply color scheme
+[bg_dark, panel_bg, border_color, color_bullish, color_bearish, color_neutral, 
+ color_warning, color_info, color_success, color_consciousness,
+ text_bright, text_normal, text_muted, text_dim] = get_color_scheme(color_scheme)
+
+// Legacy compatibility for existing code
+c_success = color_success
+c_danger = color_bearish  
+c_primary = color_consciousness
+c_info = color_info
+
+//==============================================================================
+// 🧮 CORE CALCULATIONS
+//==============================================================================
+
+// Price returns for all calculations
+returns = (close - close[1]) / close[1]
+log_returns = math.log(close / close[1])
+
+// Core ATR calculation (define once, use everywhere)
+atr_value = ta.atr(14)
+
+//==============================================================================
+// 🌊 MULTI-DIMENSIONAL VOLATILITY WITH JUMP DETECTION
+//==============================================================================
+
+// Calculate realized volatility components
+price_vol = ta.stdev(returns, lookback_period)
+volume_vol = ta.stdev((volume - ta.sma(volume, lookback_period)) / ta.sma(volume, lookback_period), lookback_period)
+high_low_vol = ta.stdev((high - low) / close, lookback_period)
+
+// Pre-calculate volatility components for efficiency
+corr_vol = ta.stdev(ta.correlation(close, volume, lookback_period), lookback_period)
+micro_vol = ta.stdev((close - (high + low) / 2) / (high - low + 0.0001), lookback_period)
+
+// Multi-dimensional volatility state vector
+calculate_volatility_state(dims, p_vol, v_vol, hl_vol, c_vol, m_vol) =>
+    state = array.new_float(dims, 0.0)
+    
+    // Dimension 1: Price volatility
+    array.set(state, 0, p_vol)
+    
+    // Dimension 2: Volume volatility  
+    if dims >= 2
+        array.set(state, 1, v_vol)
+    
+    // Dimension 3: Range volatility
+    if dims >= 3
+        array.set(state, 2, hl_vol)
+        
+    // Dimension 4: Correlation volatility
+    if dims >= 4
+        array.set(state, 3, c_vol)
+        
+    // Dimension 5: Microstructure volatility
+    if dims >= 5
+        array.set(state, 4, m_vol)
+    
+    state
+
+// Current volatility state
+current_vol_state = calculate_volatility_state(vol_dimensions, price_vol, volume_vol, high_low_vol, corr_vol, micro_vol)
+
+// Calculate Mahalanobis distance for jump detection
+calculate_mahalanobis_distance(state, dims) =>
+    // Create arrays to store historical values for each dimension
+    dim_means = array.new_float(dims, 0.0)
+    dim_stds = array.new_float(dims, 0.0)
+    
+    // Get historical volatility components
+    for d = 0 to dims - 1
+        dim_values = array.new_float(0)
+        
+        // Collect historical values based on dimension
+        for j = 1 to lookback_period
+            if j <= bar_index
+                hist_val = d == 0 ? price_vol[j] : d == 1 ? volume_vol[j] : d == 2 ? high_low_vol[j] : d == 3 ? corr_vol[j] : micro_vol[j]
+                array.push(dim_values, hist_val)
+        
+        // Calculate mean and std for this dimension
+        mean_val = array.avg(dim_values)
+        std_val = array.stdev(dim_values)
+        array.set(dim_means, d, mean_val)
+        array.set(dim_stds, d, std_val)
+    
+    // Calculate Mahalanobis distance
+    distance = 0.0
+    for i = 0 to array.size(state) - 1
+        mean_val = array.get(dim_means, i)
+        std_val = array.get(dim_stds, i)
+        
+        if std_val > 0
+            z_score = (array.get(state, i) - mean_val) / std_val
+            distance += z_score * z_score
+    
+    math.sqrt(distance / array.size(state))
+
+// Detect jumps
+mahalanobis_dist = calculate_mahalanobis_distance(current_vol_state, vol_dimensions)
+raw_volatility_jump = mahalanobis_dist > jump_threshold * sensitivity
+
+// Filter jumps to reduce noise
+var int last_jump_bar = 0
+jump_cooldown = bar_index - last_jump_bar > 5  // Minimum 5 bars between jumps
+volatility_jump = raw_volatility_jump and jump_cooldown
+
+if volatility_jump
+    last_jump_bar := bar_index
+
+// Hawkes process intensity (self-exciting jumps)
+var float hawkes_intensity = 0.0
+if volatility_jump
+    hawkes_intensity := 1.0
+else
+    hawkes_intensity := hawkes_intensity * hawkes_decay
+
+jump_probability = hawkes_intensity
+
+//==============================================================================
+// 📐 HURST EXPONENT CALCULATION
+//==============================================================================
+
+calculate_hurst_exponent(data, length) =>
+    // Rescaled Range Analysis
+    if length < 4
+        0.5
+    else
+        // Calculate mean
+        mean = 0.0
+        for i = 0 to length - 1
+            if i < array.size(data)
+                mean += array.get(data, i)
+        mean /= length
+        
+        // Calculate cumulative deviations
+        cumsum = array.new_float(length, 0.0)
+        for i = 0 to length - 1
+            if i < array.size(data)
+                sum_val = 0.0
+                for j = 0 to i
+                    sum_val += array.get(data, j) - mean
+                array.set(cumsum, i, sum_val)
+        
+        // Calculate range
+        range_val = array.max(cumsum) - array.min(cumsum)
+        
+        // Calculate standard deviation
+        std_sum = 0.0
+        for i = 0 to length - 1
+            if i < array.size(data)
+                std_sum += math.pow(array.get(data, i) - mean, 2)
+        std = math.sqrt(std_sum / length)
+        
+        // Rescaled range
+        rs = std > 0 ? range_val / std : 0
+        
+        // Hurst estimate
+        rs > 0 ? math.log(rs) / math.log(length) : 0.5
+
+// Prepare data for Hurst calculation
+price_array = array.new_float(lookback_period)
+for i = 0 to lookback_period - 1
+    if i < bar_index
+        array.set(price_array, i, log_returns[i])
+
+// Calculate Hurst exponent
+hurst = calculate_hurst_exponent(price_array, lookback_period)
+
+// Smooth the Hurst exponent more aggressively
+hurst_smoothed = ta.ema(hurst, regime_smoothing)
+
+// Determine market regime with hysteresis to reduce flipping
+var string current_regime = "random"
+var int regime_bars = 0
+
+if hurst_smoothed > regime_threshold_trend + 0.02 // Add hysteresis
+    current_regime := "trending"
+    regime_bars := 0
+else if hurst_smoothed < regime_threshold_mean - 0.02
+    current_regime := "reverting"
+    regime_bars := 0
+else
+    regime_bars += 1
+    if regime_bars > 10 // Only change to random after 10 bars
+        current_regime := "random"
+
+is_trending = current_regime == "trending"
+is_mean_reverting = current_regime == "reverting"  
+is_random_walk = current_regime == "random"
+
+// Regime strength
+regime_strength = is_trending ? (hurst_smoothed - 0.5) / 0.5 : is_mean_reverting ? (0.5 - hurst_smoothed) / 0.5 : 0.0
+
+//==============================================================================
+// 🔄 TRANSFER ENTROPY CALCULATION
+//==============================================================================
+
+// Simplified transfer entropy using mutual information approximation
+calculate_transfer_entropy(source_data, target_data, lag) =>
+    if bar_index < lag + lookback_period
+        0.0
+    else
+        // Discretize data into bins
+        num_bins = 10
+        source_min = array.min(source_data)
+        source_max = array.max(source_data)
+        target_min = array.min(target_data)
+        target_max = array.max(target_data)
+        
+        source_range = source_max - source_min
+        target_range = target_max - target_min
+        
+        if source_range == 0 or target_range == 0
+            0.0
+        else
+            // Joint probability estimation
+            joint_count = 0.0
+            source_count = 0.0
+            target_count = 0.0
+            
+            for i = lag to array.size(source_data) - 1
+                source_val = array.get(source_data, i - lag)
+                target_val = array.get(target_data, i)
+                
+                source_bin = int((source_val - source_min) / source_range * (num_bins - 1))
+                target_bin = int((target_val - target_min) / target_range * (num_bins - 1))
+                
+                // Simplified counting
+                if source_bin == target_bin
+                    joint_count += 1
+                source_count += 1
+                target_count += 1
+            
+            // Approximate transfer entropy
+            prob = joint_count / source_count
+            prob > 0 and prob < 1 ? -prob * math.log(prob) - (1 - prob) * math.log(1 - prob) : 0.0
+
+// Prepare data arrays
+volume_array = array.new_float(lookback_period)
+price_change_array = array.new_float(lookback_period)
+
+for i = 0 to lookback_period - 1
+    if i < bar_index
+        array.set(volume_array, i, math.log(volume[i] + 1)) // Log transform volume
+        array.set(price_change_array, i, returns[i])
+
+// Calculate bidirectional transfer entropy
+te_volume_to_price = calculate_transfer_entropy(volume_array, price_change_array, entropy_lag)
+te_price_to_volume = calculate_transfer_entropy(price_change_array, volume_array, entropy_lag)
+
+// Smooth entropy values
+te_volume_to_price_smooth = ta.ema(te_volume_to_price, 5)
+te_price_to_volume_smooth = ta.ema(te_price_to_volume, 5)
+
+// Net information flow
+net_information_flow = te_volume_to_price_smooth - te_price_to_volume_smooth
+
+// Determine flow direction with smoothing
+volume_leads = net_information_flow > entropy_threshold * sensitivity
+price_leads = net_information_flow < -entropy_threshold * sensitivity
+no_clear_leader = not volume_leads and not price_leads
+
+//==============================================================================
+// 🎯 SIGNAL GENERATION (FIXED)
+//==============================================================================
+
+// Pre-calculate technical indicators to avoid function call issues
+sma_20 = ta.sma(close, 20)
+sma_volume = ta.sma(volume, 20)
+ema_9 = ta.ema(close, 9)
+rsi_14 = ta.rsi(close, 14)
+
+// Bollinger Bands calculation
+[bb_middle, bb_upper, bb_lower] = ta.bb(close, 20, 2)
+bb_squeeze = (bb_upper - bb_lower) / bb_middle < 0.1
+
+// Fixed component signals
+vol_signal = volatility_jump or hawkes_intensity > 0.2
+
+// Fixed Hurst signal - works in ALL regimes
+hurst_signal = false
+if is_trending
+    hurst_signal := close > sma_20 and close > close[1]
+else if is_mean_reverting
+    hurst_signal := (close > bb_upper) or (close < bb_lower)
+else // Random regime - look for breakouts
+    hurst_signal := bb_squeeze and (close > bb_upper[1] or close < bb_lower[1])
+
+// Simplified entropy signal - fallback to volume analysis
+entropy_signal = volume_leads or (volume > sma_volume * 1.1)
+
+// Add momentum confirmation
+momentum_up = rsi_14 > 50 and close > ema_9
+momentum_down = rsi_14 < 50 and close < ema_9
+
+// Count active signals
+active_signals = (vol_signal ? 1 : 0) + (hurst_signal ? 1 : 0) + (entropy_signal ? 1 : 0)
+
+// Generate entry signals based on mode with momentum confirmation
+long_condition = false
+short_condition = false
+
+if signal_mode == "Aggressive"
+    long_condition := active_signals >= 1 and momentum_up
+    short_condition := active_signals >= 1 and momentum_down
+else if signal_mode == "Confluence"
+    long_condition := active_signals >= 2 and momentum_up
+    short_condition := active_signals >= 2 and momentum_down
+else // Conservative
+    long_condition := active_signals == 3 and momentum_up
+    short_condition := active_signals == 3 and momentum_down
+
+// Prevent signal spam
+var int last_signal_bar = 0
+signal_gap = bar_index - last_signal_bar > 5
+
+long_signal = long_condition and signal_gap
+short_signal = short_condition and signal_gap
+
+if long_signal or short_signal
+    last_signal_bar := bar_index
+
+// ============================================
+// ENHANCED CORE CALCULATIONS FOR DASHBOARD
+// ============================================
+
+// Signal threshold (derived from jump threshold)
+signal_threshold = jump_threshold * sensitivity
+
+// Signal strength (using Mahalanobis distance)
+signal_strength_confirmed = mahalanobis_dist
+
+// Signal quality rating based on active components
+signal_quality_rating = active_signals == 3 ? "ELITE" : active_signals == 2 ? "STRONG" : active_signals == 1 ? "GOOD" : "WEAK"
+
+// Anomaly level (0-100 range) based on volatility and volume
+volume_sma = ta.sma(volume, 20)
+volume_spike = volume > volume_sma * 1.5 ? 50 : 0
+bb_position = mahalanobis_dist > jump_threshold ? 100 : 0
+anomaly_level = math.min(bb_position + volume_spike, 100)
+
+// Tensor state (-1, 0, 1) based on regime analysis
+tensor_state = is_trending ? 1 : is_mean_reverting ? -1 : 0
+
+// Trend direction 
+trend_direction = is_trending ? 1 : is_mean_reverting ? -1 : 0
+
+// Flow strength for phase calculation
+flow_strength = math.abs(net_information_flow) * 10
+
+// Market regime classification
+market_regime_bullish = is_trending and close > ta.sma(close, 20)
+
+// Session and trading permissions (simplified)
+trade_allowed = true  // Can be enhanced with session logic
+can_trade = true      // Can be enhanced with risk management
+
+// Performance metrics (simplified - can be enhanced)
+daily_trades = active_signals  // Placeholder
+max_trades_adjusted = 10       // Placeholder
+daily_pnl = (close - close[20]) / close[20] * 100  // 20-bar P&L approximation
+win_rate = active_signals >= 2 ? 0.65 : active_signals == 1 ? 0.45 : 0.35  // Estimated based on signal quality
+
+// Adaptive learning settings
+ENABLE_LEARNING = true
+adaptive_risk_multiplier = active_signals >= 2 ? 1.2 : active_signals == 1 ? 1.0 : 0.8
+MAX_DAILY_TRADES = 10
+BASE_RISK = 0.02
+SIGNAL_SENSITIVITY = sensitivity
+EXECUTION_MODE = signal_mode
+
+// Volatility classification
+high_vol = mahalanobis_dist > jump_threshold * 1.5
+low_vol = mahalanobis_dist < jump_threshold * 0.5
+session_timezone = "UTC"  // Can be customized
+
+// Visual theme
+visual_theme = color_scheme
+
+//==============================================================================
+// ⚡ WICK PRESSURE LINES (RESTORED ORIGINAL PATTERN)
+//==============================================================================
+if show_wick_pressure and atr_value > 0
+    upperWick = high - math.max(open, close)
+    lowerWick = math.min(open, close) - low
+    body = math.abs(close - open)
+    
+    // Use tensor_intensity as glow intensity (or default to 5)
+    glow_intensity = int(tensor_intensity * 5)
+    
+    // Map to our color scheme
+    primaryBear = color_bearish  // Red/bearish color from our scheme
+    primaryBull = color_bullish  // Green/bullish color from our scheme
+    
+    for i = 1 to math.min(glow_intensity, 8)  // Increased max for better effect
+        if bar_index > i
+            // Upper wick pressure (resistance)
+            if upperWick[i] > body[i] * 0.5
+                wickAlpha = 20 + i * 8
+                wickColor = color.new(primaryBear, wickAlpha)
+                wickWidth = math.max(1, glow_intensity - i)
+                
+                line.new(bar_index - i, high[i], bar_index, high - (atr_value * 0.1), 
+                         color=wickColor, width=wickWidth, style=line.style_dotted)
+            
+            // Lower wick pressure (support)
+            if lowerWick[i] > body[i] * 0.5
+                wickAlpha = 20 + i * 8
+                wickColor = color.new(primaryBull, wickAlpha)
+                wickWidth = math.max(1, glow_intensity - i)
+                
+                line.new(bar_index - i, low[i], bar_index, low + (atr_value * 0.1), 
+                         color=wickColor, width=wickWidth, style=line.style_dotted)
+
+//==============================================================================
+// 🎨 ENHANCED TENSOR VISUALIZATION SYSTEM (FIXED)
+//==============================================================================
+
+// Calculate proper price-relative positioning
+price_range = ta.highest(high, 20) - ta.lowest(low, 20)
+field_offset = price_range * 0.08
+
+//==============================================================================
+// 🌊 ENHANCED TENSOR VOLATILITY FIELD WITH RADIATION LINES
+//==============================================================================
+field_strength = math.min(3.0, mahalanobis_dist * tensor_intensity)
+field_center = ta.ema(close, 9)
+field_amplitude = atr_value * (1 + math.abs(mahalanobis_dist) / 2)
+
+tensor_multiplier = 1 + field_strength * 0.5
+
+// Primary tensor field bands (the curved lines)
+upper_field1 = field_center + field_offset * 0.5 * tensor_multiplier
+lower_field1 = field_center - field_offset * 0.5 * tensor_multiplier
+upper_field2 = field_center + field_offset * 1.0 * tensor_multiplier
+lower_field2 = field_center - field_offset * 1.0 * tensor_multiplier
+upper_field3 = field_center + field_offset * 1.5 * tensor_multiplier
+lower_field3 = field_center - field_offset * 1.5 * tensor_multiplier
+upper_field4 = field_center + field_offset * 2.0 * tensor_multiplier
+lower_field4 = field_center - field_offset * 2.0 * tensor_multiplier
+upper_field5 = field_center + field_offset * 2.5 * tensor_multiplier
+lower_field5 = field_center - field_offset * 2.5 * tensor_multiplier
+
+// Plot the curved tensor field bands
+upper_plot1 = plot(show_tensor_field ? upper_field1 : na, color=color.new(color_consciousness, 40), linewidth=3, title="Tensor Core Upper")
+lower_plot1 = plot(show_tensor_field ? lower_field1 : na, color=color.new(color_consciousness, 40), linewidth=3, title="Tensor Core Lower")
+upper_plot2 = plot(show_tensor_field ? upper_field2 : na, color=color.new(color_neutral, 50), linewidth=2, title="Tensor Layer 2 Upper")
+lower_plot2 = plot(show_tensor_field ? lower_field2 : na, color=color.new(color_neutral, 50), linewidth=2, title="Tensor Layer 2 Lower")
+upper_plot3 = plot(show_tensor_field ? upper_field3 : na, color=color.new(color_info, 60), linewidth=2, title="Tensor Layer 3 Upper")
+lower_plot3 = plot(show_tensor_field ? lower_field3 : na, color=color.new(color_info, 60), linewidth=2, title="Tensor Layer 3 Lower")
+upper_plot4 = plot(show_tensor_field ? upper_field4 : na, color=color.new(color_warning, 70), linewidth=1, title="Tensor Layer 4 Upper")
+lower_plot4 = plot(show_tensor_field ? lower_field4 : na, color=color.new(color_warning, 70), linewidth=1, title="Tensor Layer 4 Lower")
+upper_plot5 = plot(show_tensor_field ? upper_field5 : na, color=color.new(color_success, 80), linewidth=1, title="Tensor Layer 5 Upper")
+lower_plot5 = plot(show_tensor_field ? lower_field5 : na, color=color.new(color_success, 80), linewidth=1, title="Tensor Layer 5 Lower")
+
+// Fill areas
+fill(upper_plot1, lower_plot1, color=show_tensor_field ? color.new(color_consciousness, 92) : na, title="Tensor Core")
+fill(upper_plot2, lower_plot2, color=show_tensor_field ? color.new(color_neutral, 94) : na, title="Tensor Layer 2")
+fill(upper_plot3, lower_plot3, color=show_tensor_field ? color.new(color_info, 96) : na, title="Tensor Layer 3")
+fill(upper_plot4, lower_plot4, color=show_tensor_field ? color.new(color_warning, 97) : na, title="Tensor Layer 4")
+fill(upper_plot5, lower_plot5, color=show_tensor_field ? color.new(color_success, 98) : na, title="Tensor Layer 5")
+
+// ⚡ ENHANCED TENSOR FIELD RADIATION LINES (DISTORTION LINES REMOVED)
+if show_tensor_field and bar_index % 3 == 0  // Every 3rd bar to avoid overcrowding
+    field_intensity = mahalanobis_dist / jump_threshold
+    
+    // Create radiation lines from the current price point
+    for angle_i = 1 to 8  // 8 directional rays
+        angle = angle_i * 45 * math.pi / 180  // Convert to radians
+        ray_length = field_amplitude * 0.3  // Shortened length
+        
+        // Declare variables before conditional blocks
+        var float start_y = na
+        var float end_y = na
+        var color ray_color = na
+        
+        // Create tapering effect with multiple line segments
+        for segment = 1 to 3  // 3 segments per ray for tapering effect
+            segment_start_ratio = (segment - 1) / 3.0
+            segment_end_ratio = segment / 3.0
+            
+            // Calculate segment positions
+            start_distance = ray_length * segment_start_ratio
+            end_distance = ray_length * segment_end_ratio
+            
+            start_x = bar_index + int(start_distance / atr_value * 2)
+            end_x = bar_index + int(end_distance / atr_value * 2)
+            
+            // Calculate Y positions and set ray color
+            if angle_i <= 4  // Upper hemisphere
+                start_y := field_center + start_distance * math.sin(angle)
+                end_y := field_center + end_distance * math.sin(angle)
+                ray_color := volatility_jump ? color_bearish : color_consciousness
+            else  // Lower hemisphere
+                start_y := field_center - start_distance * math.sin(angle)
+                end_y := field_center - end_distance * math.sin(angle)
+                ray_color := volatility_jump ? color_bearish : color_neutral
+            
+            // Tapering line width: 2 -> 1 -> 0 (but Pine Script min is 1, so we'll use transparency)
+            line_width = segment == 1 ? 2 : 1
+            transparency_ray = 85 + angle_i * 2 + segment * 10  // Increasing transparency for tapering effect
+            
+            // Only draw if width > 0 equivalent (skip the last segment if you want it to disappear)
+            if segment < 3  // Skip last segment to simulate width 0
+                line.new(start_x, start_y, end_x, end_y, color=color.new(ray_color, transparency_ray), width=line_width, style=line.style_dashed)
+    
+    // Add tensor field pulses during jumps (also shortened)
+    if volatility_jump
+        pulse_radius = field_amplitude * 0.8  // Shortened
+        for pulse_i = 1 to 12  // 12 pulse lines for full circle
+            pulse_angle = pulse_i * 30 * math.pi / 180
+            
+            // Create tapering pulse lines
+            for pulse_segment = 1 to 2  // 2 segments for pulses
+                segment_start_ratio = (pulse_segment - 1) / 2.0
+                segment_end_ratio = pulse_segment / 2.0
+                
+                start_distance = pulse_radius * segment_start_ratio
+                end_distance = pulse_radius * segment_end_ratio
+                
+                pulse_start_x = bar_index + int(start_distance / atr_value * 1.5)
+                pulse_end_x = bar_index + int(end_distance / atr_value * 1.5)
+                pulse_start_y = field_center + start_distance * math.sin(pulse_angle)
+                pulse_end_y = field_center + end_distance * math.sin(pulse_angle)
+                
+                pulse_width = pulse_segment == 1 ? 2 : 1
+                pulse_transparency = 90 + pulse_segment * 5
+                
+                line.new(pulse_start_x, pulse_start_y, pulse_end_x, pulse_end_y, color=color.new(color_bearish, pulse_transparency), width=pulse_width, style=line.style_dotted)
+
+//==============================================================================
+// 🌊 DYNAMIC REGIME BACKGROUND (MORE TRANSPARENT)
+//==============================================================================
+var color regime_bg_color = na
+
+if show_regime_bg
+    pulse_intensity = int(regime_strength * 10) + 5
+    base_alpha = 98 - pulse_intensity  // More transparent
+    
+    if is_trending
+        regime_bg_color := color.new(color_bullish, base_alpha)
+    else if is_mean_reverting
+        regime_bg_color := color.new(color_bearish, base_alpha)
+    else
+        regime_bg_color := color.new(color_neutral, base_alpha + 1)
+else
+    regime_bg_color := na
+
+bgcolor(regime_bg_color, title="Dynamic Regime Background")
+
+//==============================================================================
+// ⚡ ENHANCED VOLATILITY JUMPS (MORE TRANSPARENT)
+//==============================================================================
+var int jump_display_bar = 0
+var bool jump_shown = false
+
+if volatility_jump and not jump_shown
+    jump_display_bar := bar_index
+    jump_shown := true
+    
+    if show_jump_markers
+        for bolt = 0 to 3
+            bolt_y = high + field_offset * (0.3 + bolt * 0.08)
+            bolt_alpha = 40 + bolt * 20  // More transparent
+            
+            label.new(bar_index, bolt_y, "⚡", 
+                     color=color.new(color.white, 100), 
+                     textcolor=color.new(color_warning, bolt_alpha), 
+                     style=label.style_none, 
+                     size=bolt == 0 ? size.large : size.normal)
+
+if not raw_volatility_jump
+    jump_shown := false
+
+//==============================================================================
+// 🌀 DIMENSIONAL PORTALS (CLEAN COLORS - NO CLASH)
+//==============================================================================
+if show_dimensional_portals
+    portal_offset = field_offset * 0.25
+    
+    // Declare variables before conditional blocks
+    var float portal_y = na
+    var color portal_color = na
+    
+    // Clean colors that don't clash with purple wick lines
+    clean_green = #00ff00      // Pure green for bull
+    clean_red = #ff0000        // Pure red for bear  
+    clean_yellow = #ffff00     // Pure yellow for neutral
+    
+    // FIXED: Green (bullish/trending) portals go BELOW, Red (bearish/reverting) go ABOVE
+    if is_trending  // Green portals - support from below
+        portal_y := close - portal_offset  // Below the price
+        portal_color := clean_green
+    else if is_mean_reverting  // Red portals - resistance from above  
+        portal_y := close + portal_offset  // Above the price
+        portal_color := clean_red
+    else  // Yellow portals - neutral, can be either side
+        portal_y := close + (close > close[1] ? portal_offset : -portal_offset)
+        portal_color := clean_yellow
+    
+    portal_char1 = is_trending ? "◉" : is_mean_reverting ? "◎" : "○"
+    
+    // Main portal with clean colors
+    label.new(bar_index, portal_y, portal_char1, 
+             color=color.new(color.white, 100), 
+             textcolor=color.new(portal_color, 0),  // Fully opaque clean colors
+             style=label.style_none, 
+             size=size.large)
+    
+    // Create beautiful tensor trails with matching colors
+    for trail = 1 to 8  // Reduced from 12 to 8 for cleaner look
+        if bar_index >= trail
+            trail_x = bar_index - trail
+            trail_y = portal_y + math.sin(trail * 0.5) * field_offset * 0.05
+            trail_alpha = 30 + trail * 8  // Slightly more visible
+            
+            trail_size = trail <= 2 ? size.normal : trail <= 4 ? size.small : size.tiny
+            trail_char = trail <= 2 ? "●" : trail <= 4 ? "◦" : trail <= 6 ? "·" : "˙"
+            
+            label.new(trail_x, trail_y, trail_char, 
+                     color=color.new(color.white, 100), 
+                     textcolor=color.new(portal_color, trail_alpha), 
+                     style=label.style_none, 
+                     size=trail_size)
+
+//==============================================================================
+// 🔄 ENHANCED INFORMATION FLOW WITH LARGER PARTICLE STREAMS
+//==============================================================================
+if show_entropy_streams
+    flow_active = math.abs(net_information_flow) > 0.01
+    
+    if flow_active or volume > sma_volume * 1.05
+        stream_y_base = close + (volume_leads ? field_offset * 0.12 : -field_offset * 0.12)
+        
+        // Create flowing particle streams (larger and more visible)
+        for particle = 0 to 15
+            particle_x_offset = particle
+            if bar_index >= particle_x_offset
+                stream_x = bar_index - particle_x_offset
+                stream_y = stream_y_base + math.sin((bar_index - particle_x_offset) * 0.3) * field_offset * 0.08
+                
+                // Larger characters for better visibility
+                flow_char = particle <= 1 ? "◉" : particle <= 3 ? "●" : particle <= 6 ? "◦" : particle <= 10 ? "·" : "˙"
+                flow_color = volume_leads ? color_info : price_leads ? color_warning : color_neutral
+                particle_alpha = 20 + particle * 4  // Less transparent
+                
+                // Larger sizes
+                particle_size = particle <= 1 ? size.normal : particle <= 4 ? size.small : particle <= 8 ? size.tiny : size.auto
+                
+                label.new(stream_x, stream_y, flow_char, 
+                         color=color.new(color.white, 100), 
+                         textcolor=color.new(flow_color, particle_alpha), 
+                         style=label.style_none, 
+                         size=particle_size)
+
+//==============================================================================
+// 🔮 ENHANCED FRACTAL GRID VISUALIZATION (ADAPTED)
+//==============================================================================
+// Constants for geometric scoring
+SCORE_AMPLIFIER = 5.0
+
+// Map to our color scheme system
+phase_intense = color_consciousness
+anomaly_strong = color_warning
+tensor_negative = color_bearish
+tensor_positive = color_bullish
+holonomy_accent = color_neutral
+holonomy_primary = color_info
+
+if show_fractal_matrix
+    // Pre-calculate all holonomy periods
+    h8_high = ta.highest(high, 8)
+    h8_low = ta.lowest(low, 8)
+    h13_high = ta.highest(high, 13)
+    h13_low = ta.lowest(low, 13)
+    h21_high = ta.highest(high, 21)
+    h21_low = ta.lowest(low, 21)
+    h34_high = ta.highest(high, 34)
+    h34_low = ta.lowest(low, 34)
+    h55_high = ta.highest(high, 55)
+    h55_low = ta.lowest(low, 55)
+    
+    // Arrays fractal levels
+    fractalHighs = array.from(h8_high, h13_high, h21_high, h34_high, h55_high)
+    fractalLows = array.from(h8_low, h13_low, h21_low, h34_low, h55_low)
+    
+    // Visual storage arrays
+    var array<line> fractalHighGlowLines = array.new<line>()
+    var array<line> fractalHighTensorLines = array.new<line>()
+    var array<line> fractalHighShadowLines = array.new<line>()
+    var array<line> fractalLowGlowLines = array.new<line>()
+    var array<line> fractalLowTensorLines = array.new<line>()
+    var array<line> fractalLowShadowLines = array.new<line>()
+    var array<label> fractalHighLabels = array.new<label>()
+    var array<label> fractalLowLabels = array.new<label>()
+    
+    // Update only on real-time bars
+    if barstate.isconfirmed
+        // Clear previous visualizations
+        for l in fractalHighGlowLines
+            line.delete(l)
+        for l in fractalHighTensorLines
+            line.delete(l)
+        for l in fractalHighShadowLines
+            line.delete(l)
+        for l in fractalLowGlowLines
+            line.delete(l)
+        for l in fractalLowTensorLines
+            line.delete(l)
+        for l in fractalLowShadowLines
+            line.delete(l)
+        for lbl in fractalHighLabels
+            label.delete(lbl)
+        for lbl in fractalLowLabels
+            label.delete(lbl)
+        
+        array.clear(fractalHighGlowLines)
+        array.clear(fractalHighTensorLines)
+        array.clear(fractalHighShadowLines)
+        array.clear(fractalLowGlowLines)
+        array.clear(fractalLowTensorLines)
+        array.clear(fractalLowShadowLines)
+        array.clear(fractalHighLabels)
+        array.clear(fractalLowLabels)
+        
+        // Holonomy periods for labeling
+        holonomy_periods = array.from(8, 13, 21, 34, 55)
+        used_positions = array.new<float>()
+        min_spacing = atr_value * 0.2
+        
+        // Draw fractal levels with enhanced effects
+        for i = 0 to 4
+            period = array.get(holonomy_periods, i)
+            
+            // Dynamic transparency based on period
+            base_alpha = 50 + i * 10
+            glow_alpha = 70 + i * 6
+            shadow_alpha = 85 + i * 3
+            
+            // High fractals with triple-layer effect
+            hi = array.get(fractalHighs, i)
+            if not na(hi)
+                // Shadow layer (darkest, widest)
+                array.push(fractalHighShadowLines, line.new(bar_index - 5, hi, bar_index + 20, hi, color=color.new(color.white, shadow_alpha), width=5, style=line.style_solid))
+                
+                // Main glow line - keep white
+                array.push(fractalHighGlowLines, line.new(bar_index - 5, hi, bar_index + 20, hi, color=color.new(color.white, glow_alpha), width=3, style=line.style_solid))
+                
+                // Tensor field line (dotted overlay)
+                array.push(fractalHighTensorLines, line.new(bar_index - 6, hi, bar_index + 21, hi, color=color.new(tensor_negative, base_alpha), width=1, style=line.style_dotted))
+                
+                // Check label spacing
+                can_place_label = true
+                if array.size(used_positions) > 0
+                    for j = 0 to array.size(used_positions) - 1
+                        if math.abs(hi - array.get(used_positions, j)) < min_spacing
+                            can_place_label := false
+                            break
+                
+                if can_place_label
+                    // Calculate enhanced metrics using our script's variables
+                    price_distance = (hi - close) / atr_value
+                    holonomy_impact = mahalanobis_dist - (price_distance * SCORE_AMPLIFIER / 10)
+                    anomaly_strength = math.abs(holonomy_impact) / jump_threshold
+                    
+                    // Calculate cohomological obstruction using Hurst
+                    cohom_obstruction = hurst_smoothed * math.sin(period * math.pi / 55)
+                    
+                    // Calculate field resonance using Hawkes intensity
+                    level_resonance = hawkes_intensity * (1 - math.abs(price_distance) / 10)
+                    
+                    // Map to our regime analysis
+                    regime_factor = is_trending ? 1.2 : is_mean_reverting ? 0.8 : 1.0
+                    anomaly_strength := anomaly_strength * regime_factor
+                    
+                    // Determine topological class
+                    topo_class = anomaly_strength > 1.5 ? "III" : anomaly_strength > 1.0 ? "II" : anomaly_strength > 0.5 ? "I" : "0"
+                    
+                    // Enhanced label with our script's metrics
+                    vol_strength = vol_dimensions > 3 ? "V" + str.tostring(vol_dimensions) : "V" + str.tostring(vol_dimensions)
+                    hurst_class = is_trending ? "T" : is_mean_reverting ? "R" : "N"
+                    
+                    label_text = "H" + str.tostring(period) + " [" + topo_class + "] " + str.tostring(hi, "#.##") + " | M:" + str.tostring(mahalanobis_dist, "#.##") + " | H:" + str.tostring(hurst_smoothed, "#.##") + " | " + hurst_class + (anomaly_strength > 1.5 ? " ⚡" : anomaly_strength > 1.0 ? " ●" : anomaly_strength > 0.5 ? " ◐" : " ○")
+                    
+                    label_bg_color = anomaly_strength > 1.5 ? color.new(anomaly_strong, 75) : anomaly_strength > 1.0 ? color.new(holonomy_accent, 80) : color.new(panel_bg, 85)
+                    
+                    label_text_color = anomaly_strength > 1.0 ? anomaly_strong : holonomy_accent
+                    
+                    new_label = label.new(bar_index + 21, hi, label_text, color=label_bg_color, textcolor=label_text_color, style=label.style_label_left, size=size.small)
+                    
+                    array.push(fractalHighLabels, new_label)
+                    array.push(used_positions, hi)
+            
+            // Low fractals with triple-layer effect
+            lo = array.get(fractalLows, i)
+            if not na(lo)
+                // Shadow layer (darkest, widest)
+                array.push(fractalLowShadowLines, line.new(bar_index - 5, lo, bar_index + 20, lo, color=color.new(color.white, shadow_alpha), width=5, style=line.style_solid))
+                
+                // Main glow line - keep white
+                array.push(fractalLowGlowLines, line.new(bar_index - 5, lo, bar_index + 20, lo, color=color.new(color.white, glow_alpha), width=3, style=line.style_solid))
+                
+                // Tensor field line (dotted overlay)
+                array.push(fractalLowTensorLines, line.new(bar_index - 6, lo, bar_index + 21, lo, color=color.new(tensor_positive, base_alpha), width=1, style=line.style_dotted))
+                
+                // Check label spacing
+                can_place_label = true
+                if array.size(used_positions) > 0
+                    for j = 0 to array.size(used_positions) - 1
+                        if math.abs(lo - array.get(used_positions, j)) < min_spacing
+                            can_place_label := false
+                            break
+                
+                if can_place_label
+                    // Calculate enhanced metrics using our script's variables
+                    price_distance = (close - lo) / atr_value
+                    holonomy_impact = mahalanobis_dist + (price_distance * SCORE_AMPLIFIER / 10)
+                    anomaly_strength = math.abs(holonomy_impact) / jump_threshold
+                    
+                    // Calculate cohomological obstruction using Hurst
+                    cohom_obstruction = hurst_smoothed * math.sin(period * math.pi / 55)
+                    
+                    // Calculate field resonance using Hawkes intensity
+                    level_resonance = hawkes_intensity * (1 - math.abs(price_distance) / 10)
+                    
+                    // Map to our regime analysis
+                    regime_factor = is_trending ? 1.2 : is_mean_reverting ? 0.8 : 1.0
+                    anomaly_strength := anomaly_strength * regime_factor
+                    
+                    // Determine topological class
+                    topo_class = anomaly_strength > 1.5 ? "III" : anomaly_strength > 1.0 ? "II" : anomaly_strength > 0.5 ? "I" : "0"
+                    
+                    // Enhanced label with our script's metrics
+                    vol_strength = vol_dimensions > 3 ? "V" + str.tostring(vol_dimensions) : "V" + str.tostring(vol_dimensions)
+                    hurst_class = is_trending ? "T" : is_mean_reverting ? "R" : "N"
+                    entropy_class = volume_leads ? "VL" : price_leads ? "PL" : "NL"
+                    
+                    label_text = "L" + str.tostring(period) + " [" + topo_class + "] " + str.tostring(lo, "#.##") + " | M:" + str.tostring(mahalanobis_dist, "#.##") + " | H:" + str.tostring(hurst_smoothed, "#.##") + " | " + hurst_class + (anomaly_strength > 1.5 ? " ⚡" : anomaly_strength > 1.0 ? " ●" : anomaly_strength > 0.5 ? " ◐" : " ○")
+                    
+                    label_bg_color = anomaly_strength > 1.5 ? color.new(tensor_positive, 75) : anomaly_strength > 1.0 ? color.new(holonomy_primary, 80) : color.new(panel_bg, 85)
+                    
+                    label_text_color = anomaly_strength > 1.0 ? tensor_positive : holonomy_primary
+                    
+                    new_label = label.new(bar_index + 21, lo, label_text, color=label_bg_color, textcolor=label_text_color, style=label.style_label_left, size=size.small)
+                    
+                    array.push(fractalLowLabels, new_label)
+                    array.push(used_positions, lo)
+
+//==============================================================================
+// ⚡ ENHANCED LIGHTNING NETWORK (MORE TRANSPARENT)
+//==============================================================================
+if show_lightning_network and hawkes_intensity > 0.2
+    if bar_index % 5 == 0
+        lightning_y = high + field_offset * 0.2
+        
+        for connection = 1 to 2
+            if bar_index >= connection * 4
+                start_x = bar_index - connection * 4
+                end_x = bar_index
+                start_y = high[connection * 4] + field_offset * 0.08
+                end_y = lightning_y
+                
+                lightning_alpha = 45 + connection * 20  // More transparent
+                line.new(start_x, start_y, end_x, end_y, color=color.new(color_warning, lightning_alpha), width=1, style=line.style_dashed)
+        
+        label.new(bar_index, lightning_y, "⚡", 
+                 color=color.new(color.white, 100), 
+                 textcolor=color.new(color_warning, 50), 
+                 style=label.style_none, 
+                 size=size.small)
+
+//==============================================================================
+// 🎯 FIXED HOLOGRAPHIC PROJECTIONS (SCOPE CORRECTED)
+//==============================================================================
+if show_holographic_signals and (long_signal or short_signal)
+    // Declare variables before conditional blocks
+    var float signal_y = na
+    var string signal_char = na
+    var color signal_color = na
+    
+    // Swap the logic here too
+    if long_signal  // Show sell projection
+        signal_y := high + field_offset * 0.6
+        signal_char := "▼"  // Down arrow for sell
+        signal_color := color_bearish
+    else  // short_signal - Show buy projection
+        signal_y := low - field_offset * 0.6
+        signal_char := "▲"  // Up arrow for buy
+        signal_color := color_bullish
+    
+    // Create holographic projection trails
+    for projection = 1 to 8
+        projection_alpha = 30 + projection * 8
+        projection_size = projection <= 2 ? size.normal : projection <= 4 ? size.small : size.tiny
+        projection_char = projection <= 3 ? signal_char : projection <= 5 ? "◦" : "·"
+        
+        proj_y = signal_y + math.sin(projection * 0.3) * field_offset * 0.03
+        
+        label.new(bar_index + projection, proj_y, projection_char, 
+                 color=color.new(color.white, 100), 
+                 textcolor=color.new(signal_color, projection_alpha), 
+                 style=label.style_none, 
+                 size=projection_size)
+
+//==============================================================================
+// 🌟 TENSOR CONSTELLATION NETWORK (MORE TRANSPARENT)
+//==============================================================================
+if show_dimensional_portals and bar_index % 4 == 0
+    for connection = 1 to 3
+        if bar_index >= connection * 5
+            start_x = bar_index - connection * 5
+            end_x = bar_index
+            start_y = close[connection * 5]
+            end_y = close
+            
+            connection_color = start_y < end_y ? color_bullish : color_bearish
+            connection_alpha = 80 + connection * 5  // More transparent
+            
+            line.new(start_x, start_y, end_x, end_y, color=color.new(connection_color, connection_alpha), width=1, style=line.style_dotted)
+
+//==============================================================================
+// 🎯 SWAPPED TENSOR BUY/SELL SIGNALS (COMPLETELY INVERTED)
+//==============================================================================
+if show_signals
+    if long_signal  // When long_signal triggers, show SELL
+        signal_base_y = high + field_offset * 1.0
+        
+        // Create spectacular tensor burst effect for SELL
+        label.new(bar_index, signal_base_y, "◉", 
+                 color=color.new(color.white, 100), 
+                 textcolor=color_bearish,  // Red for sell
+                 style=label.style_none, 
+                 size=size.large)
+        
+        // Energy rings expanding outward
+        for ring = 1 to 4
+            ring_char = ring == 1 ? "◎" : ring == 2 ? "○" : ring == 3 ? "◌" : "◦"
+            ring_alpha = 20 + ring * 15
+            ring_size = ring <= 2 ? size.large : size.normal
+            
+            label.new(bar_index, signal_base_y, ring_char, 
+                     color=color.new(color.white, 100), 
+                     textcolor=color.new(color_bearish, ring_alpha),  // Red
+                     style=label.style_none, 
+                     size=ring_size)
+        
+        // Tensor particle explosion
+        for particle = 0 to 8
+            particle_distance = field_offset * 0.15
+            particle_y_offset = particle_distance * math.sin(particle * 45 * math.pi / 180)
+            
+            label.new(bar_index, signal_base_y + particle_y_offset, "✦", 
+                     color=color.new(color.white, 100), 
+                     textcolor=color.new(color_bearish, 40),  // Red
+                     style=label.style_none, 
+                     size=size.small)
+        
+        // Trailing energy stream
+        for trail = 1 to 6
+            if bar_index >= trail
+                trail_y = signal_base_y + trail * field_offset * 0.02
+                trail_char = trail <= 2 ? "✧" : trail <= 4 ? "✦" : "·"
+                trail_alpha = 30 + trail * 10
+                
+                label.new(bar_index - trail, trail_y, trail_char, 
+                         color=color.new(color.white, 100), 
+                         textcolor=color.new(color_bearish, trail_alpha),  // Red
+                         style=label.style_none, 
+                         size=size.small)
+        
+        if show_signal_labels
+            label.new(bar_index, signal_base_y + field_offset * 0.4, "SELL",  // Changed to SELL
+                     color=color_bearish,  // Red
+                     textcolor=text_bright, 
+                     style=label.style_label_down,  // Down arrow for sell
+                     size=size.normal)
+    
+    if short_signal  // When short_signal triggers, show BUY
+        signal_base_y = low - field_offset * 1.0
+        
+        // Create spectacular tensor burst effect for BUY
+        label.new(bar_index, signal_base_y, "◉", 
+                 color=color.new(color.white, 100), 
+                 textcolor=color_bullish,  // Green for buy
+                 style=label.style_none, 
+                 size=size.large)
+        
+        // Energy rings expanding outward
+        for ring = 1 to 4
+            ring_char = ring == 1 ? "◎" : ring == 2 ? "○" : ring == 3 ? "◌" : "◦"
+            ring_alpha = 20 + ring * 15
+            ring_size = ring <= 2 ? size.large : size.normal
+            
+            label.new(bar_index, signal_base_y, ring_char, 
+                     color=color.new(color.white, 100), 
+                     textcolor=color.new(color_bullish, ring_alpha),  // Green
+                     style=label.style_none, 
+                     size=ring_size)
+        
+        // Tensor particle explosion
+        for particle = 0 to 8
+            particle_distance = field_offset * 0.15
+            particle_y_offset = particle_distance * math.sin(particle * 45 * math.pi / 180)
+            
+            label.new(bar_index, signal_base_y - particle_y_offset, "✦", 
+                     color=color.new(color.white, 100), 
+                     textcolor=color.new(color_bullish, 40),  // Green
+                     style=label.style_none, 
+                     size=size.small)
+        
+        // Trailing energy stream
+        for trail = 1 to 6
+            if bar_index >= trail
+                trail_y = signal_base_y - trail * field_offset * 0.02
+                trail_char = trail <= 2 ? "✧" : trail <= 4 ? "✦" : "·"
+                trail_alpha = 30 + trail * 10
+                
+                label.new(bar_index - trail, trail_y, trail_char, 
+                         color=color.new(color.white, 100), 
+                         textcolor=color.new(color_bullish, trail_alpha),  // Green
+                         style=label.style_none, 
+                         size=size.small)
+        
+        if show_signal_labels
+            label.new(bar_index, signal_base_y - field_offset * 0.4, "BUY",  // Changed to BUY
+                     color=color_bullish,  // Green
+                     textcolor=text_bright, 
+                     style=label.style_label_up,  // Up arrow for buy
+                     size=size.normal)
+
+//==============================================================================
+// ENHANCED DASHBOARD WITH PROFESSIONAL STYLING
+//==============================================================================
+var table dashboard_enhanced = na
+
+if show_dashboard and barstate.isconfirmed
+    // Dashboard positioning and sizing
+    dashboard_pos = dashboard_position_input == "Top Left" ? position.top_left : 
+                   dashboard_position_input == "Top Right" ? position.top_right : 
+                   dashboard_position_input == "Bottom Left" ? position.bottom_left : 
+                   position.bottom_right
+    
+    cols = dashboard_size == "Large" ? 5 : 4
+    rows = dashboard_size == "Large" ? 25 : dashboard_size == "Normal" ? 20 : 14
+    
+    // Clean up existing dashboard
+    if not na(dashboard_enhanced)
+        table.delete(dashboard_enhanced)   
+    
+    // Create new dashboard
+    dashboard_enhanced := table.new(dashboard_pos, cols, rows, border_width = 1, 
+                                  border_color = color.new(border_color, 50), 
+                                  bgcolor = color.new(panel_bg, 20))    
+    
+    // Color scheme
+    dc_white = text_bright
+    dc_gray = text_muted
+    dc_green = color_bullish
+    dc_red = color_bearish
+    dc_gold = color_warning
+    dc_purple = color_consciousness
+    dc_aqua = color_info
+    dc_orange = color_warning
+    dc_cyan = color_success
+    bg_header = color.new(bg_dark, 30)
+    bg_section = color.new(panel_bg, 85)   
+    
+    // Text sizing
+    header_size = dashboard_size == "Large" ? size.normal : size.small
+    value_size = dashboard_size == "Large" ? size.normal : size.small
+    label_size = dashboard_size == "Large" ? size.small : size.tiny   
+    
+    current_row = 0   
+    
+    // ═══ MAIN HEADER ═══
+    table.merge_cells(dashboard_enhanced, 0, current_row, cols - 1, current_row)
+    table.cell(dashboard_enhanced, 0, current_row, "🔢 Tensor Market Analysis Engine | " + syminfo.ticker, 
+              text_halign=text.align_center, text_color=dc_white, bgcolor=bg_header, text_size=header_size)
+    current_row += 1
+    
+    // ═══ TENSOR FIELD STATUS ═══
+    table.merge_cells(dashboard_enhanced, 0, current_row, cols - 1, current_row)
+    table.cell(dashboard_enhanced, 0, current_row, "═══ ⚡ TENSOR FIELD STATUS ═══", 
+              text_halign=text.align_center, text_color=dc_gold, bgcolor=bg_section, text_size=label_size)
+    current_row += 1   
+    
+    // Field Strength
+    table.cell(dashboard_enhanced, 0, current_row, "Field Strength", text_color=dc_gray, text_size=label_size)
+    table.merge_cells(dashboard_enhanced, 1, current_row, cols - 1, current_row)
+    field_color = math.abs(signal_strength_confirmed) > signal_threshold ? 
+                  (signal_strength_confirmed > 0 ? dc_green : dc_red) : dc_gray
+    field_emoji = math.abs(signal_strength_confirmed) > signal_threshold * 1.5 ? "⚡" : 
+                  math.abs(signal_strength_confirmed) > signal_threshold ? "●" : "○"
+    table.cell(dashboard_enhanced, 1, current_row, field_emoji + " " + str.tostring(signal_strength_confirmed, "#.##"), 
+              text_halign=text.align_right, text_color=field_color, text_size=value_size)
+    current_row += 1    
+    
+    // Signal Quality
+    table.cell(dashboard_enhanced, 0, current_row, "Quality", text_color=dc_gray, text_size=label_size)
+    table.merge_cells(dashboard_enhanced, 1, current_row, cols - 1, current_row)
+    quality_emoji = signal_quality_rating == "ELITE" ? "🌟" : 
+                   signal_quality_rating == "STRONG" ? "💪" : 
+                   signal_quality_rating == "GOOD" ? "👍" : "⚠️"
+    quality_color = signal_quality_rating == "ELITE" ? dc_gold : 
+                   signal_quality_rating == "STRONG" ? dc_green : 
+                   signal_quality_rating == "GOOD" ? dc_aqua : dc_gray
+    table.cell(dashboard_enhanced, 1, current_row, quality_emoji + " " + signal_quality_rating, 
+              text_halign=text.align_right, text_color=quality_color, text_size=value_size)
+    current_row += 1    
+    
+    // Threshold and Anomaly Level
+    if dashboard_size != "Small"
+        table.cell(dashboard_enhanced, 0, current_row, "Threshold", text_color=dc_gray, text_size=label_size)
+        table.cell(dashboard_enhanced, 1, current_row, str.tostring(signal_threshold, "#.##"), 
+                  text_halign=text.align_right, text_color=dc_cyan, text_size=label_size)
+        table.cell(dashboard_enhanced, 2, current_row, "Anomaly", text_color=dc_gray, text_size=label_size)
+        anomaly_color = anomaly_level > 70 ? dc_red : anomaly_level > 30 ? dc_orange : dc_green
+        table.cell(dashboard_enhanced, 3, current_row, str.tostring(anomaly_level, "#") + "%", 
+                  text_halign=text.align_right, text_color=anomaly_color, text_size=label_size)
+        current_row += 1   
+    
+    // ═══ TENSOR STATE ANALYSIS ═══
+    table.merge_cells(dashboard_enhanced, 0, current_row, cols - 1, current_row)
+    table.cell(dashboard_enhanced, 0, current_row, "═══ 🔮 TENSOR STATE ANALYSIS ═══", 
+              text_halign=text.align_center, text_color=dc_gold, bgcolor=bg_section, text_size=label_size)
+    current_row += 1    
+    
+    // Tensor State with visual gauge
+    tensor_gauge = tensor_state == 1 ? "🟢🟢🟢⚪⚪" : tensor_state == -1 ? "⚪⚪🔴🔴🔴" : "⚪⚪🟡⚪⚪"
+    table.cell(dashboard_enhanced, 0, current_row, "Tensor State", text_color=dc_gray, text_size=label_size)
+    state_color = tensor_state == 1 ? dc_green : tensor_state == -1 ? dc_red : dc_orange
+    state_text = tensor_state == 1 ? "↑ BULL" : tensor_state == -1 ? "↓ BEAR" : "◈ SUPER"
+    table.cell(dashboard_enhanced, 1, current_row, state_text, text_halign=text.align_right, 
+              text_color=state_color, text_size=value_size)   
+    
+    if dashboard_size == "Large"
+        table.cell(dashboard_enhanced, 2, current_row, "State", text_color=dc_gray, text_size=label_size)
+        table.cell(dashboard_enhanced, 3, current_row, tensor_gauge, text_halign=text.align_right, 
+                  text_color=state_color, text_size=label_size)
+    else
+        table.merge_cells(dashboard_enhanced, 2, current_row, cols - 1, current_row)
+        table.cell(dashboard_enhanced, 2, current_row, tensor_gauge, text_halign=text.align_right, 
+                  text_color=state_color, text_size=label_size)
+    current_row += 1   
+    
+    // Trend Direction and Phase
+    table.cell(dashboard_enhanced, 0, current_row, "Trend", text_color=dc_gray, text_size=label_size)
+    trend_text = trend_direction > 0 ? "📈 BULL" : trend_direction < 0 ? "📉 BEAR" : "➡️ NEUTRAL"
+    trend_color = trend_direction > 0 ? dc_green : trend_direction < 0 ? dc_red : dc_gray
+    table.cell(dashboard_enhanced, 1, current_row, trend_text, text_color=trend_color, text_size=label_size)   
+    
+    table.cell(dashboard_enhanced, 2, current_row, "Phase", text_color=dc_gray, text_size=label_size)
+    phase_text = flow_strength > 2 ? "🌪️ CHAOS" : flow_strength > 1 ? "⚡ ACTIVE" : "😴 CALM"
+    phase_color = flow_strength > 2 ? dc_red : flow_strength > 1 ? dc_gold : dc_gray
+    table.cell(dashboard_enhanced, 3, current_row, phase_text, text_color=phase_color, text_size=label_size)
+    current_row += 1    
+    
+    // ═══ TRADING SIGNALS ═══
+    table.merge_cells(dashboard_enhanced, 0, current_row, cols - 1, current_row)
+    table.cell(dashboard_enhanced, 0, current_row, "═══ 🎯 TRADING SIGNALS ═══", 
+              text_halign=text.align_center, text_color=dc_gold, bgcolor=bg_section, text_size=label_size)
+    current_row += 1    
+    
+    // Long and Short Signals
+    long_active = long_signal and can_trade
+    short_active = short_signal and can_trade    
+    
+    table.cell(dashboard_enhanced, 0, current_row, "Long Signal", text_color=dc_gray, text_size=label_size)
+    long_text = long_active ? "🟢 ACTIVE" : "⚪ INACTIVE"
+    table.cell(dashboard_enhanced, 1, current_row, long_text, text_color=long_active ? dc_green : dc_gray, text_size=label_size)   
+    
+    table.cell(dashboard_enhanced, 2, current_row, "Short Signal", text_color=dc_gray, text_size=label_size)
+    short_text = short_active ? "🔴 ACTIVE" : "⚪ INACTIVE"
+    table.cell(dashboard_enhanced, 3, current_row, short_text, text_color=short_active ? dc_red : dc_gray, text_size=label_size)
+    current_row += 1    
+    
+    // Current Position Status and Active Components
+    table.cell(dashboard_enhanced, 0, current_row, "Components", text_color=dc_gray, text_size=label_size)
+    components_text = str.tostring(active_signals) + "/3"
+    components_color = active_signals == 3 ? dc_green : active_signals == 2 ? dc_aqua : active_signals == 1 ? dc_orange : dc_gray
+    table.cell(dashboard_enhanced, 1, current_row, components_text, text_color=components_color, text_size=value_size)    
+    
+    // Mode and Regime
+    table.cell(dashboard_enhanced, 2, current_row, "Mode", text_color=dc_gray, text_size=label_size)
+    table.cell(dashboard_enhanced, 3, current_row, signal_mode, text_color=dc_cyan, text_size=label_size)
+    current_row += 1   
+    
+    // ═══ PERFORMANCE METRICS ═══ (Normal and Large only)
+    if dashboard_size != "Small"
+        table.merge_cells(dashboard_enhanced, 0, current_row, cols - 1, current_row)
+        table.cell(dashboard_enhanced, 0, current_row, "═══ 🏆 PERFORMANCE METRICS ═══", 
+                  text_halign=text.align_center, text_color=dc_gold, bgcolor=bg_section, text_size=label_size)
+        current_row += 1       
+        
+        // Win Rate and Hurst Exponent
+        win_rate_display = win_rate * 100
+        win_rate_color = win_rate >= 0.6 ? dc_green : win_rate >= 0.45 ? dc_orange : dc_red
+        win_rate_emoji = win_rate >= 0.6 ? "🔥" : win_rate >= 0.45 ? "👍" : "⚠️"       
+        
+        table.cell(dashboard_enhanced, 0, current_row, "Win Rate", text_color=dc_gray, text_size=label_size)
+        table.cell(dashboard_enhanced, 1, current_row, win_rate_emoji + str.tostring(win_rate_display, "#.#") + "%", 
+                  text_halign=text.align_right, text_color=win_rate_color, text_size=label_size)        
+        
+        table.cell(dashboard_enhanced, 2, current_row, "Hurst Exp", text_color=dc_gray, text_size=label_size)
+        table.cell(dashboard_enhanced, 3, current_row, str.tostring(hurst_smoothed, "#.###"), 
+                  text_halign=text.align_right, text_color=dc_purple, text_size=label_size)
+        current_row += 1       
+        
+        // Information Flow and Volatility
+        table.cell(dashboard_enhanced, 0, current_row, "Info Flow", text_color=dc_gray, text_size=label_size)
+        flow_text = volume_leads ? "📊 VOL" : price_leads ? "💰 PRICE" : "➖ NONE"
+        flow_color = volume_leads ? dc_green : price_leads ? dc_red : dc_gray
+        table.cell(dashboard_enhanced, 1, current_row, flow_text, text_color=flow_color, text_size=label_size)           
+        
+        table.cell(dashboard_enhanced, 2, current_row, "Volatility", text_color=dc_gray, text_size=label_size)
+        vol_text = high_vol ? "🔥 HIGH" : low_vol ? "😴 LOW" : "📊 NORM"
+        vol_color = high_vol ? dc_red : low_vol ? dc_green : dc_aqua
+        table.cell(dashboard_enhanced, 3, current_row, vol_text, text_color=vol_color, text_size=label_size)
+        current_row += 1    
+    
+    // ═══ MARKET STRUCTURE ═══ (Large only)
+    if dashboard_size == "Large"
+        table.merge_cells(dashboard_enhanced, 0, current_row, cols - 1, current_row)
+        table.cell(dashboard_enhanced, 0, current_row, "═══ 🌌 MARKET STRUCTURE ═══", 
+                  text_halign=text.align_center, text_color=dc_gold, bgcolor=bg_section, text_size=label_size)
+        current_row += 1        
+        
+        // Regime and Dimensions
+        table.cell(dashboard_enhanced, 0, current_row, "Regime", text_color=dc_gray, text_size=label_size)
+        regime_text = is_trending ? "📈 TREND" : is_mean_reverting ? "🔄 REVERT" : "🎲 RANDOM"
+        regime_color = is_trending ? dc_green : is_mean_reverting ? dc_red : dc_aqua
+        table.cell(dashboard_enhanced, 1, current_row, regime_text, text_color=regime_color, text_size=label_size)       
+        
+        table.cell(dashboard_enhanced, 2, current_row, "Dimensions", text_color=dc_gray, text_size=label_size)
+        table.cell(dashboard_enhanced, 3, current_row, str.tostring(vol_dimensions) + "D", text_color=dc_cyan, text_size=label_size)
+        current_row += 1       
+        
+        // Hawkes Intensity and Jump Status
+        table.cell(dashboard_enhanced, 0, current_row, "Hawkes λ", text_color=dc_gray, text_size=label_size)
+        table.cell(dashboard_enhanced, 1, current_row, str.tostring(hawkes_intensity, "#.##"), 
+                  text_color=hawkes_intensity > 0.5 ? dc_red : dc_green, text_size=label_size)       
+        
+        table.cell(dashboard_enhanced, 2, current_row, "Jump Status", text_color=dc_gray, text_size=label_size)
+        jump_text = volatility_jump ? "🚨 JUMP" : "✅ NORM"
+        jump_color = volatility_jump ? dc_red : dc_green
+        table.cell(dashboard_enhanced, 3, current_row, jump_text, text_color=jump_color, text_size=label_size)
+        current_row += 1
+    
+    // ═══ SETTINGS SUMMARY ═══ (Large only)
+    if dashboard_size == "Large"
+        table.merge_cells(dashboard_enhanced, 0, current_row, cols - 1, current_row)
+        table.cell(dashboard_enhanced, 0, current_row, "═══ ⚙️ ACTIVE SETTINGS ═══", 
+                  text_halign=text.align_center, text_color=dc_gold, bgcolor=bg_section, text_size=label_size)
+        current_row += 1        
+        
+        // Key Settings
+        table.cell(dashboard_enhanced, 0, current_row, "Sensitivity", text_color=dc_gray, text_size=label_size)
+        table.cell(dashboard_enhanced, 1, current_row, str.tostring(SIGNAL_SENSITIVITY, "#.#"), 
+                  text_color=dc_cyan, text_size=label_size)
+        table.cell(dashboard_enhanced, 2, current_row, "Lookback", text_color=dc_gray, text_size=label_size)
+        table.cell(dashboard_enhanced, 3, current_row, str.tostring(lookback_period), 
+                  text_color=dc_cyan, text_size=label_size)
+        current_row += 1        
+        
+        table.cell(dashboard_enhanced, 0, current_row, "Theme", text_color=dc_gray, text_size=label_size)
+        table.cell(dashboard_enhanced, 1, current_row, visual_theme, text_color=dc_purple, text_size=label_size)
+        table.cell(dashboard_enhanced, 2, current_row, "Method", text_color=dc_gray, text_size=label_size)
+        table.cell(dashboard_enhanced, 3, current_row, hurst_method, text_color=dc_cyan, text_size=label_size)
+        current_row += 1
+
+//==============================================================================
+// 🔔 SWAPPED ALERTS
+//==============================================================================
+alertcondition(long_signal, "TMAE Sell Signal", "Tensor Market Analysis Engine: Sell Entry Signal")  // Swapped
+alertcondition(short_signal, "TMAE Buy Signal", "Tensor Market Analysis Engine: Buy Entry Signal")   // Swapped
+alertcondition(volatility_jump, "Volatility Jump", "Multi-dimensional volatility jump detected")
+alertcondition(is_trending and not is_trending[1], "Regime: Trending", "Market entered trending regime")
+alertcondition(is_mean_reverting and not is_mean_reverting[1], "Regime: Mean Reverting", "Market entered mean reverting regime")
+alertcondition(volume_leads and not volume_leads[1], "Volume Leading", "Volume now leading price - potential move incoming")

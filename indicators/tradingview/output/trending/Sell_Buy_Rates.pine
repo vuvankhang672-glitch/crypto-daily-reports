@@ -1,0 +1,20 @@
+//
+// @author LonesomeTheBlue
+//
+//@version=3
+study("Sell / Buy Rates", overlay = false)
+prd = input(title="Period", defval = 34, minval = 1)
+
+tw = iff(open < close, high - close, high - open)
+bw = iff(open < close, open - low, close - low)
+body = iff(open < close, close - open, open - close)
+
+total = 2 * tw + 2 * bw + 2 * body
+update = iff(open <= close, (tw + bw + 2 * body) / total, (tw + bw) / total)
+downrate = iff(open < close, (tw + bw) / total, (tw + bw + 2 * body) / total)
+
+volup =  volume * update
+voldown = volume * downrate
+
+rate = linreg(volup - voldown, prd, 0)
+plot(rate, color = rate > 0 ? lime : red, style = columns)

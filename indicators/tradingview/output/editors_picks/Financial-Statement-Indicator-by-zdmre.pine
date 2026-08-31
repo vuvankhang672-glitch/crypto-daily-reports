@@ -1,0 +1,172 @@
+//@version=5
+indicator('Financial Statement Indicator by zdmre', format=format.volume)
+
+period = input.string('FQ', 'Period', options=['FQ', 'FY'])
+plotdata = input.string('EPS', 'Plot Data', options=['Revenue', 'Net Profit', 'EPS'])
+int datasize = input.int(8, 'Data size', minval=2) + 1
+opt_textsize = input.string(size.small, 'Text Size', options=[size.auto, size.tiny, size.small, size.normal, size.large, size.huge], group='table')
+is_opt_pos = input.string(position.middle_left, 'Table \nPosition\n #1', options=[position.top_left, position.top_center, position.top_right, position.middle_left, position.middle_center, position.middle_right, position.bottom_left, position.bottom_center, position.bottom_right], group='table')
+bs_opt_pos = input.string(position.middle_center, 'Table \nPosition\n #2', options=[position.top_left, position.top_center, position.top_right, position.middle_left, position.middle_center, position.middle_right, position.bottom_left, position.bottom_center, position.bottom_right], group='table')
+cf_opt_pos = input.string(position.middle_right, 'Table \nPosition\n #3', options=[position.top_left, position.top_center, position.top_right, position.middle_left, position.middle_center, position.middle_right, position.bottom_left, position.bottom_center, position.bottom_right], group='table')
+
+get_Fin_data(_finID, _period) =>
+    request.financial(symbol=syminfo.tickerid, financial_id=_finID, period=_period, gaps=barmerge.gaps_on)
+
+
+// Income Statement
+eps = get_Fin_data('EARNINGS_PER_SHARE', period)
+epsd = get_Fin_data('EARNINGS_PER_SHARE_DILUTED', period)
+pear = close/epsd
+revenue = get_Fin_data('TOTAL_REVENUE', period)
+np = get_Fin_data('NET_INCOME', period)
+
+datatoplot = plotdata == 'EPS' ? eps : plotdata == 'Revenue' ? revenue : np
+
+var date = array.new_int(datasize)  // Date
+var is01 = array.new_float(datasize)  // Revenue
+var is02 = array.new_float(datasize)  // Net Profit
+var is03 = array.new_float(datasize)  // EPS
+var is04 = array.new_float(datasize) //EPSD
+var is05 = array.new_float(datasize) //P/E Ratio
+
+if not na(datatoplot)
+    label.new(bar_index, datatoplot, text=str.tostring(plotdata == 'EPS' ? datatoplot : plotdata == 'Revenue' ? datatoplot / 1000000 : datatoplot / 1000000, plotdata == 'EPS' ? '#,##0.000' : plotdata == 'Revenue' ? '#,##0' + ' M' : '#,##0' + ' M'))
+    array.push(is03, eps)
+    array.shift(is03)
+    array.push(date, time)
+    array.shift(date)
+    array.push(is01, revenue)
+    array.shift(is01)
+    array.push(is02, np)
+    array.shift(is02)
+    array.push(is04, epsd)
+    array.shift(is04)
+    array.push(is05, pear)
+    array.shift(is05)
+    
+// TABLE-1 Income Statement
+var tbis = table.new(is_opt_pos, 7, datasize, frame_color=color.black, frame_width=1, border_width=1, border_color=color.black)
+if barstate.islast
+    table.cell(tbis, 0, 0, '', text_size=opt_textsize)
+    table.cell(tbis, 1, 0, 'Date', text_size=opt_textsize)
+    table.cell(tbis, 2, 0, 'Revenue', text_size=opt_textsize)
+    table.cell(tbis, 3, 0, 'Net Profit', text_size=opt_textsize)
+    table.cell(tbis, 4, 0, 'EPS', text_size=opt_textsize)
+    table.cell(tbis, 5, 0, 'EPS-D', text_size=opt_textsize)
+    table.cell(tbis, 6, 0, 'P/E', text_size=opt_textsize)
+for i = 1 to datasize - 1 by 1
+    if barstate.islast
+        table.cell(tbis, 0, i, str.tostring(i), text_size=opt_textsize)
+        table.cell(tbis, 1, i, str.format('{0, date, Y-MMM}', array.get(date, i)), text_size=opt_textsize)
+        table.cell(tbis, 2, i, str.tostring(array.get(is01, i) / 1000000, '#,##0' + 'M'), text_size=opt_textsize, bgcolor=array.get(is01, i) <= array.get(is01, i - 1) ? #FF6961 : #39FF14)
+        table.cell(tbis, 3, i, str.tostring(array.get(is02, i) / 1000000, '#,##0' + 'M'), text_size=opt_textsize, bgcolor=array.get(is02, i) <= array.get(is02, i - 1) ? #FF6961 : #39FF14)
+        table.cell(tbis, 4, i, str.tostring(array.get(is03, i), '#,##0.00'), text_size=opt_textsize, bgcolor=array.get(is03, i) <= array.get(is03, i - 1) ? #FF6961 : #39FF14)
+        table.cell(tbis, 5, i, str.tostring(array.get(is04, i), '#,##0.00'), text_size=opt_textsize, bgcolor=array.get(is04, i) <= array.get(is04, i - 1) ? #FF6961 : #39FF14)
+        table.cell(tbis, 6, i, str.tostring(array.get(is05, i), '#,##0.00'), text_size=opt_textsize, bgcolor=array.get(is05, i) <= array.get(is05, i - 1) ? #FF6961 : #39FF14)
+  
+
+// Balance Sheet
+
+curasst = get_Fin_data('TOTAL_CURRENT_ASSETS', period)  // bs01
+ttasst = get_Fin_data('TOTAL_ASSETS', period)  // bs02
+tteq = get_Fin_data('TOTAL_EQUITY', period)  // bs03
+bvps = get_Fin_data('BOOK_VALUE_PER_SHARE', period)  // bs05
+tdebt = get_Fin_data('TOTAL_DEBT', period)
+de = tdebt/tteq
+ 
+var bs01 = array.new_float(datasize)  // Current Asset
+var bs02 = array.new_float(datasize)  // Total Asset
+var bs03 = array.new_float(datasize)  // Total Equity
+var bs04 = array.new_float(datasize)  // Book Value per Share
+var bs05 = array.new_float(datasize) // Total Debt
+var bs06 = array.new_float(datasize) // D/E Ratio
+
+if not na(datatoplot)
+    array.push(bs01, curasst)
+    array.push(bs02, ttasst)
+    array.push(bs03, tteq)
+    array.push(bs04, bvps)
+    array.push(bs05, tdebt)
+    array.push(bs06, de)
+    array.shift(bs01)
+    array.shift(bs02)
+    array.shift(bs03)
+    array.shift(bs04)
+    array.shift(bs05)
+    array.shift(bs06)
+
+
+// TABLE-2 Balance Sheet
+var tbbs = table.new(bs_opt_pos, 8, datasize, frame_color=color.black, frame_width=1, border_width=1, border_color=color.black)
+if barstate.islast
+    table.cell(tbbs, 0, 0, '', text_size=opt_textsize)
+    table.cell(tbbs, 1, 0, 'Date', text_size=opt_textsize)
+    table.cell(tbbs, 2, 0, 'Current \nAsset', text_size=opt_textsize)
+    table.cell(tbbs, 3, 0, 'Total \nAsset', text_size=opt_textsize)
+    table.cell(tbbs, 4, 0, 'Total \nEquity', text_size=opt_textsize)
+    table.cell(tbbs, 5, 0, 'Book Value\nper Share', text_size=opt_textsize)
+    table.cell(tbbs, 6, 0, 'Total Debt', text_size=opt_textsize)
+    table.cell(tbbs, 7, 0, 'D/Equity', text_size=opt_textsize)
+
+for i = 1 to datasize - 1 by 1
+    if barstate.islast
+        table.cell(tbbs, 0, i, str.tostring(i), text_size=opt_textsize)
+        table.cell(tbbs, 1, i, str.format('{0, date, Y-MMM}', array.get(date, i)), text_size=opt_textsize)
+        table.cell(tbbs, 2, i, str.tostring(array.get(bs01, i) / 1000000, '#,##0' + 'M'), text_size=opt_textsize, bgcolor=array.get(bs01, i) <= array.get(bs01, i - 1) ? #FF6961 : #39FF14)
+        table.cell(tbbs, 3, i, str.tostring(array.get(bs02, i) / 1000000, '#,##0' + 'M'), text_size=opt_textsize, bgcolor=array.get(bs02, i) <= array.get(bs02, i - 1) ? #FF6961 : #39FF14)
+        table.cell(tbbs, 4, i, str.tostring(array.get(bs03, i)/ 1000000, '#,##0' + 'M'), text_size=opt_textsize, bgcolor=array.get(bs03, i) <= array.get(bs03, i - 1) ? #FF6961 : #39FF14)
+        table.cell(tbbs, 5, i, str.tostring(array.get(bs04, i), '#,##0'), text_size=opt_textsize, bgcolor=array.get(bs04, i) <= array.get(bs04, i - 1) ? #FF6961 : #39FF14)
+        table.cell(tbbs, 6, i, str.tostring(array.get(bs05, i)/ 1000000, '#,##0' + 'M'), text_size=opt_textsize, bgcolor=array.get(bs05, i) >= array.get(bs05, i - 1) ? #FF6961 : #39FF14)
+        table.cell(tbbs, 7, i, str.tostring(array.get(bs06, i), '#,##0.00'), text_size=opt_textsize, bgcolor=array.get(bs06, i) >= array.get(bs06, i - 1) ? #FF6961 : #39FF14)
+        
+plot(datatoplot, style=plot.style_circles, linewidth=5, join=true)
+
+//  Statistics & Cash Flow
+roe = get_Fin_data('RETURN_ON_EQUITY', period)
+roa = get_Fin_data('RETURN_ON_ASSETS', period)
+qr = get_Fin_data('QUICK_RATIO', period)
+roic = get_Fin_data('RETURN_ON_INVESTED_CAPITAL', period)
+fcf = get_Fin_data('FREE_CASH_FLOW', period)
+
+
+var cf01 = array.new_float(datasize)  // roe
+var cf02 = array.new_float(datasize)  // roa
+var cf03 = array.new_float(datasize)  // roic
+var cf04 = array.new_float(datasize)  // qr
+var cf05 = array.new_float(datasize)  // fcf
+
+if not na(datatoplot)
+    array.push(cf01, roe)
+    array.push(cf02, roa)
+    array.push(cf03, roic)
+    array.push(cf04, qr)
+    array.push(cf05, fcf)
+    array.shift(cf01)
+    array.shift(cf02)
+    array.shift(cf03)
+    array.shift(cf04)
+    array.shift(cf05)
+    
+    
+//TABLE-3 Statistics & Cash Flow
+var tbcf = table.new(cf_opt_pos, 7, datasize, frame_color=color.black, frame_width=1, border_width=1, border_color=color.black)
+if barstate.islast
+    table.cell(tbcf, 0, 0, '', text_size=opt_textsize)
+    table.cell(tbcf, 1, 0, 'Date', text_size=opt_textsize)
+    table.cell(tbcf, 2, 0, 'ROE', text_size=opt_textsize)
+    table.cell(tbcf, 3, 0, 'ROA', text_size=opt_textsize)
+    table.cell(tbcf, 4, 0, 'ROIC', text_size=opt_textsize)
+    table.cell(tbcf, 5, 0, 'Quick\nRatio', text_size=opt_textsize)
+    table.cell(tbcf, 6, 0, 'Free \nCash Flow', text_size=opt_textsize)
+
+for i = 1 to datasize - 1 by 1
+    if barstate.islast
+        table.cell(tbcf, 0, i, str.tostring(i), text_size=opt_textsize)
+        table.cell(tbcf, 1, i, str.format('{0, date, Y-MMM}', array.get(date, i)), text_size=opt_textsize)
+        table.cell(tbcf, 2, i, str.tostring(array.get(cf01, i), '#,##0.00'), text_size=opt_textsize, bgcolor=array.get(cf01, i) <= array.get(cf01, i - 1) ? #FF6961 : #39FF14)
+        table.cell(tbcf, 3, i, str.tostring(array.get(cf02, i), '#,##0.00'), text_size=opt_textsize, bgcolor=array.get(cf02, i) <= array.get(cf02, i - 1) ? #FF6961 : #39FF14)
+        table.cell(tbcf, 4, i, str.tostring(array.get(cf03, i), '#,##0.00'), text_size=opt_textsize, bgcolor=array.get(cf03, i) <= array.get(cf03, i - 1) ? #FF6961 : #39FF14)
+        table.cell(tbcf, 5, i, str.tostring(array.get(cf04, i), '#,##0.00'), text_size=opt_textsize, bgcolor=array.get(cf04, i) <= array.get(cf04, i - 1) ? #FF6961 : #39FF14)
+        table.cell(tbcf, 6, i, str.tostring(array.get(cf05, i) / 1000000, '#,##0' + 'M'), text_size=opt_textsize, bgcolor=array.get(cf05, i) <= array.get(cf05, i - 1) ? #FF6961 : #39FF14)
+
+

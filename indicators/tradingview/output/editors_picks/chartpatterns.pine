@@ -1,0 +1,352 @@
+// This work is licensed under Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License (CC BY-NC-SA 4.0) https://creativecommons.org/licenses/by-nc-sa/4.0/
+// © Trendoscope Pty Ltd
+//                                       ░▒             
+//                                  ▒▒▒   ▒▒      
+//                              ▒▒▒▒▒     ▒▒      
+//                      ▒▒▒▒▒▒▒░     ▒     ▒▒          
+//                  ▒▒▒▒▒▒           ▒     ▒▒          
+//             ▓▒▒▒       ▒        ▒▒▒▒▒▒▒▒▒▒▒  
+//   ▒▒▒▒▒▒▒▒▒▒▒ ▒        ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒         
+//   ▒  ▒       ░▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒░        
+//   ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒░▒▒▒▒▒▒▒▒         
+//   ▓▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒ ▒▒                       
+//    ▒▒▒▒▒         ▒▒▒▒▒▒▒                            
+//                 ▒▒▒▒▒▒▒▒▒                           
+//                ▒▒▒▒▒ ▒▒▒▒▒                          
+//               ░▒▒▒▒   ▒▒▒▒▓      ████████╗██████╗ ███████╗███╗   ██╗██████╗  ██████╗ ███████╗ ██████╗ ██████╗ ██████╗ ███████╗
+//              ▓▒▒▒▒     ▒▒▒▒      ╚══██╔══╝██╔══██╗██╔════╝████╗  ██║██╔══██╗██╔═══██╗██╔════╝██╔════╝██╔═══██╗██╔══██╗██╔════╝
+//              ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒        ██║   ██████╔╝█████╗  ██╔██╗ ██║██║  ██║██║   ██║███████╗██║     ██║   ██║██████╔╝█████╗ 
+//             ▒▒▒▒▒       ▒▒▒▒▒       ██║   ██╔══██╗██╔══╝  ██║╚██╗██║██║  ██║██║   ██║╚════██║██║     ██║   ██║██╔═══╝ ██╔══╝  
+//            ▒▒▒▒▒         ▒▒▒▒▒      ██║   ██║  ██║███████╗██║ ╚████║██████╔╝╚██████╔╝███████║╚██████╗╚██████╔╝██║     ███████╗
+//             ▒▒             ▒                        
+//@version=5
+
+// @description Library having complete chart pattern implementation
+library("chartpatterns", overlay = true)
+
+import Trendoscope/ZigzagLite/2 as zg
+import Trendoscope/LineWrapper/1 as wr
+
+// @type Object containing properties for pattern scanning
+// @field offset Zigzag pivot offset. Set it to 1 for non repainting scan.
+// @field numberOfPivots Number of pivots to be used in pattern search. Can be either 5 or 6
+// @field errorRatio Error Threshold to be considered for comparing the slope of lines
+// @field flatRatio Retracement ratio threshold used to determine if the lines are flat
+// @field checkBarRatio Also check bar ratio are within the limits while scanning the patterns
+// @field barRatioLimit Bar ratio limit used for checking the bars. Used only when checkBarRatio is set to true
+// @field patternLineWidth Line width of the pattern trend lines
+// @field showZigzag show zigzag associated with pattern
+// @field zigzagLineWidth line width of the zigzag lines. Used only when showZigzag is set to true
+// @field zigzagLineColor color of the zigzag lines. Used only when showZigzag is set to true
+// @field showPatternLabel display pattern label containing the name
+// @field patternLabelSize size of the pattern label. Used only when showPatternLabel is set to true
+// @field showPivotLabels Display pivot labels of the patterns marking 1-6
+// @field pivotLabelSize size of the pivot label. Used only when showPivotLabels is set to true
+// @field pivotLabelSize size of the pivot label. Used only when showPivotLabels is set to true
+// @field pivotLabelColor color of the pivot label outline. chart.bg_color or chart.fg_color are the appropriate values.
+// @field allowedPatterns array of bool encoding the allowed pattern types.
+// @field themeColors color array of themes to be used.
+export type PatternProperties
+	int offset = 0
+    int numberOfPivots = 5
+    float errorRatio = 0.2
+    float flatRatio = 0.2
+    bool checkBarRatio = true
+    float barRatioLimit = 0.382
+    bool avoidOverlap = true
+    int patternLineWidth = 2
+    bool showZigzag = true
+    int zigzagLineWidth = 1
+    color zigzagLineColor = color.blue
+    bool showPatternLabel = true
+    string patternLabelSize = size.normal
+    bool showPivotLabels = true
+    string pivotLabelSize = size.normal
+    color pivotLabelColor = chart.bg_color
+	array<bool> allowedPatterns
+	array<color> themeColors
+
+// @type Object containing Individual Pattern data
+// @field pivots array of Zigzag Pivot points
+// @field trendLine1 First trend line joining pivots 1, 3, 5
+// @field trendLine2 Second trend line joining pivots 2, 4 (, 6)
+// @field properties PatternProperties Object carrying common properties
+// @field patternColor Individual pattern color. Lines and labels will be using this color.
+// @field ratioDiff Difference between trendLine1 and trendLine2 ratios
+// @field zigzagLine Internal zigzag line drawing Object
+// @field pivotLabels array containning Pivot labels
+// @field patternLabel pattern label Object
+// @field patternType integer representing the pattern type
+// @field patternName Type of pattern in string 
+export type Pattern
+    array<zg.Pivot> pivots
+    wr.Line trendLine1
+    wr.Line trendLine2
+    PatternProperties properties
+    color patternColor
+    float ratioDiff
+    polyline zigzagLine
+    array<label> pivotLabels
+    label patternLabel
+    int patternType
+	string patternName
+
+method push(array<Pattern> this, Pattern p, int maxItems)=>
+    this.push(p)
+    while(this.size() > maxItems)
+        this.shift()
+
+inRange(value, min, max)=>value >= min and value <=max
+
+isSame(_first, _second, _third, properties)=>
+    r1 = (_second.point.price - _first.point.price)/(_second.point.index - _first.point.index)
+    r2 = (_third.point.price - _second.point.price)/(_third.point.index - _second.point.index)
+    max = math.max(r1, r2)
+    min = math.min(r1, r2)
+
+    rMax = math.max(_third.ratio, _second.ratio)
+    rMin = math.min(_third.ratio, _second.ratio)
+
+    (min >= (1-properties.errorRatio)*max or rMin >= (1-properties.errorRatio)*rMax) 
+             and (properties.checkBarRatio ? inRange(_third.barRatio, properties.barRatioLimit, 1/properties.barRatioLimit) and
+                         inRange(_second.barRatio, properties.barRatioLimit, 1/properties.barRatioLimit) : true)
+    
+getPatternNameById(int id)=>
+    switch(id)
+        1 => "Uptrend Channel"
+        2 => "Downtrend Channel"
+        3 => "Ranging Channel"
+        4 => "Rising Wedge (Expanding)"
+        5 => "Falling Wedge (Expanding)"
+        6 => "Expanding Triangle"
+        7 => "Rising Triangle (Expanding)"
+        8 => "Falling Triangle (Expanding)"
+        9 => "Rising Wedge (Contracting)"
+        10 => "Falling Wedge (Contracting)"
+        11 => "Converging Triangle"
+        12 => "Falling Triangle (Contracting)"
+        13 => "Rising Triangle (Contracting)"
+        => "Error"
+
+// @function draws pattern on the chart
+// @param this Pattern object that needs to be drawn
+// @returns Current Pattern object
+export method draw(Pattern this)=>
+    this.trendLine1.xloc := xloc.bar_time
+    this.trendLine2.xloc := xloc.bar_time
+    this.trendLine1.draw()
+    this.trendLine2.draw()
+    points = this.pivots.getPoints()
+    if(this.properties.showZigzag)
+        this.zigzagLine := polyline.new(points, line_color = this.properties.zigzagLineColor, line_width = this.properties.zigzagLineWidth, line_style = line.style_dotted, xloc = xloc.bar_time)
+    if(this.properties.showPatternLabel)
+        patternStyle = this.pivots.last().dir > 0? label.style_label_lower_left : label.style_label_upper_left
+        this.patternLabel := label.new(points.last(), this.patternName, color=this.patternColor, textcolor = chart.bg_color, style=patternStyle, size = this.properties.patternLabelSize, xloc = xloc.bar_time)
+    if(this.properties.showPivotLabels)
+        if(na(this.pivotLabels))
+            this.pivotLabels := array.new<label>()
+        for [i, pivot] in this.pivots
+            labelStyle = label.style_text_outline
+            labelYloc = yloc.price
+            this.pivotLabels.push(label.new(pivot.point, str.tostring(i+1), yloc = labelYloc, style = labelStyle, color = this.properties.pivotLabelColor,
+                                             textcolor=this.patternColor, size = this.properties.pivotLabelSize, xloc =xloc.bar_time))
+    this
+
+
+// @function erase the given pattern on the chart
+// @param this Pattern object that needs to be erased
+// @returns Current Pattern object
+export method erase(Pattern this)=>
+    this.trendLine1.delete()
+    this.trendLine2.delete()
+    this.zigzagLine.delete()
+    this.patternLabel.delete()
+    if(not na(this.pivotLabels))
+        while(this.pivotLabels.size() > 0)
+            this.pivotLabels.pop().delete()
+    this
+
+
+method inspect(wr.Line ln, int stratingBar, int endingBar, int otherBar, float direction)=>
+    valid = true
+    score = 0.0
+    for barIndex = stratingBar to endingBar
+        barPrice = direction > 0? high[bar_index-barIndex] : low[bar_index-barIndex]
+        barOutPrice = direction >0? low[bar_index-barIndex] : high[bar_index-barIndex]
+        barOpen = open[bar_index-barIndex]
+        barClose = close[bar_index-barIndex]
+        linePrice = ln.get_price(barIndex)
+        if(linePrice*direction < math.min(barOutPrice*direction, barOpen*direction, barClose*direction))
+            valid := false
+            break
+        if(linePrice*direction >= barOutPrice*direction and linePrice*direction <= barPrice*direction)
+            score += 1
+        else if(barIndex == otherBar)
+            valid := false
+            break
+    [valid, score]
+
+method inspect(array<chart.point> points, int stratingBar, int endingBar, float direction)=>
+    if(points.size()==3)
+        trendLine1 =  wr.Line.new(points.first(), points.last())
+        [valid1, score1] = trendLine1.inspect(stratingBar, endingBar, points.get(1).index, direction)
+
+        trendLine2 = wr.Line.new(points.first(), points.get(1))
+        [valid2, score2] = trendLine2.inspect(stratingBar, endingBar, points.last().index, direction)
+
+        trendLine3 = wr.Line.new(points.get(1), points.last())
+        [valid3, score3] = trendLine3.inspect(stratingBar, endingBar, points.first().index, direction)
+        
+        returnItem = valid1 and score1 > math.max(score2, score3) ? 1 : valid2 and score2 > math.max(score1, score3) ? 2 : 3
+        [returnItem == 1? valid1 : returnItem == 2? valid2 : valid3, returnItem == 1? trendLine1 : returnItem == 2? trendLine2 : trendLine3]
+    else
+        trendLine = wr.Line.new(points.first(), points.last())
+        [valid, score] = trendLine.inspect(stratingBar, endingBar, points.first().index, direction)
+        [valid, trendLine]
+
+method getAngle(wr.Line l)=>(l.p2.price - l.p1.price)/(l.p2.index - l.p1.index)
+
+method resolvePatternName(Pattern this)=>
+    t1p1 = this.trendLine1.p1.price
+    t1p2 = this.trendLine1.p2.price
+    t2p1 = this.trendLine2.p1.price
+    t2p2 = this.trendLine2.p2.price
+
+    upperAngle = t1p1 > t2p1? (t1p2-math.min(t2p1, t2p2))/(t1p1-math.min(t2p1, t2p2)) : (t2p2 - math.min(t1p1, t1p2))/(t2p1 - math.min(t1p1, t2p2))
+    lowerAngle = t1p1 > t2p1? (t2p2-math.max(t1p1, t1p2))/(t2p1 - math.max(t1p1, t1p2)) : (t1p2 - math.max(t2p1, t2p2))/(t1p1-math.max(t2p1, t2p2))
+
+    upperLineDir = upperAngle > 1+this.properties.flatRatio ? 1 : upperAngle < 1-this.properties.flatRatio? -1 : 0
+    lowerLineDir = lowerAngle > 1+this.properties.flatRatio ? -1 : lowerAngle < 1-this.properties.flatRatio? 1 : 0
+
+    t1Angle = this.trendLine1.getAngle()
+    t2Angle = this.trendLine2.getAngle()
+    minAngle = math.min(t1Angle, t2Angle)
+    maxAngle = math.max(t1Angle, t2Angle)
+    
+    isExpanding = math.abs(t1p2 - t2p2) > math.abs(t1p1 - t2p1)
+    isContracting = math.abs(t1p2 - t2p2) < math.abs(t1p1 - t2p1)
+
+    isChannel = minAngle >= maxAngle*(1-this.properties.errorRatio) or (not isExpanding and not isContracting) or (upperLineDir == 0 and lowerLineDir == 0)
+    invalid = math.sign(t1p1 - t2p1) != math.sign(t1p2 - t2p2)
+    this.patternType := invalid? 0 :
+                     isChannel ? (upperLineDir > 0 and lowerLineDir > 0 ? 1 : upperLineDir < 0 and lowerLineDir < 0? 2 : upperLineDir == 0 and lowerLineDir == 0? 3 : -1) :
+                     isExpanding? (upperLineDir > 0 and lowerLineDir > 0? 4 : upperLineDir < 0 and lowerLineDir < 0? 5 : upperLineDir > 0 and lowerLineDir < 0? 6 :
+                                         upperLineDir > 0 and lowerLineDir == 0? 7 : upperLineDir == 0 and lowerLineDir < 0? 8 : -2) :
+                     isContracting? (upperLineDir > 0 and lowerLineDir > 0? 9 : upperLineDir < 0 and lowerLineDir < 0? 10 : upperLineDir < 0 and lowerLineDir > 0? 11 :
+                                         lowerLineDir == 0 ? (upperLineDir < 0 ? 12 : 1): upperLineDir == 0? (lowerLineDir > 0? 13 : 2) : -3) : -4
+    if(this.patternType < 0)
+        log.info('Wrong Type detected {0}, Dirs : {1}, {2}, Invalid : {7}, Prices: {3}, {4}, {5}. {6}', this.patternType, upperLineDir, lowerLineDir, t1p1, t1p2, t2p1, t2p2, invalid)
+        this.patternType := 0
+    this
+
+method resolve(Pattern this)=>
+    firstIndex = this.pivots.getBars().first()
+    lastIndex = this.pivots.getBars().last()
+    firstTime = this.pivots.getPoints().first().time
+    lastTime = this.pivots.getPoints().last().time
+    this.trendLine1.p1 := chart.point.new(firstTime, firstIndex, this.trendLine1.get_price(firstIndex))
+    this.trendLine1.p2 := chart.point.new(lastTime, lastIndex, this.trendLine1.get_price(lastIndex))
+    
+    this.trendLine1.color := this.patternColor
+
+    this.trendLine2.p1 := chart.point.new(firstTime, firstIndex, this.trendLine2.get_price(firstIndex))
+    this.trendLine2.p2 := chart.point.new(lastTime, lastIndex, this.trendLine2.get_price(lastIndex))
+    this.trendLine2.color := this.patternColor
+
+    for [i, pivot] in this.pivots
+        currentTrendLine = i%2 == 1? (this.properties.numberOfPivots == 6? this.trendLine1 : this.trendLine2) :
+                                     (this.properties.numberOfPivots == 6? this.trendLine2 : this.trendLine1)
+        pivot.point.price := currentTrendLine.get_price(pivot.point.index)
+    
+    lastPivot = this.pivots.last()
+    llastPivot = this.pivots.get(this.properties.numberOfPivots-2)
+    lllastPivot = this.pivots.get(this.properties.numberOfPivots-3)
+    llllastPivot = this.pivots.get(this.properties.numberOfPivots-4)
+    lastPivot.ratio := math.abs(lastPivot.point.price - llastPivot.point.price)/math.abs(llastPivot.point.price - lllastPivot.point.price)
+    llastPivot.ratio := math.abs(llastPivot.point.price - lllastPivot.point.price)/math.abs(lllastPivot.point.price - llllastPivot.point.price)
+
+    this.ratioDiff := math.abs(this.trendLine1.getAngle()-this.trendLine2.getAngle())
+    this.resolvePatternName()
+    this
+
+// @function Find patterns based on the currect zigzag object and store them in the patterns array
+// @param this Zigzag object containing pivots
+// @param properties PatternProperties object
+// @param patterns Array of Pattern objects
+// @returns Current Pattern object
+export method findPattern(zg.Zigzag this, PatternProperties properties, array<Pattern> patterns)=>
+    p6 = this.zigzagPivots.get(0+properties.offset)
+    p5 = this.zigzagPivots.get(1+properties.offset)
+    p4 = this.zigzagPivots.get(2+properties.offset)
+    p3 = this.zigzagPivots.get(3+properties.offset)
+    p2 = this.zigzagPivots.get(4+properties.offset)
+    p1 = this.zigzagPivots.get(5+properties.offset)
+
+    array<zg.Pivot> pivots =  properties.numberOfPivots == 6? array.from(p1, p2, p3, p4, p5, p6) : array.from(p2, p3, p4, p5, p6)
+    ignorePattern = false
+    existingPattern = false
+    existingPatternIndex = -1
+    existingRatioDiff = 5.0
+    for [index, pattern] in patterns
+        startBar = pattern.pivots.first().point.index
+        endBar = pattern.pivots.last().point.index
+        currentStartBar = pivots.first().point.index
+        currentLastBar = pivots.last().point.index
+
+        if(currentStartBar > startBar and currentStartBar < endBar and properties.avoidOverlap)
+            ignorePattern := true
+            break
+
+        match = true
+        for i = 0 to  properties.numberOfPivots-2
+            cp = pivots.get(i)
+            ep = pattern.pivots.get(i)
+            if(cp.point.index != ep.point.index)
+                match := false
+                break
+        if(match)
+            existingPattern := true
+            existingPatternIndex := index
+            existingRatioDiff := pattern.ratioDiff
+            break
+    
+    validPattern = ignorePattern? false : ( properties.numberOfPivots == 6 ? isSame(p2, p4, p6, properties) and isSame(p1, p3, p5, properties) :
+                             isSame(p2, p4, p6, properties))
+    if(validPattern)
+        trendPointArray1 = array.from(p2.point, p4.point, p6.point)
+        trendPointArray2 =  properties.numberOfPivots == 6? array.from(p1.point, p3.point, p5.point) :
+                                                 array.from(p3.point, p5.point)
+        
+        firstIndex =  properties.numberOfPivots == 6? p1.point.index : p2.point.index
+        lastIndex = p6.point.index
+        [valid1, trendLine1] = trendPointArray1.inspect(firstIndex, lastIndex, math.sign(p6.dir))
+        [valid2, trendLine2] = trendPointArray2.inspect(firstIndex, lastIndex, math.sign(p5.dir))
+
+        if(valid1 and valid2)
+            if(na(properties.themeColors))
+                properties.themeColors := array.from(color.blue)
+            
+            if(properties.themeColors.size() == 0)
+                properties.themeColors.push(color.blue)
+
+            patternColor = properties.themeColors.shift()
+            properties.themeColors.push(patternColor)
+            trendLine1.width := properties.patternLineWidth
+            trendLine2.width := properties.patternLineWidth
+            p = Pattern.new(pivots, trendLine1, trendLine2, properties, patternColor).resolve()
+            if (na(properties.allowedPatterns)? true : (properties.allowedPatterns.size() <= p.patternType ? false : (p.patternType >= 0 ? properties.allowedPatterns.get(p.patternType) : false)))
+                deleteOld = existingPattern and existingRatioDiff > p.ratioDiff
+                if(deleteOld)
+                    patterns.remove(existingPatternIndex).erase()
+
+                if(deleteOld or not existingPattern)
+                    p.patternName := getPatternNameById(p.patternType)
+				    p.draw()
+                    patterns.push(p, 20)
+                else
+                    validPattern := false
+            else
+                validPattern := false
+        else
+            validPattern := false
+    validPattern

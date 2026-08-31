@@ -1,0 +1,66 @@
+//@version=2
+strategy("P2-V2", shorttitle="StrategyP2-V2", overlay=false, pyramiding=10)
+
+//Heiken Ashi Candles
+Factor = 3
+Pd = 7
+isHA = input(true, "HA Candles", bool)
+
+data = isHA ? heikenashi(tickerid) : tickerid
+
+o = security(data, period, open)
+h = security(data, period, high)
+l = security(data, period, low)
+c = security(data, period, close)
+
+//Triple EMA
+temaLength = input(15, minval=1)
+ema1 = ema(c, temaLength)
+ema2 = ema(ema1, temaLength)
+ema3 = ema(ema2, temaLength)
+tema = 3 * (ema1 - ema2) + ema3
+
+//Moving Average
+smaLength = input(7, minval=1)
+sma = sma(c, smaLength)
+
+//RSI
+src = c
+rsiLength = input(4, minval=1, title="Length")
+
+up = rma(max(change(src), 0), rsiLength)
+down = rma(-min(change(src), 0), rsiLength)
+rsi = down == 0 ? 100 : up == 0 ? 0 : 100 - (100 / (1 + up / down))
+
+rsin= input(9)
+sn = 100 - rsin
+ln = 0 + rsin
+
+//Plots
+plot(tema, color=purple)
+plot(sma, color=blue)
+
+//Strategy
+gc = c > o ? 1 : 0
+rc = c < o ? 1 : 0
+long = crossover(tema[2], sma[2]) and gc[1] == 1 and gc == 1 and rsi > sn
+short = crossunder(tema[2], sma[2]) and rc[1] == 1 and rc == 1 and rsi < ln
+
+strategy.entry("long", strategy.long, when=long)
+strategy.entry("short", strategy.short, when=short)
+
+price  = close[1]
+noleverage = price / 100
+leverage = noleverage * 4
+
+TP = input(1000) * leverage
+SL = input(35, maxval=200) * leverage
+TS = input(0) * leverage
+CQ = 100
+
+TPP = (TP > 0) ? TP : na
+SLP = (SL > 0) ? SL : na
+TSP = (TS > 0) ? TS : na
+
+strategy.exit("Close Long", "long", qty_percent=CQ, profit=TPP, loss=SLP, trail_points=TSP)
+strategy.exit("Close Short", "short", qty_percent=CQ, profit=TPP, loss=SLP, trail_points=TSP)

@@ -1,0 +1,369 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © SegaRKO
+
+//@version=4
+study("Black-Scholes Model", precision=10)
+//Your Strike Price
+strike=input(1.12,minval=0.0001,title="Your Strike Price")
+r=input(0.00, minval=0.000000, title="Risk Free Rate")
+
+//Expected Movement Model
+src = close
+Minutes = input(0, title="Minutes until expiry")
+Hours = input(0, title="Hours until expiry")
+Days = input(31, minval=0, title="Days until expiry")
+Expiry = (Hours + Minutes / 60) / 24 + Days
+TimeFrame = input(1440, minval=0, title="Timeframe in minutes")
+len = 365  //Number of Days in a year. 
+Time = 60 * 24 * Expiry / TimeFrame
+Interval_Width=1
+
+LogReturn = log(close[1] / close[2])
+Average = sma(LogReturn, len)
+STDEV = stdev(LogReturn, len)
+Time_Average = Time * Average
+Time_STDEV = STDEV * sqrt(Time)
+
+lk = close * exp(Time_Average + Interval_Width * Time_STDEV)
+
+
+style= input(title="Style of Option", defval="European Vanilla", options=["European Vanilla", "Binary"])
+type= input(title="Type of Option", defval="Long Call (Vanilla & Binary)", options=["Long Call (Vanilla & Binary)", "Long Put (Vanilla Only)"])
+k = lk
+     
+z0=(strike-close)/(lk-close)
+z = z0
+
+//Calculating delta by using probability method
+deltac= iff(z>=0 and z<0.1,0.50,
+     iff(z>=0.1 and z<0.2,0.46,
+     iff(z>=0.2 and z<0.3,0.42,
+     iff(z>=0.3 and z<0.4,0.38,
+     iff(z>=0.4 and z<0.5,0.35,
+     iff(z>=0.5 and z<0.6,0.31,
+     iff(z>=0.6 and z<0.7,0.27,
+     iff(z>=0.7 and z<0.8,0.24,
+     iff(z>=0.8 and z<0.9,0.21,
+     iff(z>=0.9 and z<1.0,0.18,
+     iff(z>=1.0 and z<1.1,0.16,
+     iff(z>=1.1 and z<1.2,0.14,
+     iff(z>=1.2 and z<1.3,0.12,
+     iff(z>=1.3 and z<1.4,0.10,
+     iff(z>=1.4 and z<1.5,0.08,
+     iff(z>=1.5 and z<1.6,0.07,
+     iff(z>=1.6 and z<1.7,0.06,
+     iff(z>=1.7 and z<1.8,0.05,
+     iff(z>=1.8 and z<1.9,0.04,
+     iff(z>=1.9 and z<2.0,0.03,
+     iff(z>=2.0 and z<2.1,0.023,
+     iff(z>=2.1 and z<2.2,0.018,
+     iff(z>=2.2 and z<2.3,0.014,
+     iff(z>=2.3 and z<2.4,0.011,
+     iff(z>=2.4 and z<2.5,0.010,
+     iff(z>=2.5 and z<2.6,0.006,
+     iff(z>=2.6 and z<2.7,0.005,
+     iff(z>=2.7 and z<2.8,0.004,
+     iff(z>=2.8 and z<2.9,0.003,
+     iff(z>=2.9 and z<3.0,0.002,
+     iff(z>=3.0 and z<3.1,0.001,
+     iff(z<=-0 and z>-0.1,0.50,
+     iff(z<=-0.1 and z>-0.2,0.54,
+     iff(z<=-0.2 and z>-0.3,0.58,
+     iff(z<=-0.3 and z>-0.4,0.62,
+     iff(z<=-0.4 and z>-0.5,0.66,
+     iff(z<=-0.5 and z>-0.6,0.69,
+     iff(z<=-0.6 and z>-0.7,0.73,
+     iff(z<=-0.7 and z>-0.8,0.76,
+     iff(z<=-0.8 and z>-0.9,0.78,
+     iff(z<=-0.9 and z>-1.0,0.82,
+     iff(z<=-1.0 and z>-1.1,0.84,
+     iff(z<=-1.1 and z>-1.2,0.86,
+     iff(z<=-1.2 and z>-1.3,0.88,
+     iff(z<=-1.3 and z>-1.4,0.90,
+     iff(z<=-1.4 and z>-1.5,0.92,
+     iff(z<=-1.5 and z>-1.6,0.93,
+     iff(z<=-1.6 and z>-1.7,0.94,
+     iff(z<=-1.7 and z>-1.8,0.95,
+     iff(z<=-1.8 and z>-1.9,0.96,
+     iff(z<=-1.9 and z>-2.0,0.97,
+     iff(z<=-2.0 and z>-2.1,0.977,
+     iff(z<=-2.1 and z>-2.2,0.982,
+     iff(z<=-2.2 and z>-2.3,0.986,
+     iff(z<=-2.3 and z>-2.4,0.989,
+     iff(z<=-2.4 and z>-2.5,0.992,
+     iff(z<=-2.5 and z>-2.6,0.994,
+     iff(z<=-2.6 and z>-2.7,0.995,
+     iff(z<=-2.7 and z>-2.8,0.996,
+     iff(z<=-2.8 and z>-2.9,0.997,
+     iff(z<=-2.9 and z>-3.0,0.998,
+     iff(z<=-3.0 and z>-3.1,0.999,
+     na))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+
+
+//Black-Scholes
+T=Expiry/365
+BSd1=(((log(close/strike))+((r+(pow(STDEV,2)/2))*T))*(1/STDEV*sqrt(T)))
+BSd2=(BSd1-(STDEV*sqrt(T)))
+PVK=strike * exp(-r*T)
+
+
+//Cumulative distribution of Black Scholes d1
+BSNd1= iff(BSd1<=0 and BSd1>-0.1,0.50,
+     iff(BSd1<=-0.1 and BSd1>-0.2,0.46,
+     iff(BSd1<=-0.2 and BSd1>-0.3,0.42,
+     iff(BSd1<=-0.3 and BSd1>-0.4,0.38,
+     iff(BSd1<=-0.4 and BSd1>-0.5,0.35,
+     iff(BSd1<=-0.5 and BSd1>-0.6,0.31,
+     iff(BSd1<=-0.6 and BSd1>-0.7,0.27,
+     iff(BSd1<=-0.7 and BSd1>-0.8,0.24,
+     iff(BSd1<=-0.8 and BSd1>-0.9,0.21,
+     iff(BSd1<=-0.9 and BSd1>-1.0,0.18,
+     iff(BSd1<=-1.0 and BSd1>-1.1,0.16,
+     iff(BSd1<=-1.1 and BSd1>-1.2,0.14,
+     iff(BSd1<=-1.2 and BSd1>-1.3,0.12,
+     iff(BSd1<=-1.3 and BSd1>-1.4,0.10,
+     iff(BSd1<=-1.4 and BSd1>-1.5,0.08,
+     iff(BSd1<=-1.6 and BSd1>-1.7,0.06,
+     iff(BSd1<=-1.7 and BSd1>-1.8,0.05,
+     iff(BSd1<=-1.8 and BSd1>-1.9,0.04,
+     iff(BSd1<=-1.9 and BSd1>-2.0,0.03,
+     iff(BSd1<=-2.0 and BSd1>-2.1,0.023,
+     iff(BSd1<=-2.1 and BSd1>-2.2,0.018,
+     iff(BSd1<=-2.2 and BSd1>-2.3,0.014,
+     iff(BSd1<=-2.3 and BSd1>-2.4,0.011,
+     iff(BSd1<=-2.4 and BSd1>-2.5,0.010,
+     iff(BSd1<=-2.5 and BSd1>-2.6,0.006,
+     iff(BSd1<=-2.6 and BSd1>-2.7,0.005,
+     iff(BSd1<=-2.7 and BSd1>-2.8,0.004,
+     iff(BSd1<=-2.8 and BSd1>-2.9,0.003,
+     iff(BSd1<=-2.9 and BSd1>-3.0,0.002,
+     iff(BSd1<=-3.0 and BSd1>-3.1,0.001,
+     iff(BSd1>=0 and BSd1<0.1,0.50,
+     iff(BSd1>=0.1 and BSd1<0.2,0.54,
+     iff(BSd1>=0.2 and BSd1<0.3,0.58,
+     iff(BSd1>=0.3 and BSd1<0.4,0.62,
+     iff(BSd1>=0.4 and BSd1<0.5,0.66,
+     iff(BSd1>=0.5 and BSd1<0.6,0.69,
+     iff(BSd1>=0.6 and BSd1<0.7,0.73,
+     iff(BSd1>=0.7 and BSd1<0.8,0.76,
+     iff(BSd1>=0.8 and BSd1<0.9,0.78,
+     iff(BSd1>=0.9 and BSd1<1.0,0.82,
+     iff(BSd1>=1.0 and BSd1<1.1,0.84,
+     iff(BSd1>=1.1 and BSd1<1.2,0.86,
+     iff(BSd1>=1.2 and BSd1<1.3,0.88,
+     iff(BSd1>=1.3 and BSd1<1.4,0.90,
+     iff(BSd1>=1.4 and BSd1<1.5,0.92,
+     iff(BSd1>=1.5 and BSd1<1.6,0.93,
+     iff(BSd1>=1.6 and BSd1<1.7,0.94,
+     iff(BSd1>=1.7 and BSd1<1.8,0.95,
+     iff(BSd1>=1.8 and BSd1<1.9,0.96,
+     iff(BSd1>=1.9 and BSd1<2.0,0.97,
+     iff(BSd1>=2.0 and BSd1<2.1,0.977,
+     iff(BSd1>=2.1 and BSd1<2.2,0.982,
+     iff(BSd1>=2.2 and BSd1<2.3,0.986,
+     iff(BSd1>=2.3 and BSd1<2.4,0.989,
+     iff(BSd1>=2.4 and BSd1<2.5,0.992,
+     iff(BSd1>=2.5 and BSd1<2.6,0.994,
+     iff(BSd1>=2.6 and BSd1<2.7,0.995,
+     iff(BSd1>=2.7 and BSd1<2.8,0.996,
+     iff(BSd1>=2.8 and BSd1<2.9,0.997,
+     iff(BSd1>=2.9 and BSd1<3.0,0.998,
+     iff(BSd1>=3.0 and BSd1<3.1,0.999,
+     na)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+     
+//Cumulative distribution of Black Scholes d2     
+BSNd2= iff(BSd2>=0 and BSd2>-0.1,0.50,
+     iff(BSd2<=-0.1 and BSd2>-0.2,0.46,
+     iff(BSd2<=-0.2 and BSd2>-0.3,0.42,
+     iff(BSd2<=-0.3 and BSd2>-0.4,0.38,
+     iff(BSd2<=-0.4 and BSd2>-0.5,0.35,
+     iff(BSd2<=-0.5 and BSd2>-0.6,0.31,
+     iff(BSd2<=-0.6 and BSd2>-0.7,0.27,
+     iff(BSd2<=-0.7 and BSd2>-0.8,0.24,
+     iff(BSd2<=-0.8 and BSd2>-0.9,0.21,
+     iff(BSd2<=-0.9 and BSd2>-1.0,0.18,
+     iff(BSd2<=-1.0 and BSd2>-1.1,0.16,
+     iff(BSd2<=-1.1 and BSd2>-1.2,0.14,
+     iff(BSd2<=-1.2 and BSd2>-1.3,0.12,
+     iff(BSd2<=-1.3 and BSd2>-1.4,0.10,
+     iff(BSd2<=-1.4 and BSd2>-1.5,0.08,
+     iff(BSd2<=-1.6 and BSd2>-1.7,0.06,
+     iff(BSd2<=-1.7 and BSd2>-1.8,0.05,
+     iff(BSd2<=-1.8 and BSd2>-1.9,0.04,
+     iff(BSd2<=-1.9 and BSd2>-2.0,0.03,
+     iff(BSd2<=-2.0 and BSd2>-2.1,0.023,
+     iff(BSd2<=-2.1 and BSd2>-2.2,0.018,
+     iff(BSd2<=-2.2 and BSd2>-2.3,0.014,
+     iff(BSd2<=-2.3 and BSd2>-2.4,0.011,
+     iff(BSd2<=-2.4 and BSd2>-2.5,0.010,
+     iff(BSd2<=-2.5 and BSd2>-2.6,0.006,
+     iff(BSd2<=-2.6 and BSd2>-2.7,0.005,
+     iff(BSd2<=-2.7 and BSd2>-2.8,0.004,
+     iff(BSd2<=-2.8 and BSd2>-2.9,0.003,
+     iff(BSd2<=-2.9 and BSd2>-3.0,0.002,
+     iff(BSd2<=-3.0 and BSd2>-3.1,0.001,
+     iff(BSd2>=0 and BSd2<0.1,0.50,
+     iff(BSd2>=0.1 and BSd2<0.2,0.54,
+     iff(BSd2>=0.2 and BSd2<0.3,0.58,
+     iff(BSd2>=0.3 and BSd2<0.4,0.62,
+     iff(BSd2>=0.4 and BSd2<0.5,0.66,
+     iff(BSd2>=0.5 and BSd2<0.6,0.69,
+     iff(BSd2>=0.6 and BSd2<0.7,0.73,
+     iff(BSd2>=0.7 and BSd2<0.8,0.76,
+     iff(BSd2>=0.8 and BSd2<0.9,0.78,
+     iff(BSd2>=0.9 and BSd2<1.0,0.82,
+     iff(BSd2>=1.0 and BSd2<1.1,0.84,
+     iff(BSd2>=1.1 and BSd2<1.2,0.86,
+     iff(BSd2>=1.2 and BSd2<1.3,0.88,
+     iff(BSd2>=1.3 and BSd2<1.4,0.90,
+     iff(BSd2>=1.4 and BSd2<1.5,0.92,
+     iff(BSd2>=1.5 and BSd2<1.6,0.93,
+     iff(BSd2>=1.6 and BSd2<1.7,0.94,
+     iff(BSd2>=1.7 and BSd2<1.8,0.95,
+     iff(BSd2>=1.8 and BSd2<1.9,0.96,
+     iff(BSd2>=1.9 and BSd2<2.0,0.97,
+     iff(BSd2>=2.0 and BSd2<2.1,0.977,
+     iff(BSd2>=2.1 and BSd2<2.2,0.982,
+     iff(BSd2>=2.2 and BSd2<2.3,0.986,
+     iff(BSd2>=2.3 and BSd2<2.4,0.989,
+     iff(BSd2>=2.4 and BSd2<2.5,0.992,
+     iff(BSd2>=2.5 and BSd2<2.6,0.994,
+     iff(BSd2>=2.6 and BSd2<2.7,0.995,
+     iff(BSd2>=2.7 and BSd2<2.8,0.996,
+     iff(BSd2>=2.8 and BSd2<2.9,0.997,
+     iff(BSd2>=2.9 and BSd2<3.0,0.998,
+     iff(BSd2>=3.0 and BSd2<3.1,0.999,
+     na)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+
+//European Vanilla Pricing
+BSCallPrice=abs((BSNd1*close)-(BSNd2*PVK))
+BSPutPrice=((1-BSNd2)*PVK)-((1-BSNd1)*close)
+
+OptionPrice= if type=="Long Put"
+    BSPutPrice
+else
+    BSCallPrice
+
+//Probability Density Function & IV
+pdf1=(exp(-(pow(BSd1,2)/2)))/sqrt(44/7)
+pdf2=(exp(-(pow(BSd2,2)/2)))/sqrt(44/7)
+standard_dev=stdev(src,len)
+
+IV = (standard_dev / (close * sqrt(Expiry/365)))
+//1st Order greeks (Vanna and Gamma are 2nd order, but included in this section because they are necessary to calculate Theta and Vega)
+deltap=-(1-deltac)
+
+delta=if type=="Long Put (Vanilla Only)"
+    deltap
+else
+    deltac
+
+gamma=PVK*(pdf2/(pow(close,2)*IV*sqrt(T)))
+
+Theta=(-0.5*gamma*pow(IV,2)*pow(close,2))/365
+
+vanna=abs((change(delta)/change(IV)))
+
+vega=abs((vanna*change(close))/365)
+
+rhoc=strike*T*exp(-r*T)*BSNd2
+rhop=-(strike)*T*exp(-r*T)*(1-BSNd2)
+rho= if type=="Long Put (Vanilla Only)"
+    rhop
+else
+    rhoc
+
+//2nd order Greeks
+charm=-(change(Theta)/change(close))/365
+vomma=change(vega)/change(IV)
+veta=((-1*Theta)*(1/vega)*(1/IV)*change(vega))/(36500)
+vera=((change(rho))/(change(IV)))
+
+//3rd Order greeks
+speed=change(gamma)/change(close)
+zomma=change(vanna)/change(close)
+color_greek=(gamma*Theta*(1/vega)*(1/change(IV)))/365
+ultima=(change(vomma)/change(IV)) 
+
+//Probability of touch. This is typically 2*Probability of ITM. And since delta can be used to approximate proability of ITM. POT will be calculated as below.
+pot=abs((2*delta)*100)
+touch=if pot>99.9
+    99.9
+else
+    pot
+
+     
+//Binary Pricing
+//1st order Binary Greeks (Vanna and Gamma are 2nd order, but incuded here because they are necessary to calculate Theta and Vega)
+binary_delta=gamma*100 //The delta of a binary option is equivalent to the gamma of a comparable vanilla option.
+binary_gamma=abs(speed)*100
+binary_vanna=abs((change(binary_delta)/change(IV)))
+binary_theta=(-0.5*binary_gamma*pow(IV,2)*pow(close,2))/365
+binary_vega=abs((binary_vanna*change(close))/365)
+
+//2nd order Binary Greeks
+binary_charm=-(change(binary_theta)/change(close))/365
+binary_vomma=change(binary_vega)/change(IV)
+binary_veta=((-1*binary_theta)*(1/binary_vega)*(1/IV)*change(binary_vega))/(36500)
+
+//3rd order Binary Greeks
+binary_speed=change(binary_gamma)/change(close)
+binary_zomma=change(binary_vanna)/change(close)
+binary_color_greek=(binary_gamma*binary_theta*(1/binary_vega)*(1/change(IV)))/365
+binary_ultima=(change(binary_vomma)/change(IV)) 
+
+
+//Greek choices
+greek_choice=input(title="Choose Greek", defval="Delta", options=["Delta", "Gamma", "Theta", "Vega", "Rho", "Vanna", "Charm", "Vomma",  "Veta", "Vera", "Speed", "Zomma", "Color", "Ultima", "Probability of Touch"])
+
+Vanilla_Greeks=iff(greek_choice=="Delta",delta,
+     iff(greek_choice=="Gamma",gamma,
+     iff(greek_choice=="Theta",Theta,
+     iff(greek_choice=="Vega",vega,
+     iff(greek_choice=="Rho",rho,
+     iff(greek_choice=="Vanna",vanna,
+     iff(greek_choice=="Charm",charm,
+     iff(greek_choice=="Vomma",vomma,
+     iff(greek_choice=="Veta",veta,
+     iff(greek_choice=="Vera",vera,
+     iff(greek_choice=="Speed",speed,
+     iff(greek_choice=="Zomma",zomma,
+     iff(greek_choice=="Color",color_greek,
+     iff(greek_choice=="Ultima",ultima,
+     iff(greek_choice=="Probability of Touch",touch,
+     delta)))))))))))))))
+
+Binary_Greeks=iff(greek_choice=="Delta",binary_delta,
+     iff(greek_choice=="Gamma",binary_gamma,
+     iff(greek_choice=="Theta",binary_theta,
+     iff(greek_choice=="Vega",binary_vega,
+     iff(greek_choice=="Rho",0,
+     iff(greek_choice=="Vanna",binary_vanna,
+     iff(greek_choice=="Charm",binary_charm,
+     iff(greek_choice=="Vomma",binary_vomma,
+     iff(greek_choice=="Veta",binary_veta,
+     iff(greek_choice=="Vera",0,
+     iff(greek_choice=="Speed",binary_speed,
+     iff(greek_choice=="Zomma",binary_zomma,
+     iff(greek_choice=="Color",binary_color_greek,
+     iff(greek_choice=="Ultima",binary_ultima,
+     iff(greek_choice=="Probability of Touch",touch,
+     binary_delta)))))))))))))))
+
+//Which Greeks will be presented: Vanilla or Long Binary Call
+Greeks=if style=="Binary"
+    Binary_Greeks
+else
+    Vanilla_Greeks
+
+//Which Price will be presented: Vanilla or Long Binary Call
+Price = if style=="Binary"
+    deltac*100 //The price of a binary option is equivalent to the delta of a comparable vanilla option.
+else
+    OptionPrice //This is the vanilla option price.
+
+//Plot Arguments
+plot(Price, title="Theoretical Option Value")
+plot(Greeks,title="Greeks", color=color.green)
+plot(IV*100, title="Implied volatility", color=color.red)
+

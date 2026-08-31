@@ -1,0 +1,36 @@
+//@version=5
+indicator("CARNAC - Elasticity Indicator", shorttitle="EI", overlay=false)
+
+// Settings
+length = input(200, title="EMA Length")  
+
+// Calculations
+emaValue = ta.ema(close, length)   
+pct_deviation = (close - emaValue) / close * 100
+
+// Max Deviations
+var float maxPctAbove = 0 
+var float maxPctBelow = 0
+maxPctAbove := math.max(maxPctAbove, pct_deviation) 
+maxPctBelow := math.min(maxPctBelow, pct_deviation)
+
+// Scaled Elasticity
+scalePct(dev, maxAbove, maxBelow) =>
+    if dev >= 0
+        dev > maxAbove ? 100 + (dev - maxAbove) / maxAbove * 100 : dev / maxAbove * 100  
+    else
+        dev < maxBelow ? -100 - (dev - maxBelow) / math.abs(maxBelow) * 100 : dev / math.abs(maxBelow) * -100
+        
+scaledElasticity = scalePct(pct_deviation, maxPctAbove, maxPctBelow)
+
+// Upper/Lower Bands
+hline(100, "Upper Band", color=#FFFFFF, linestyle = hline.style_solid)  
+hline(-100, "Lower Band", color=#FFFFFF, linestyle = hline.style_solid)
+hline(50, "Upper Middle Band", color=#666666, linestyle = hline.style_dashed)  
+hline(-50, "Lower Middle Band", color=#666666, linestyle = hline.style_dashed)
+
+// Dynamic Color
+col = pct_deviation >= 50 ? color.red : pct_deviation <= -50 ? color.green : color.purple
+
+// Plot
+plot(pct_deviation, title="Pct Deviation", color=col)

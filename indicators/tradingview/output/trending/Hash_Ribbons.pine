@@ -1,0 +1,44 @@
+//@version=4
+study("Hash Ribbons",overlay= false)
+HR = security("QUANDL:BCHAIN/HRATE", "D", close) // assume 1 day lag
+DIFF = security("QUANDL:BCHAIN/DIFF", "D", close) // assume 1 day lag
+
+// =============================================================================
+len_s = input(30,"Hash Rate Short SMA (days).")
+len_l = input(60,"Hash Rate Long SMA (days).")
+s1020 = input(true,"Show first 10-20 SMA cross following Hash Bottom.")
+plot_halvings = input(true,"Plot Halvings.")
+// === INDICATORS ===
+HR30 = sma(HR,len_s)
+HR60 = sma(HR,len_l)
+
+//BUY INDICATORS
+buy_HR = HR30<HR60 
+get_ready = crossunder(HR30,HR60)
+no_shorting = HR30 > HR30[1] and HR30 > HR30[2] and HR30 > HR30[3] and buy_HR
+buy= crossover(HR30,HR60)
+plot(HR60, title = 'HR75', color = color.green, linewidth = 1, style = plot.style_line) 
+plot(HR30, title = 'HR20', color = color.lime, linewidth = 1, style = plot.style_line) 
+plotshape(get_ready,style=shape.circle,location=location.top,color=color.gray,size=size.normal,transp=50)
+plotshape(buy_HR,style=shape.circle,location=location.top,color=color.green,size=size.normal,transp=90) 
+plotshape(no_shorting,style=shape.circle,location=location.top,color=color.green,size=size.normal,transp=50) 
+plotshape(buy,style=shape.circle,location=location.top,color=color.lime,size=size.normal,transp=0,textcolor=color.white) 
+
+// HASH BOTTOM + PA SIGNAL
+s10 = sma(close,10)
+s20 = sma(close,20)
+cross = s10>s20
+cross_down = crossunder(s10,s20)
+crossup = cross and barssince(buy) < barssince(cross_down)
+plotshape(s1020 ? crossup and not(crossup[1]): na,style=shape.circle,location=location.top,color=color.blue,size=size.normal,transp=0,text="B",textcolor=color.white) 
+
+//HALVINGS
+halving_1 = timestamp(2012,11,28,0,0)
+halving_2 = timestamp(2016,7,9,0,0)
+halving_3 = timestamp(2020,4,30,0,0) // projected! https://www.bitcoinclock.com/
+h1_range = time >= halving_1 - 3*(24*60*60*1000) and time <= halving_1 + 3*(24*60*60*1000) //adds 5 day either side for chart visibility
+h2_range = time >= halving_2 - 3*(24*60*60*1000) and time <= halving_2 + 3*(24*60*60*1000) //adds 5 day either side for chart visibility
+h3_range = time >= halving_3 - 3*(24*60*60*1000) and time <= halving_3 + 3*(24*60*60*1000) //adds 5 day either side for chart visibility
+bgcolor(h1_range and plot_halvings? color.red : na, transp = 20)
+bgcolor(h2_range and plot_halvings? color.red : na, transp = 20)
+bgcolor(h3_range and plot_halvings? color.red : na, transp = 20)

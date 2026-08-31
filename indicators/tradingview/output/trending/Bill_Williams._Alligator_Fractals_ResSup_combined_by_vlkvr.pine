@@ -1,0 +1,35 @@
+study("Bill Williams. Alligator, Fractals & Res/Sup combined", shorttitle="BW. AlFReSco", overlay=true)
+
+// Alligator
+smma(src, length) =>
+    smma = na(smma[1]) ? sma(src, length) : (smma[1] * (length - 1) + src) / length
+    smma
+jawLength = input(13, "Jaw Length")
+teethLength = input(8, "Teeth Length")
+lipsLength = input(5, "Lips Length")
+jawOffset = input(8, "Jaw Offset")
+teethOffset = input(5, "Teeth Offset")
+lipsOffset = input(3, "Lips Offset")
+jaw = smma(hl2, jawLength)
+teeth = smma(hl2, teethLength)
+lips = smma(hl2, lipsLength)
+plot(jaw, "Jaw", color=blue, transp=75, offset=jawOffset)
+plot(teeth, "Teeth", color=red, transp=75, offset=teethOffset)
+plot(lips, "Lips", color=green, transp=75, offset=lipsOffset)
+
+// Fractals
+n = input(title="Periods", defval=2, minval=2, type=integer)
+
+dnFractal = (high[n-2] < high[n]) and (high[n-1] < high[n]) and (high[n+1] < high[n]) and (high[n+2] < high[n])
+upFractal = (low[n-2] > low[n]) and (low[n-1] > low[n]) and (low[n+1] > low[n]) and (low[n+2] > low[n])
+
+plotshape(dnFractal, style=shape.triangleup, location=location.abovebar, offset=-2, color=olive, transp=25)
+plotshape(upFractal, style=shape.triangledown, location=location.belowbar, offset=-2, color=maroon, transp=25)
+
+// Resistance and Support
+SRS = input(true, title="Show Res/Sup")
+RSL = input(title='Res/Sup length', type=integer, defval=12) 
+RST = valuewhen(high >= highest(high, RSL), high, 0)
+RSB = valuewhen(low <= lowest(low, RSL), low, 0)
+R = plot(SRS and RST ? RST : na, title="Resistance", color=RST != RST[1] ? na : red, linewidth=2, transp=75, offset=0)
+S = plot(SRS and RSB ? RSB : na, title="Support", color=RSB != RSB[1] ? na : lime, linewidth=2, transp=75, offset=0)

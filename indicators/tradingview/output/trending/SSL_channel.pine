@@ -1,0 +1,11 @@
+//@version=3
+study("SSL channel", overlay=true)
+period=input(title="Period", defval=10)
+smaHigh=sma(high, period)
+smaLow=sma(low, period)
+Hlv = close >= smaHigh[1] ? 1 : -1
+sslDown = Hlv < 0 ? smaHigh[1]: smaLow[1]
+sslUp   = Hlv < 0 ? smaLow[1] : smaHigh[1]
+
+plot(sslDown, linewidth=2, color=red,offset=1)
+plot(sslUp, linewidth=2, color=blue,offset=1)

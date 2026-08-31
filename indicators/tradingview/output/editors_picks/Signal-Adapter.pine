@@ -1,0 +1,246 @@
+//@version=5
+//#region PREAMBLE
+// ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+//  Copyright © 2022-2023 Iason Nikolas | jason5480
+//  The "Signal Adaptor" script may be freely distributed under the MIT license.
+//  
+//  Permission is hereby granted, free of charge,
+//  to any person obtaining a copy of this software and associated documentation files (the "Software"),
+//  to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge,
+//  publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software
+//  is furnished to do so, subject to the following conditions:
+//  
+//  The above copyright notice and this permission notice shall be included in ALL COPIES or substantial portions of
+//  the Software.
+//  
+//  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+//  WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS
+//  OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT
+//  OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+//  
+//  Description
+//  --------------------------------------------------------------------------------------------------------------------
+//  This Signal Adapter script can compose a signal based on inputs from other simple (non-signal) indicators and can
+//  forward it to the "Template Trailing Strategy". It allows the user to combine up to eight external inputs and
+//  define the conditions that will trigger the start, end, cancel start and cancel end deals. A signal will be composed
+//  from those user-defined conditions. The "indicator on indicator" feature is needed so you can forward the resulted
+//  signal to the "Template Trailing Strategy". Thus you should be Plus or Premium user to get it's full potential. It
+//  is very convenient for those who want to create a strategy without coding their own signal indicator and for those
+//  who want to fast prototype various ideas based on simple conditions.
+//  
+//  --------------------------------------------------------------------------------------------------------------------
+//  Disclaimer:
+//    1. I am not licensed financial advisors or broker-dealer. I do not tell you when or what to buy or sell.
+//       I developed this software which enables you execute manual or automated trades using TradingView.
+//       The software allows you to set the criteria you want for entering and exiting trades.
+//    2. Do not trade with money you cannot afford to lose.
+//    3. I do not guarantee consistent profits or that anyone can make money with no effort.
+//       And I am not selling the holy grail.
+//    4. Every system can have winning and losing streaks.
+//    5. Money management plays a large role in the results of your trading. For example: lot size, account size,
+//       broker leverage, and broker margin call rules all affect on results. Also, your Take Profit and Stop Loss
+//       settings for individual pair trades and for overall account equity have a major impact on results.
+//       If you are new to trading and do not understand these items, then I recommend you seek educational materials
+//       to further your knowledge.
+//    
+//  YOU NEED TO FIND AND USE THE TRADING SYSTEM THAT WORKS BEST FOR YOU AND YOUR TRADING TOLERANCE.
+//  I HAVE PROVIDED NOTHING MORE THAN A TOOL WITH OPTIONS FOR YOU TO TRADE WITH THIS PROGRAM ON TRADINGVIEW.
+//  
+//  I accept suggestions to improve the script.
+//  If you encounter any problems I will be happy to share with me.
+//  --------------------------------------------------------------------------------------------------------------------
+//#endregion ===========================================================================================================
+//#region SETUP
+// ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+indicator(title = 'Signal Adapter',
+          shorttitle = 'SA',
+          overlay = true)
+
+import jason5480/external_input_utils/8 as exiu
+import jason5480/tts_datagram/4 as ttsd
+import jason5480/signal_datagram/1
+
+//#endregion ===========================================================================================================
+//#region 🔌 Signal
+// ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+
+// INPUT ===============================================================================================================
+string TT_EXTERNAL_INPUT_INFO = ' INFORMATION! The indicator should be added to the same chart with this strategy and the desired value that will take part in the conditions below should be plotted in the chart.'
+input1 = input.source(defval = close, title = 'External Input1 ℹ➡', tooltip = 'Select the first input from an external indicator.' + TT_EXTERNAL_INPUT_INFO, group = 'Variables')
+input2 = input.source(defval = close, title = 'External Input2 ℹ➡', tooltip = 'Select the second input from an external indicator.' + TT_EXTERNAL_INPUT_INFO, group = 'Variables')
+input3 = input.source(defval = close, title = 'External Input3 ℹ➡', tooltip = 'Select the third input from an external indicator.' + TT_EXTERNAL_INPUT_INFO, group = 'Variables')
+input4 = input.source(defval = close, title = 'External Input4 ℹ➡', tooltip = 'Select the fourth input from an external indicator.' + TT_EXTERNAL_INPUT_INFO, group = 'Variables')
+input5 = input.source(defval = close, title = 'External Input5 ℹ➡', tooltip = 'Select the fifth input from an external indicator.' + TT_EXTERNAL_INPUT_INFO, group = 'Variables')
+input6 = input.source(defval = close, title = 'External Input6 ℹ➡', tooltip = 'Select the sixth input from an external indicator.' + TT_EXTERNAL_INPUT_INFO, group = 'Variables')
+input7 = input.source(defval = close, title = 'External Input7 ℹ➡', tooltip = 'Select the seventh input from an external indicator.' + TT_EXTERNAL_INPUT_INFO, group = 'Variables')
+input8 = input.source(defval = close, title = 'External Input8 ℹ➡', tooltip = 'Select the eighth input from an external indicator.' + TT_EXTERNAL_INPUT_INFO, group = 'Variables')
+
+value1 = input.float(defval = 0.0, title = 'Value1', tooltip = 'Type the first value and select it below to be used in the conditions.', group = 'Variables')
+value2 = input.float(defval = 0.0, title = 'Value2', tooltip = 'Type the second value and select it below to be used in the conditions.', group = 'Variables')
+value3 = input.float(defval = 0.0, title = 'Value3', tooltip = 'Type the third value and select it below to be used in the conditions.', group = 'Variables')
+value4 = input.float(defval = 0.0, title = 'Value4', tooltip = 'Type the fourth value and select it below to be used in the conditions.', group = 'Variables')
+value5 = input.float(defval = 0.0, title = 'Value5', tooltip = 'Type the fifth value and select it below to be used in the conditions.', group = 'Variables')
+value6 = input.float(defval = 0.0, title = 'Value6', tooltip = 'Type the sixth value and select it below to be used in the conditions.', group = 'Variables')
+value7 = input.float(defval = 0.0, title = 'Value7', tooltip = 'Type the seventh value and select it below to be used in the conditions.', group = 'Variables')
+value8 = input.float(defval = 0.0, title = 'Value8', tooltip = 'Type the eighth value and select it below to be used in the conditions.', group = 'Variables')
+
+startLongDealInputId = input.string(defval = 'Input1', title = 'Start Long when  ', options = ['Input1', 'Input2', 'Input3', 'Input4', 'Input5', 'Input6', 'Input7', 'Input8'], inline = 'Start Long Deal', group = 'Conditions')
+startLongDealOperator = input.string(defval = 'crossover', title = '', options = ['==', '<', '>', '<=', '>=', '!=', 'crossover', 'crossunder', 'rising', 'falling', 'na', 'not na', 'noop'], inline = 'Start Long Deal', group = 'Conditions')
+startLongDealVariableId = input.string(defval = 'Value1', title = '', options = ['Input1', 'Input2', 'Input3', 'Input4', 'Input5', 'Input6', 'Input7', 'Input8', 'Value1', 'Value2', 'Value3', 'Value4', 'Value5', 'Value6', 'Value7', 'Value8'], tooltip = 'Condition to start a Long Deal based on external input.', inline = 'Start Long Deal', group = 'Conditions')
+startShortDealInputId = input.string(defval = 'Input1', title = 'Start Short when  ', options = ['Input1', 'Input2', 'Input3', 'Input4', 'Input5', 'Input6', 'Input7', 'Input8'], inline = 'Start Short Deal', group = 'Conditions')
+startShortDealOperator = input.string(defval = 'crossunder', title = '', options = ['==', '<', '>', '<=', '>=', '!=', 'crossover', 'crossunder', 'rising', 'falling', 'na', 'not na', 'noop'], inline = 'Start Short Deal', group = 'Conditions')
+startShortDealVariableId = input.string(defval = 'Value1', title = '', options = ['Input1', 'Input2', 'Input3', 'Input4', 'Input5', 'Input6', 'Input7', 'Input8', 'Value1', 'Value2', 'Value3', 'Value4', 'Value5', 'Value6', 'Value7', 'Value8'], tooltip = 'Condition to start a Short Deal based on external input.', inline = 'Start Short Deal', group = 'Conditions')
+
+endLongDealInputId = input.string(defval = 'Input1', title = 'End Long when   ', options = ['Input1', 'Input2', 'Input3', 'Input4', 'Input5', 'Input6', 'Input7', 'Input8'], inline = 'End Long Deal', group = 'Conditions')
+endLongDealOperator = input.string(defval = 'crossunder', title = '', options = ['==', '<', '>', '<=', '>=', '!=', 'crossover', 'crossunder', 'rising', 'falling', 'na', 'not na', 'noop'], inline = 'End Long Deal', group = 'Conditions')
+endLongDealVariableId = input.string(defval = 'Value1', title = '', options = ['Input1', 'Input2', 'Input3', 'Input4', 'Input5', 'Input6', 'Input7', 'Input8', 'Value1', 'Value2', 'Value3', 'Value4', 'Value5', 'Value6', 'Value7', 'Value8'], tooltip = 'Condition to end a Long Deal based on external input.', inline = 'End Long Deal', group = 'Conditions')
+endShortDealInputId = input.string(defval = 'Input1', title = 'End Short when  ', options = ['Input1', 'Input2', 'Input3', 'Input4', 'Input5', 'Input6', 'Input7', 'Input8'], inline = 'End Short Deal', group = 'Conditions')
+endShortDealOperator = input.string(defval = 'crossover', title = '', options = ['==', '<', '>', '<=', '>=', '!=', 'crossover', 'crossunder', 'rising', 'falling', 'na', 'not na', 'noop'], inline = 'End Short Deal', group = 'Conditions')
+endShortDealVariableId = input.string(defval = 'Value1', title = '', options = ['Input1', 'Input2', 'Input3', 'Input4', 'Input5', 'Input6', 'Input7', 'Input8', 'Value1', 'Value2', 'Value3', 'Value4', 'Value5', 'Value6', 'Value7', 'Value8'], tooltip = 'Condition to end a Short Deal based on external input.', inline = 'End Short Deal', group = 'Conditions')
+
+cnlStartLongDealInputId = input.string(defval = 'Input1', title = 'Cnl Start Long when', options = ['Input1', 'Input2', 'Input3', 'Input4', 'Input5', 'Input6', 'Input7', 'Input8'], inline = 'Cnl Start Long Deal', group = 'Conditions')
+cnlStartLongDealOperator = input.string(defval = 'noop', title = '', options = ['==', '<', '>', '<=', '>=', '!=', 'crossover', 'crossunder', 'rising', 'falling', 'na', 'not na', 'noop'], inline = 'Cnl Start Long Deal', group = 'Conditions')
+cnlStartLongDealVariableId = input.string(defval = 'Value1', title = '', options = ['Input1', 'Input2', 'Input3', 'Input4', 'Input5', 'Input6', 'Input7', 'Input8', 'Value1', 'Value2', 'Value3', 'Value4', 'Value5', 'Value6', 'Value7', 'Value8'], tooltip = 'Condition to cancel the start Long Deal if not already entered the position based on external input.', inline = 'Cnl Start Long Deal', group = 'Conditions')
+cnlStartShortDealInputId = input.string(defval = 'Input1', title = 'Cnl Start Short when', options = ['Input1', 'Input2', 'Input3', 'Input4', 'Input5', 'Input6', 'Input7', 'Input8'], inline = 'Cnl Start Short Deal', group = 'Conditions')
+cnlStartShortDealOperator = input.string(defval = 'noop', title = '', options = ['==', '<', '>', '<=', '>=', '!=', 'crossover', 'crossunder', 'rising', 'falling', 'na', 'not na', 'noop'], inline = 'Cnl Start Short Deal', group = 'Conditions')
+cnlStartShortDealVariableId = input.string(defval = 'Value1', title = '', options = ['Input1', 'Input2', 'Input3', 'Input4', 'Input5', 'Input6', 'Input7', 'Input8', 'Value1', 'Value2', 'Value3', 'Value4', 'Value5', 'Value6', 'Value7', 'Value8'], tooltip = 'Condition to cancel the start Short Deal if not already entered the position based on external input.', inline = 'Cnl Start Short Deal', group = 'Conditions')
+
+cnlEndLongDealInputId = input.string(defval = 'Input1', title = 'Cnl End Long when ', options = ['Input1', 'Input2', 'Input3', 'Input4', 'Input5', 'Input6', 'Input7', 'Input8'], inline = 'Cnl End Long Deal', group = 'Conditions')
+cnlEndLongDealOperator = input.string(defval = 'noop', title = '', options = ['==', '<', '>', '<=', '>=', '!=', 'crossover', 'crossunder', 'rising', 'falling', 'na', 'not na', 'noop'], inline = 'Cnl End Long Deal', group = 'Conditions')
+cnlEndLongDealVariableId = input.string(defval = 'Value1', title = '', options = ['Input1', 'Input2', 'Input3', 'Input4', 'Input5', 'Input6', 'Input7', 'Input8', 'Value1', 'Value2', 'Value3', 'Value4', 'Value5', 'Value6', 'Value7', 'Value8'], tooltip = 'Condition to cancel the end Long Deal if not already exited the position based on external input.', inline = 'Cnl End Long Deal', group = 'Conditions')
+cnlEndShortDealInputId = input.string(defval = 'Input1', title = 'Cnl End Short when ', options = ['Input1', 'Input2', 'Input3', 'Input4', 'Input5', 'Input6', 'Input7', 'Input8'], inline = 'Cnl End Short Deal', group = 'Conditions')
+cnlEndShortDealOperator = input.string(defval = 'noop', title = '', options = ['==', '<', '>', '<=', '>=', '!=', 'crossover', 'crossunder', 'rising', 'falling', 'na', 'not na', 'noop'], inline = 'Cnl End Short Deal', group = 'Conditions')
+cnlEndShortDealVariableId = input.string(defval = 'Value1', title = '', options = ['Input1', 'Input2', 'Input3', 'Input4', 'Input5', 'Input6', 'Input7', 'Input8', 'Value1', 'Value2', 'Value3', 'Value4', 'Value5', 'Value6', 'Value7', 'Value8'], tooltip = 'Condition to cancel the end Short Deal if not already exited the position based on external input.', inline = 'Cnl End Short Deal', group = 'Conditions')
+
+// LOGIC ===============================================================================================================
+getVariable(simple string id) =>
+    switch id
+        'Input1' => input1
+        'Input2' => input2
+        'Input3' => input3
+        'Input4' => input4
+        'Input5' => input5
+        'Input6' => input6
+        'Input7' => input7
+        'Input8' => input8
+        'Value1' => value1
+        'Value2' => value2
+        'Value3' => value3
+        'Value4' => value4
+        'Value5' => value5
+        'Value6' => value6
+        'Value7' => value7
+        'Value8' => value8
+        => na
+
+bool startLongDeal = exiu.evalCond(getVariable(startLongDealInputId), startLongDealOperator, getVariable(startLongDealVariableId))
+bool startShortDeal = exiu.evalCond(getVariable(startShortDealInputId), startShortDealOperator, getVariable(startShortDealVariableId))
+bool endLongDeal = exiu.evalCond(getVariable(endLongDealInputId), endLongDealOperator, getVariable(endLongDealVariableId))
+bool endShortDeal = exiu.evalCond(getVariable(endShortDealInputId), endShortDealOperator, getVariable(endShortDealVariableId))
+bool cnlStartLongDeal = exiu.evalCond(getVariable(cnlStartLongDealInputId), cnlStartLongDealOperator, getVariable(cnlStartLongDealVariableId))
+bool cnlStartShortDeal = exiu.evalCond(getVariable(cnlStartShortDealInputId), cnlStartShortDealOperator, getVariable(cnlStartShortDealVariableId))
+bool cnlEndLongDeal = exiu.evalCond(getVariable(cnlEndLongDealInputId), cnlEndLongDealOperator, getVariable(cnlEndLongDealVariableId))
+bool cnlEndShortDeal = exiu.evalCond(getVariable(cnlEndShortDealInputId), cnlEndShortDealOperator, getVariable(cnlEndShortDealVariableId))
+
+// Get the datagram of the "two channels mod div" conversion
+var datagram = ttsd.getTtsDatagram()
+// In this convention the possible actions for each channel are the following
+var map<string, int> ACTIONS = ttsd.getActionsMap()
+// Use the "two channels mod div" conversion the mod channel for short position actions and the div channel for long position actions
+string SHORT_CHANNEL_NAME = ttsd.getShortChannelName()
+string LONG_CHANNEL_NAME = ttsd.getLongChannelName()
+
+int shortAction = switch
+    startShortDeal => ACTIONS.get(ttsd.getStartActionName())
+    endShortDeal => ACTIONS.get(ttsd.getEndActionName())
+    cnlStartShortDeal => ACTIONS.get(ttsd.getCnlStartActionName())
+    cnlEndShortDeal => ACTIONS.get(ttsd.getCnlEndActionName())
+    => ACTIONS.get(ttsd.getNoopActionName())
+
+int longAction = switch
+    startLongDeal => ACTIONS.get(ttsd.getStartActionName())
+    endLongDeal => ACTIONS.get(ttsd.getEndActionName())
+    cnlStartLongDeal => ACTIONS.get(ttsd.getCnlStartActionName())
+    cnlEndLongDeal => ACTIONS.get(ttsd.getCnlEndActionName())
+    => ACTIONS.get(ttsd.getNoopActionName())
+
+// Compose the signal from the channel values. This will be passed to the "Template Trailing Strategy" following the "two channels mod div" convention
+datagram.set_channel_value(SHORT_CHANNEL_NAME, shortAction)
+datagram.set_channel_value(LONG_CHANNEL_NAME, longAction)
+// This is the ONLY value that will be passed to the "Template Trailing Strategy" script as External Input
+int signal = datagram.get_signal()
+
+// Use this indicator as an external input in scripts like "Template Trailing Strategy" that can utilize the signal value.
+// Emit the current signal value (21, 20, 10, 0, 01, 02, 12, 40, 30, 04, 03).
+plot(series = signal, title = '🔌Signal to TTS', color = color.olive, display = display.data_window + display.status_line)
+
+//#endregion ===========================================================================================================
+//#region 🔔 ALERT MESSAGES
+// ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+
+// LOGIC ===============================================================================================================
+if (startLongDeal and barstate.isconfirmed)
+    alert(message = 'Start Long')
+
+if (startShortDeal and barstate.isconfirmed)
+    alert(message = 'Start Short')
+
+if (endLongDeal and barstate.isconfirmed)
+    alert(message = 'End Long')
+
+if (endShortDeal and barstate.isconfirmed)
+    alert(message = 'End Short')
+
+if (cnlStartLongDeal and barstate.isconfirmed)
+    alert(message = 'Cancel Start Long')
+
+if (cnlStartShortDeal and barstate.isconfirmed)
+    alert(message = 'Cancel Start Short')
+
+if (cnlEndLongDeal and barstate.isconfirmed)
+    alert(message = 'Cancel End Long')
+
+if (cnlEndShortDeal and barstate.isconfirmed)
+    alert(message = 'Cancel End Short')
+
+//#endregion ===========================================================================================================
+//#region 🔍 TESTS
+// ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+
+// LOGIC ===============================================================================================================
+// Decompose the produced signal using the same "two channels mod div" convention to verify the correctness of the results
+// WARNING! At this point we assume that the "Template Trailiing Strategy" uses the same convention (datagram) in order to
+// interpret and decompose the given signal the same way this indicator does.
+datagram.set_signal(signal)
+int shortActionDec = datagram.get_channel_value(SHORT_CHANNEL_NAME)
+int longActionDec = datagram.get_channel_value(LONG_CHANNEL_NAME)
+
+// Start, End, Cancel Start and Cancel End deal conditions for long and short should be derived from the corresponding decomposed channel values 
+bool startLongDealDec = longActionDec == ACTIONS.get(ttsd.getStartActionName())
+bool startShortDealDec = shortActionDec == ACTIONS.get(ttsd.getStartActionName())
+bool endLongDealDec = longActionDec == ACTIONS.get(ttsd.getEndActionName())
+bool endShortDealDec = shortActionDec == ACTIONS.get(ttsd.getEndActionName())
+bool cnlStartLongDealDec = longActionDec == ACTIONS.get(ttsd.getCnlStartActionName())
+bool cnlStartShortDealDec = shortActionDec == ACTIONS.get(ttsd.getCnlStartActionName())
+bool cnlEndLongDealDec = longActionDec == ACTIONS.get(ttsd.getCnlEndActionName())
+bool cnlEndShortDealDec = shortActionDec == ACTIONS.get(ttsd.getCnlEndActionName())
+
+// Test and verify that the decomposed conditions using the "two channels mod div" convention are the same as the user defined conditions that were composed
+if (startLongDealDec != startLongDeal or endLongDealDec != endLongDeal or cnlStartLongDealDec != cnlStartLongDeal or cnlEndLongDealDec != cnlEndLongDeal)
+    log.error('Convention mismatch for long channel: The decomposed conditions recieved using the "two channels mod div" convention are [startLongDeal, endLongDeal, cnlStartLongDeal, cnlEndLongDeal] = [{0}, {1}, {2}, {3}] and they are different than the user defined condition [{4}, {5}, {6}, {7}]',
+     startLongDealDec, endLongDealDec, cnlStartLongDealDec, cnlEndLongDealDec, startLongDeal, endLongDeal, cnlStartLongDeal, cnlEndLongDeal)
+if (startShortDealDec != startShortDeal or endShortDealDec != endShortDeal or cnlStartShortDealDec != cnlStartShortDeal or cnlEndShortDealDec != cnlEndShortDeal)
+    log.error('Convention mismatch for short channel: The decomposed conditions recieved using the "two channels mod div" convention are [startShortDeal, endShortDeal, cnlStartShortDeal, cnlEndShortDeal] = [{0}, {1}, {2}, {3}] and they are different than the user defined condition [{4}, {5}, {6}, {7}]',
+     startShortDealDec, endShortDealDec, cnlStartShortDealDec, cnlEndShortDealDec, startShortDeal, endShortDeal, cnlStartShortDeal, cnlEndShortDeal)
+
+// PLOT ================================================================================================================
+plotshape(series = startLongDealDec, title = 'Start Long', style = shape.triangleup, location = location.belowbar, color = color.new(#2962FF, 70), size = size.small, display = display.pane + display.data_window)
+plotshape(series = startShortDealDec, title = 'Start Short', style = shape.triangledown, location = location.abovebar, color = color.new(#FF1744, 70), size = size.small, display = display.pane + display.data_window)
+plotshape(series = endLongDealDec, title = 'End Long', style = shape.square, location = location.abovebar, color = color.new(#D500F9, 70), size = size.tiny, display = display.pane + display.data_window)
+plotshape(series = endShortDealDec, title = 'End Short', style = shape.square, location = location.belowbar, color = color.new(#D500F9, 70), size = size.tiny, display = display.pane + display.data_window)
+plotshape(series = cnlStartLongDealDec, title = 'Cancel Start Long', style = shape.xcross, location = location.abovebar, color = color.new(#3179F5, 70), size = size.tiny, display = display.pane + display.data_window)
+plotshape(series = cnlStartShortDealDec, title = 'Cancel Start Short', style = shape.xcross, location = location.belowbar, color = color.new(#F7525F, 70), size = size.tiny, display = display.pane + display.data_window)
+plotshape(series = cnlEndLongDealDec, title = 'Cancel End Long', style = shape.xcross, location = location.belowbar, color = color.new(#AB47BC, 70), size = size.tiny, display = display.pane + display.data_window)
+plotshape(series = cnlEndShortDealDec, title = 'Cancel End Short', style = shape.xcross, location = location.abovebar, color = color.new(#AB47BC, 70), size = size.tiny, display = display.pane + display.data_window)
+
+//#endregion ===========================================================================================================

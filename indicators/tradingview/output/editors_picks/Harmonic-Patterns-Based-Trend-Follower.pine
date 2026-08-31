@@ -1,0 +1,78 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © HeWhoMustNotBeNamed
+
+//   __    __            __       __  __                  __       __                        __      __    __              __      _______             __    __                                          __ 
+//  /  |  /  |          /  |  _  /  |/  |                /  \     /  |                      /  |    /  \  /  |            /  |    /       \           /  \  /  |                                        /  |
+//  $$ |  $$ |  ______  $$ | / \ $$ |$$ |____    ______  $$  \   /$$ | __    __   _______  _$$ |_   $$  \ $$ |  ______   _$$ |_   $$$$$$$  |  ______  $$  \ $$ |  ______   _____  ____    ______    ____$$ |
+//  $$ |__$$ | /      \ $$ |/$  \$$ |$$      \  /      \ $$$  \ /$$$ |/  |  /  | /       |/ $$   |  $$$  \$$ | /      \ / $$   |  $$ |__$$ | /      \ $$$  \$$ | /      \ /     \/    \  /      \  /    $$ |
+//  $$    $$ |/$$$$$$  |$$ /$$$  $$ |$$$$$$$  |/$$$$$$  |$$$$  /$$$$ |$$ |  $$ |/$$$$$$$/ $$$$$$/   $$$$  $$ |/$$$$$$  |$$$$$$/   $$    $$< /$$$$$$  |$$$$  $$ | $$$$$$  |$$$$$$ $$$$  |/$$$$$$  |/$$$$$$$ |
+//  $$$$$$$$ |$$    $$ |$$ $$/$$ $$ |$$ |  $$ |$$ |  $$ |$$ $$ $$/$$ |$$ |  $$ |$$      \   $$ | __ $$ $$ $$ |$$ |  $$ |  $$ | __ $$$$$$$  |$$    $$ |$$ $$ $$ | /    $$ |$$ | $$ | $$ |$$    $$ |$$ |  $$ |
+//  $$ |  $$ |$$$$$$$$/ $$$$/  $$$$ |$$ |  $$ |$$ \__$$ |$$ |$$$/ $$ |$$ \__$$ | $$$$$$  |  $$ |/  |$$ |$$$$ |$$ \__$$ |  $$ |/  |$$ |__$$ |$$$$$$$$/ $$ |$$$$ |/$$$$$$$ |$$ | $$ | $$ |$$$$$$$$/ $$ \__$$ |
+//  $$ |  $$ |$$       |$$$/    $$$ |$$ |  $$ |$$    $$/ $$ | $/  $$ |$$    $$/ /     $$/   $$  $$/ $$ | $$$ |$$    $$/   $$  $$/ $$    $$/ $$       |$$ | $$$ |$$    $$ |$$ | $$ | $$ |$$       |$$    $$ |
+//  $$/   $$/  $$$$$$$/ $$/      $$/ $$/   $$/  $$$$$$/  $$/      $$/  $$$$$$/  $$$$$$$/     $$$$/  $$/   $$/  $$$$$$/     $$$$/  $$$$$$$/   $$$$$$$/ $$/   $$/  $$$$$$$/ $$/  $$/  $$/  $$$$$$$/  $$$$$$$/ 
+//                                                                                                                                                                                                          
+//                                                                                                                                                                                                          
+//
+//@version=5
+import HeWhoMustNotBeNamed/rzigzag/10 as zg
+import HeWhoMustNotBeNamed/eHarmonicpatternsExtended/6 as hp
+
+indicator('Harmonic Patterns Based Trend Follower', 'HP-TF', overlay=true, max_lines_count = 500)
+errorPercent = input.int(21, title='Error %', minval=3, step=5, maxval=21, group='Harmonic Patterns',
+                             tooltip='Error threshold for calculation on patterns. Increased error threshold will reduce the accuracy of patterns. Lower error threshold will reduce number of patterns detected.')
+zigzagLength = input.int(13, step=5, minval=3, title='Zigzag', group='Harmonic Patterns', tooltip='Zigzag Length on which pattern detection is built')
+depth = 10
+
+
+detect_harmonic_pattern_rzigzag(zigzagmatrix, startIndex = 0)=>
+    if(matrix.rows(zigzagmatrix) >= startIndex+5)
+        existingPattern = false
+        isHarmonicPattern = false
+        x = matrix.get(zigzagmatrix, startIndex+4, 0)
+        a = matrix.get(zigzagmatrix, startIndex+3, 0)
+        b = matrix.get(zigzagmatrix, startIndex+2, 0)
+        c = matrix.get(zigzagmatrix, startIndex+1, 0)
+        d = matrix.get(zigzagmatrix, startIndex, 0)
+        hp.isHarmonicPattern(x, a, b, c, d, array.new<bool>(), true, errorPercent)
+    else
+        array.from(false)
+
+startIndex = 1
+[zigzagmatrix, zgFlags] = zg.zigzag(zigzagLength, array.from(high, low), depth, 0)
+patterns = detect_harmonic_pattern_rzigzag(zigzagmatrix, startIndex)
+
+var float bullishRange = na
+var float bearishRange = na
+
+hasPatterns = array.includes(patterns, true)
+
+if(hasPatterns and not hasPatterns[1])
+    x = matrix.get(zigzagmatrix, startIndex+4, 0)
+    a = matrix.get(zigzagmatrix, startIndex+3, 0)
+    b = matrix.get(zigzagmatrix, startIndex+2, 0)
+    c = matrix.get(zigzagmatrix, startIndex+1, 0)
+    d = matrix.get(zigzagmatrix, startIndex, 0)
+    xBar = matrix.get(zigzagmatrix, startIndex+4, 1)
+    aBar = matrix.get(zigzagmatrix, startIndex+3, 1)
+    bBar = matrix.get(zigzagmatrix, startIndex+2, 1)
+    cBar = matrix.get(zigzagmatrix, startIndex+1, 1)
+    dBar = matrix.get(zigzagmatrix, startIndex, 1)
+    line.new(int(xBar), x, int(aBar), a, color=color.blue)
+    line.new(int(aBar), a, int(bBar), b, color=color.blue)
+    line.new(int(bBar), b, int(cBar), c, color=color.blue)
+    line.new(int(cBar), c, int(dBar), d, color=color.blue)
+    line.new(int(bBar), b, int(dBar), d, color=color.blue)
+    line.new(int(xBar), x, int(bBar), b, color=color.blue)
+    bullishRange := math.max(x,a,b,c,d)
+    bearishRange := math.min(x,a,b,c,d)
+
+
+plot(bullishRange, "BullishRange", color=color.green)
+plot(bearishRange, "BearishRange", color=color.red)
+
+var int trend = na
+
+trend := close >= bullishRange? 1 : close <=bearishRange? -1 : trend
+trendColor = trend>0? color.lime : trend < 0? color.red: color.silver
+barcolor(trendColor)
+plot(trend, "Trend", trendColor, display = display.data_window)

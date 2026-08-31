@@ -1,0 +1,17 @@
+//@version=5
+indicator(title="TTP Xtreme", shorttitle="TTP Xtreme v0.1", format=format.price, overlay = true, precision=2, timeframe="", timeframe_gaps=true)
+
+source = request.security("BTCUSDLONGS/BTCUSDSHORTS", timeframe.period, close)
+
+rsi = ta.rsi(source, 14)
+rsima = ta.ema(rsi, 21)
+
+rsiprice = ta.rsi(close, 14)
+
+buycondition = ta.crossunder(rsima, 30) and rsi < 30 
+sellcondition = ta.crossover(rsima, 70) and rsi > 70 
+
+plotshape(buycondition, "buy", shape.labelup, location.belowbar, color.green, text = "B", textcolor = color.white)
+plotshape(sellcondition, "sell", shape.labeldown, location.abovebar, color.red, text = "S", textcolor = color.white)
+
+plot(buycondition ? 1 : sellcondition ? 2 : na, "signal", color=na)

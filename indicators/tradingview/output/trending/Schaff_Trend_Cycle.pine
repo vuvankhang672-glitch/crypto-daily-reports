@@ -1,0 +1,43 @@
+//@version=3
+// Copyright (c) 2018-present, Alex Orekhov (everget)
+// Schaff Trend Cycle script may be freely distributed under the MIT license.
+study("Schaff Trend Cycle", shorttitle="STC")
+
+fastLength = input(title="MACD Fast Length", type=integer, minval=1, defval=23)
+slowLength = input(title="MACD Slow Length", type=integer, minval=1, defval=50)
+signalLength = input(title="MACD Signal Length", type=integer, minval=1, defval=9)
+cycleLength = input(title="Cycle Length", type=integer, minval=1, defval=10)
+d1Length = input(title="1st D Length", type=integer, minval=1, defval=3)
+d2Length = input(title="2nd D Length", type=integer, minval=1, defval=3)
+drawBg = input(title="Draw Breakout Backgrounds ?", type=bool, defval=true)
+src = input(title="Source", type=source, defval=close)
+
+[macd, _, _] = macd(src, fastLength, slowLength, signalLength)
+
+k = stoch(macd, macd, macd, cycleLength)
+
+d = ema(k, d1Length)
+
+kd = stoch(d, d, d, cycleLength)
+
+stc = ema(kd, d2Length)
+
+stcColor = not drawBg ? (stc > stc[1] ? green : red) : #ff3013
+stcPlot = plot(stc, title="STC", color=stcColor, transp=0)
+
+upper = 75
+lower = 25
+
+transparent = color(white, 100)
+
+upperLevel = plot(upper, title="Upper Level", color=gray)
+hline(50, title="Middle Level", linestyle=dotted)
+lowerLevel = plot(lower, title="Lower Level", color=gray)
+
+fill(upperLevel, lowerLevel, color=#f9cb9c, transp=90)
+
+upperFillColor = stc > upper and drawBg ? green : transparent
+lowerFillColor = stc < lower and drawBg ? red : transparent
+
+fill(upperLevel, stcPlot, color=upperFillColor, transp=80)
+fill(lowerLevel, stcPlot, color=lowerFillColor, transp=80)

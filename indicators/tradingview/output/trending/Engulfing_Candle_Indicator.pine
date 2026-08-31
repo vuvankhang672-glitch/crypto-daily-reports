@@ -1,0 +1,16 @@
+//@version=3
+study("Engulfing Candles", overlay = true)
+
+openBarPrevious = open[1]
+closeBarPrevious = close[1]
+openBarCurrent = open
+closeBarCurrent = close
+    
+bullishEngulfing = (openBarCurrent <= closeBarPrevious) and (openBarCurrent <= openBarPrevious) and (closeBarCurrent >= openBarPrevious)
+bearishEngulfing = (openBarCurrent >= closeBarPrevious) and (openBarCurrent >= openBarPrevious) and (closeBarCurrent <= openBarPrevious)
+
+plotshape(bullishEngulfing, style = shape.triangleup, location = location.belowbar, color = green, size = size.tiny)
+plotshape(bearishEngulfing, style = shape.triangledown , location = location.abovebar, color = red, size = size.tiny)
+
+
+

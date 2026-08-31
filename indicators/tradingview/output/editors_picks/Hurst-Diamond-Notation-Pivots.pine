@@ -1,0 +1,129 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © BarefootJoey
+//@version=5
+indicator("Hurst Diamond Notation Pivots", overlay=false)
+ 
+philo = input.string("Lows", "Highs or Lows?", options=["Highs", "Lows"])
+linecolor = input.color(color.new(color.gray,0), "Label/Line Color")
+ptransp = input.int(33, "Tracker Transparency", minval=0, maxval=100)
+ltransp = input.int(100, "Line Transparency", minval=0, maxval=100)
+ 
+// Input/2 (Default 5) Length Pivot Cycle
+hcol = input.color(color.purple, "Half Cycle Color")
+cych = input.int(5, "Half Cycle Length")
+plh = philo == "Highs" ? ta.pivothigh(cych, cych) : ta.pivotlow(cych, cych)
+plhy = philo == "Highs" ? -5 : 5
+plhi = ta.barssince(plh)
+plhp = plhi>cych
+var label ch = na
+if  barstate.islast
+    ch := label.new(bar_index, y=plhy, text=str.tostring(cych), size=size.small, style=label.style_label_left, color=color.new(color.white,100), textcolor=color.new(plhp?hcol:linecolor,0), tooltip="Last Pivot: " + str.tostring(plhi + cych) + " bars ago") 
+    label.delete(ch[1])
+lowhin = philo == "Highs" ? ta.highest(close, cych*2) : ta.lowest(close, cych*2)
+lowh = ta.barssince(plh)>cych ? lowhin : na
+plot(plhy, "Half Cycle Line", color=plhp?hcol:color.new(linecolor,ltransp), offset=(cych*-1))
+plotshape(plh ? plhy : na, "Half Cycle Confirmed", style=shape.diamond, location=location.absolute, color=hcol, size = size.tiny, offset=(cych*-1))
+plotshape(lowh ? plhy : na, "Half Cycle Unconfirmed", style=shape.circle, location=location.absolute, color=color.new(hcol, ptransp), size = size.tiny, offset=(cych*-1), show_last=1)
+plotshape(plh ? plhy : na, "Half Cycle Prediction", style=shape.diamond, location=location.absolute, color=hcol, size = size.tiny, offset=(cych*-1))
+
+// Input (Default 10) Length Pivot Cycle
+col = input.color(color.blue, "Full Cycle Color")
+cyc = input.int(10, "Full Cycle Length")
+pl = philo == "Highs" ? ta.pivothigh(cyc, cyc) : ta.pivotlow(cyc, cyc)
+ply = philo == "Highs" ? -10 : 10
+pli = ta.barssince(pl)
+plp = pli>cyc
+var label cf = na
+if  barstate.islast
+    cf := label.new(bar_index, y=ply, text=str.tostring(cyc), size=size.small, style=label.style_label_left, color=color.new(color.white,100), textcolor=color.new(plp?col:linecolor,0), tooltip="Last Pivot: " + str.tostring(pli + cyc) + " bars ago") 
+    label.delete(cf[1])
+lowin = philo == "Highs" ? ta.highest(close, cyc*2) : ta.lowest(close, cyc*2)
+lowf = ta.barssince(pl)>cyc ? lowin : na
+plot(ply, "Full Cycle Line", color=plp?col:color.new(linecolor,ltransp), offset=(cyc*-1))
+plotshape(pl ? ply : na, "Full Cycle Confirmed", style=shape.diamond, location=location.absolute, color=col, size = size.tiny, offset=(cyc*-1))
+plotshape(lowf ? ply : na, "Full Cycle Unconfirmed", style=shape.circle, location=location.absolute, color=color.new(col, ptransp), size = size.tiny, offset=(cyc*-1), show_last=1)
+
+// Input x2 (Default 20) Length Pivot Cycle
+col2 = input.color(color.aqua, "2x Cycle Color")
+cyc2 = input.int(20, "2x Cycle Length")
+pl2 = philo == "Highs" ? ta.pivothigh(cyc2, cyc2) : ta.pivotlow(cyc2, cyc2)
+pl2y = philo == "Highs" ? -15 : 15
+pl2i = ta.barssince(pl2)
+pl2p = pl2i>cyc2
+var label c2 = na
+if  barstate.islast
+    c2 := label.new(bar_index, y=pl2y, text=str.tostring(cyc2), size=size.small, style=label.style_label_left, color=color.new(color.white,100), textcolor=color.new(pl2p?col2:linecolor,0), tooltip="Last Pivot: " + str.tostring(pl2i + cyc2) + " bars ago") 
+    label.delete(c2[1])
+low2in = philo == "Highs" ? ta.highest(close, cyc2*2) : ta.lowest(close, cyc2*2)
+low2 = ta.barssince(pl2)>cyc2 ? low2in : na
+plot(pl2y, "2x Cycle Line", color=pl2p?col2:color.new(linecolor,ltransp), offset=(cyc2*-1))
+plotshape(pl2 ? pl2y : na, "2x Cycle Confirmed", style=shape.diamond, location=location.absolute, color=col2, size = size.tiny, offset=(cyc2*-1))
+plotshape(low2 ? pl2y : na, "2x Cycle Unconfirmed", style=shape.circle, location=location.absolute, color=color.new(col2, ptransp), size = size.tiny, offset=(cyc2*-1), show_last=1)
+
+// Input x4 (Default 40) Length Pivot Cycle
+col4 = input.color(color.green, "4x Cycle Color")
+cyc4 = input.int(40, "4x Cycle Length")
+pl4 = philo == "Highs" ? ta.pivothigh(cyc4, cyc4) : ta.pivotlow(cyc4, cyc4)
+pl4y = philo == "Highs" ? -20 : 20
+pl4i = ta.barssince(pl4)
+pl4p = pl4i>cyc4
+var label c4 = na
+if  barstate.islast
+    c4 := label.new(bar_index, y=pl4y, text=str.tostring(cyc4), size=size.small, style=label.style_label_left, color=color.new(color.white,100), textcolor=color.new(pl4p?col4:linecolor,0), tooltip="Last Pivot: " + str.tostring(pl4i + cyc4) + " bars ago") 
+    label.delete(c4[1])
+low4in = philo == "Highs" ? ta.highest(close, cyc4*2): ta.lowest(close, cyc4*2)
+low4 = ta.barssince(pl4)>cyc4 ? low4in : na
+plot(pl4y, "4x Cycle Line", color=pl4p?col4:color.new(linecolor,ltransp), offset=(cyc4*-1))
+plotshape(pl4 ? pl4y : na, "4x Cycle Confirmed", style=shape.diamond, location=location.absolute, color=col4, size = size.tiny, offset=(cyc4*-1))
+plotshape(low4 ? pl4y : na, "4x Cycle Unconfirmed", style=shape.circle, location=location.absolute, color=color.new(col4, ptransp), size = size.tiny, offset=(cyc4*-1), show_last=1)
+
+// Input x8 (Default 80) Length Pivot Cycle
+col8    = input.color(color.yellow, "8x Cycle Color")
+cyc8    = input.int(80, "8x Cycle Length")
+pl8     = philo == "Highs" ? ta.pivothigh(cyc8, cyc8) : ta.pivotlow(cyc8, cyc8)
+pl8y    = philo == "Highs" ? -25 : 25
+pl8i    = ta.barssince(pl8)
+pl8p    = pl8i>cyc8
+var label c8 = na
+if  barstate.islast
+    c8 := label.new(bar_index, y=pl8y, text=str.tostring(cyc8), size=size.small, style=label.style_label_left, color=color.new(color.white,100), textcolor=color.new(pl8p?col8:linecolor,0), tooltip="Last Pivot: " + str.tostring(pl8i + cyc8) + " bars ago") 
+    label.delete(c8[1])
+low8in  = philo == "Highs" ? ta.highest(close, cyc8*2) : ta.lowest(close, cyc8*2)
+low8    = ta.barssince(pl8)>cyc8 ? low8in : na
+plot(pl8y, "8x Cycle Line", color=pl8p?col8:color.new(linecolor,ltransp), offset=(cyc8*-1))
+plotshape(pl8 ? pl8y : na, "8x Cycle Confirmed", style=shape.diamond, location=location.absolute, color=col8, size = size.tiny, offset=(cyc8*-1))
+plotshape(low8 ? pl8y : na, "8x Cycle Unconfirmed", style=shape.circle, location=location.absolute, color=color.new(col8, ptransp), size = size.tiny, offset=(cyc8*-1), show_last=1)
+
+// Input x16 (Default 160) Length Pivot Cycle
+col16 = input.color(color.orange, "16x Cycle Color")
+cyc16 = input.int(160, "16x Cycle Length")
+pl16 = philo == "Highs" ? ta.pivothigh(cyc16, cyc16) : ta.pivotlow(cyc16, cyc16)
+pl16y = philo == "Highs" ? -30 : 30
+pl16i = ta.barssince(pl16)
+pl16p = pl16i>cyc16
+var label c16 = na
+if  barstate.islast
+    c16 := label.new(bar_index, y=pl16y, text=str.tostring(cyc16), size=size.small, style=label.style_label_left, color=color.new(color.white,100), textcolor=color.new(pl16p?col16:linecolor,0), tooltip="Last Pivot: " + str.tostring(pl16i + cyc16) + " bars ago") 
+    label.delete(c16[1])
+low16in = philo == "Highs" ? ta.highest(close, cyc16*2) : ta.lowest(close, cyc16*2)
+low16 = ta.barssince(pl16)>cyc16 ? low16in : na
+plot(pl16y, "16x Cycle Line", color=pl16p?col16:color.new(linecolor,ltransp), offset=(cyc16*-1))
+plotshape(pl16 ? pl16y : na, "16x Cycle Confirmed", style=shape.diamond, location=location.absolute, color=col16, size = size.tiny, offset=(cyc16*-1))
+plotshape(low16 ? pl16y : na, "16x Cycle Unconfirmed", style=shape.circle, location=location.absolute, color=color.new(col16, ptransp), size = size.tiny, offset=(cyc16*-1), show_last=1)
+
+// Input x32 (Default 230) Length Pivot Cycle
+col32 = input.color(color.red, "32x Cycle Color")
+cyc32 = input.int(320, "32x Cycle Length")
+pl32 = philo == "Highs" ? ta.pivothigh(cyc32, cyc32) : ta.pivotlow(cyc32, cyc32)
+pl32y = philo == "Highs" ? -35 : 35
+pl32i = ta.barssince(pl32)
+pl32p = pl32i>cyc32
+var label c32 = na
+if  barstate.islast
+    c32 := label.new(bar_index, y=pl32y, text=str.tostring(cyc32), size=size.small, style=label.style_label_left, color=color.new(color.white,100), textcolor=color.new(pl32p?col32:linecolor,0), tooltip="Last Pivot: " + str.tostring(pl32i + cyc32) + " bars ago") 
+    label.delete(c32[1])
+low32in = philo == "Highs" ? ta.highest(close, cyc32*2) : ta.lowest(close, cyc32*2)
+low32 = ta.barssince(pl32)>cyc32 ? low32in : na
+plot(pl32y, "32x Cycle Line", color=pl32p?col32:color.new(linecolor,ltransp), offset=(cyc32*-1))
+plotshape(pl32 ? pl32y : na, "32x Cycle Confirmed", style=shape.diamond, location=location.absolute, color=col32, size = size.tiny, offset=(cyc32*-1))
+plotshape(low32 ? pl32y : na, "16x Cycle Unconfirmed", style=shape.circle, location=location.absolute, color=color.new(col32, ptransp), size = size.tiny, offset=(cyc32*-1), show_last=1)

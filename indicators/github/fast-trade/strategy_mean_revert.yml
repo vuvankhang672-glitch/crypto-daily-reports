@@ -1,0 +1,38 @@
+freq: 1Min
+symbol: BTC-USD
+exchange: coinbase
+start: '2026-01-01'
+end: '2026-03-01'
+any_enter:
+- - rsi
+  - <
+  - 30
+any_exit:
+- - rsi
+  - '>'
+  - 70
+datapoints:
+- name: rsi
+  transformer: rsi
+  args:
+  - 14
+- name: bbands
+  transformer: bbands
+  args:
+  - 20
+  - 2
+enter:
+- - bbands_bbands_bb_lower
+  - '>'
+  - close
+exit:
+- - bbands_bbands_bb_upper
+  - <
+  - close
+base_balance: 1000.0
+exit_on_end: false
+comission: 0.0
+trailing_stop_loss: 0.0
+lot_size_perc: 1.0
+max_lot_size: 0.0
+rules: null

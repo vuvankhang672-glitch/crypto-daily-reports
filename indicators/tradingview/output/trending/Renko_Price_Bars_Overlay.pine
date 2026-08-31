@@ -1,0 +1,96 @@
+// Shows the price renko bars (or range bars) instead of the PERIOD renko
+// bars that are integrated into Trading View. The normal renko bars that
+// Trading View offers only consider the drawing of a new brick when the
+// price closes above or below the required brick size. This can produce
+// misleading charts since depending on the time interval of a chart, new
+// bricks may or may not be drawn. True price renko bars will draw a new 
+// brick immediately upon the price exceeding the next target brick size.
+
+// When running this script in "Traditional" mode, the painting of the 
+// brick overlay band is INDEPENDENT of the chart interval. If price
+// exceeds the required target price for the next brick, the band is
+// updated immediately, instead of waiting for the price bar on the chart
+// interval to close first. The brick starting anchor point will attempt
+// to be a "nice number" at a round interval for the chart ticker. For
+// example, if viewing EURUSD with the box size equal to 50 ticks/pips,
+// the open and close prices will take the form of 1.2100, 1.2150, 1.2200,
+// 1.2250, and so on. This is the same behavior as the normal traditional
+// Renko bars in Trading View and other major trading platforms such as 
+// Meta Trader.
+
+// Use the tick size in traditional mode to specify the block size, in 
+// ticks. This may give interesting results in FOREX pairs... as the tick
+// size in Trading View may be 0.00001 instead of the normal pip size of
+// 0.0001, so a 10 pip block size may be '100', and not the expected '10'.
+// FOREX futures should work in the manner expected, a 10 pip block size
+// will indeed equal 0.0010.
+
+// The "ATR" mode functions differently than the Trading View built in 
+// version. The block size is updated each time the range is exceeded.
+// In Trading View, when using the ATR mode, the ATR is the last ATR 
+// value calculated on the ENTIRE data interval, and is applied to all 
+// past data. You can see this when you press the '+' sign of the ticker 
+// in the top left of the chart window and you will see the brick size 
+// as a constant, the brick size is not a function of the ever changing 
+// ATR value of the price action. The block size of this script is not
+// updated for each price candle (i.e. each 1HR on a 1HR chart), instead
+// it is updated only when the price thresholds are exceeded requiring a
+// the band to be updated. At that point the current ATR is considered
+// and the brick size is updated.
+
+// Options exist to show the current high and low of the brick, and to
+// show the required levels that the price must exceed to draw a new 
+// brick and update the band.
+
+// @version=3
+study(title = "Renko Price Bars Overlay", shorttitle = "Renko Price", overlay = true)
+
+trad = input(true, title = "Traditional Renko (Fixed Box Size)?")
+size = input(1, title = "Box Tick Size (For Traditional Type Only)", type = float, minval = 0.5, step = 0.5) 
+atrLen = input(14, title = "ATR Look Back Length (For ATR Type Only)", minval = 1)
+atrMult = input(1, title = "ATR Multiplier (For ATR Type Only)", type = float, minval = 1, step = 0.1)
+
+showHighLow = input(false, title = "Show High and Low")
+showBreak = input(true, title = "Show New Brick Price Level Thresholds")
+
+block = trad ? syminfo.mintick * size : atrMult * atr(atrLen)
+
+targetO = (floor(open / block) - 1) * block
+targetC = floor(open / block) * block
+targetUp = targetC + block
+targetDn = targetO - block
+
+trend = 1
+trend := high > nz(targetUp[1]) ? 1 : low < nz(targetDn[1]) ? -1 : nz(trend[1], 1)
+
+targetUp := high > nz(targetUp[1]) ? nz(targetUp[1]) + block : low < targetDn[1] ? nz(targetC[1]) + block : nz(targetUp[1])
+targetDn := low < nz(targetDn[1]) ? nz(targetDn[1]) - block : high > nz(targetUp[1]) ? nz(targetC[1]) - block : nz(targetDn[1])
+
+targetC := high > nz(targetUp[1]) ? nz(targetUp[1]) : low < nz(targetDn[1]) ? nz(targetDn[1]) : targetC[1]
+targetO := trend[1] > 0 ? high > nz(targetUp[1]) ? nz(targetC[1]) : nz(targetO[1]) : low < nz(targetDn[1]) ? nz(targetC[1]) : nz(targetO[1])
+
+targetL = low
+targetL := change(targetC[1]) != 0 ? low : min(targetL[1], low)
+
+targetH = high
+targetH := change(targetC[1]) != 0 ? high : max(targetH[1], high)
+
+colC = targetC < targetO ? #FF00FFFF : #32CD32FF
+colO = targetC < targetO ? #FF00FF55 : #32CD3255
+fill = targetC < targetO ? #FF000022 : #00FF0022
+ 
+c = plot(targetC, title = "Close", color = colC)
+o = plot(targetO, title = "Open", color = colO)
+
+h = plot(showHighLow ? targetH : na, title = "High", style = circles, color = #FFFFFF55)
+l = plot(showHighLow ? targetL : na, title = "Low", style = circles, color = #FFFFFF55)
+
+plot(showBreak ? targetUp : na, title = "Target High Break", style = circles, offset = 5, color = #00FFFF66, show_last = 10)
+plotchar(showBreak ? targetUp : na, title = "Target High Break Label", location = location.absolute, offset = 8, size = size.tiny, char = "H", color = #00FFFF66, show_last = 1)
+
+plot(showBreak ? targetDn : na, title = "Target Low Break", style = circles, offset = 5, color = #00FFFF66, show_last = 10)
+plotchar(showBreak ? targetDn : na, title = "Target Low Break Label", location = location.absolute, offset = 8, size = size.tiny, char = "L", color = #00FFFF66, show_last = 1)
+
+fill(c, o, color = fill)
+
+

@@ -1,0 +1,71 @@
+//@version=4
+//
+// This script draws trendlines from the pivot points in the price chart.
+// 
+// The input for the function that draws the trendlines is any calculation or function (eg. pivot points),
+// that most of the time and occasionally produces a 'non n/a' value.
+// The trendline function then connects the non n/a values and axtends the connections of those points in a trendline.
+//
+// There is an option to draw the lines from the wicks or from the 'real bodies' of the candles.
+// The trendlines can either extend infinitely or only run for an adjustable amount of bars.
+//
+// JD.
+//
+study( title="Trendlines - JD", shorttitle="Trendlines", overlay=true)
+
+// Input variables
+len=input(20,title="loockback length pivots")
+wicks=input(true,title="Draw lines from wicks (checked) or real bodies (unchecked)?")
+limit_extension=input(0,title="Limit extensions of the lines? 0 = infinite, other values x 100 bars",minval=0)
+
+bar_time=time-time[1]
+
+// Declaration of trendline function
+f_trendline(_input_function,_delay,_only_up,_extend) =>
+    // Calculate line coordinates (Ax,Ay) - (Bx,By)
+    var int Ax = 1
+    var int Bx = 1
+    var float By = 0
+    var float slope = 0
+    Ay = fixnan(_input_function)
+    if change(Ay)!=0
+        Ax := time[_delay]
+        By:= Ay[1]
+        Bx := Ax[1]
+        slope:=((Ay-By)/(Ax-Bx))
+    else
+        Ax := Ax[1]
+        Bx := Bx[1]
+        By := By[1]
+    // Draw trendlines
+    var line trendline=na
+    var int Axbis=0
+    var float Aybis=0
+    var bool _xtend=true
+    extension_time = limit_extension*bar_time*100
+    if limit_extension==0
+        Axbis := Ax
+        Aybis := Ay
+    else
+        _xtend:=false
+        Axbis := Ax + extension_time
+        Aybis := Ay + extension_time*slope
+    if change(slope)!=0
+        line_color = slope<0?(_only_up?na:color.lime):(_only_up?color.fuchsia:na)
+        if not na(line_color)
+            trendline = line.new(Bx,By,Axbis, Aybis, xloc.bar_time, extend=_xtend?extend.right:extend.none, color=line_color, style=line.style_dotted, width=1)
+    [Bx,By,Axbis,Aybis,slope]
+
+// Calculate pivot points    
+high_point=pivothigh(wicks?high:(close>open?close:open),len,len/2)
+low_point=pivotlow(wicks?low:(close>open?open:close),len,len/2)
+
+// Call trendline function for high and low pivot points
+[phx1,phy1,phx2,phy2,slope_high]=f_trendline(high_point,len/2,false,true)
+[plx1,ply1,plx2,ply2,slope_low]=f_trendline(low_point,len/2,true,true)
+
+// Plot and connect pivot points
+color_high=slope_high<0?color.lime:na
+color_low=slope_low>0?color.fuchsia:na
+plot(high_point,color=color_high,offset=-len/2)
+plot(low_point,color=color_low,offset=-len/2)

@@ -1,0 +1,10 @@
+name: My Config
+version: 1.0.0
+schema: v1
+
+models:
+  - name: ChatGPT Free
+    provider: openai
+    model: gpt-4o-mini
+    apiBase: http://127.0.0.1:8080/v1
+    apiKey: sk-proxy-f8949b83b77b634495b05a2ff59e7202

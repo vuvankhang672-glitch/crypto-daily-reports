@@ -1,0 +1,294 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © tbiktag
+//
+// This tool computes the one-dimensional N-point discrete Fourier Transform 
+// (DFT) with the efficient Fast Fourier Transform (FFT) algorithm.
+// 
+// The tool uses FFT to decompose the input time series into its 
+// periodic constituents and seasonalities, in other words, its frequency 
+// components. 
+//
+// Subsequently it allows reconstructing the time-domain data while using 
+// only the frequency components within a user-defined range (band-pass filtering). 
+// Thereby, this tool can reveal the cyclical characteristics of the studied market,
+// and also remove high-frequency noise from the time series.
+//
+//@version=4
+study("Fast Fourier Transform (FFT) Filter", shorttitle = "FFT", overlay = false, 
+      max_bars_back = 5000, max_lines_count=500)
+//
+// -- subroutines -- 
+//
+//
+// in-place complex-to-complex FFT adapted from
+// http://paulbourke.net/miscellaneous/dft/ 
+FFT(_x, _y, _m, _dir) =>
+    // input:
+    // _x1, _y1: Arrays a of _N float values where _N is a power of 2:
+    // _x1 :: real part of the data/transform (changed on output)
+    // _y1 :: imaginary part of the data/transform (changed on output)
+    // _m  :: int, defines number _N of datapoints as _N = 2**_m
+    // _dir :: int, _dir = 1 for forward, _dir = -1 for inverse transform
+    //
+    // Calculate the number of points
+    int _N = int(pow(2,_m))
+    //
+    // --- Do the bit reversal ---
+    int _ii = 0
+    int  _k = 0
+    float _tmpx = 0.0
+    float _tmpy = 0.0
+    for _i = 0 to _N - 2
+        if _i < _ii
+            _tmpx := array.get(_x,_i)
+            _tmpy := array.get(_y,_i)
+            array.set(_x,_i,array.get(_x,_ii))
+            array.set(_y,_i,array.get(_y,_ii))
+            array.set(_x,_ii,_tmpx)
+            array.set(_y,_ii,_tmpy)
+        _k := int(_N/2)
+        // _N/2 is equivalent to _N>>1 in C 
+        for _tmp = 0 to _m
+            if _k > _ii
+                break
+            _ii := _ii - _k
+            _k  := int(_k/2)
+            // _k/2 is equivalent _k>>=1 in C 
+        _ii := _ii + _k
+    // --- Compute the FFT ---
+    int _i1 = 0
+    float _u1 = 0.0
+    float _u2 = 0.0
+    float _t1 = 0.0
+    float _t2 = 0.0
+    float  _z = 0.0
+    //Initial cosine & sine
+    float _c1 = -1.0
+    float _c2 =  0.0
+    // Loop for each stage
+    int _l1 = 0
+    int _l2 = 1
+    for _l = 0 to _m-1
+        _l1 := _l2
+        _l2 := int(_l2*2) 
+        // int(_l2*2) is equiv to bitwise _l2 <<= 1 in C
+        //
+        // Initial vertex
+        _u1 := 1.0
+        _u2 := 0.0
+        // Loop for each sub DFT
+        for _j = 0 to _l1 - 1
+            for _i = _j to _N - 1 by _l2
+                _i1 := _i + _l1
+                _t1 := _u1*array.get(_x,_i1) - _u2*array.get(_y,_i1)
+                _t2 := _u1*array.get(_y,_i1) + _u2*array.get(_x,_i1)
+                array.set(_x,_i1,array.get(_x,_i)-_t1)
+                array.set(_y,_i1,array.get(_y,_i)-_t2)
+                array.set(_x,_i,array.get(_x,_i)+_t1)
+                array.set(_y,_i,array.get(_y,_i)+_t2)
+            // Next polygon vertex
+            _z  := _u1 * _c1 - _u2 * _c2
+            _u2 := _u1 * _c2 + _u2 * _c1
+            _u1 := _z
+        //Half-angle sine
+        _c2 := sqrt((1.0 - _c1)/2.0)
+        if _dir == 1
+            _c2 := -_c2
+        //Half-angle cosine
+        _c1 := sqrt((1.0 + _c1)/2.0)
+    //Scaling for forward transform
+    if _dir == 1
+        for  _i = 0 to _N-1
+            array.set(_x,_i,array.get(_x,_i)/_N)
+            array.set(_y,_i,array.get(_y,_i)/_N)
+//
+//
+get_power(_re, _im) =>
+    // Input:
+    // _re, _im :: array of float, real and imaginary parts of the Fourier amplitudes
+    // Output:
+    // _power :: array of float, amplitudes squared
+    _N = array.size(_re)
+    _power = array.new_float(na)
+    for i = 0 to _N-1
+        array.push(_power,pow(array.get(_re,i),2) + pow(array.get(_im,i),2))
+    _power
+//
+//
+pseudo_log2(_N)=>
+    // A bruteforce way to get the binary logarithm of a pre-defined set of integers
+    _ms = array.new_int(na)
+    _ns = array.new_int(na)
+    for _i = 2 to 13
+        array.push(_ms, _i)
+        array.push(_ns, int(pow(2,_i)))
+    int _index = array.indexof(_ns, _N)
+    // output:
+    array.get(_ms, _index)
+//
+//
+truncate(_value, _decimals) =>
+    // For output: Truncates a given float to a certain number of decimals
+    _factor = pow(10, _decimals)
+    int(_value * _factor) / _factor
+//
+//
+// --- main --- 
+src = input(title="Source", type=input.source, defval = close, group="Input", 
+             inline = "linei1")
+N = input(title="Lenth", type = input.integer, defval = 256, 
+             options = [8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096], 
+             group = "Input", tooltip = "Source and number of elements in the input dataset",
+             inline = "linei1")
+ispp = input(title="Standardize Input Dataset", type=input.bool, defval = false, group = "Input",
+             tooltip = "Subtracts the mean of the data set from each element and normalizes the result "+
+             "by the standard deviation")
+freqdomain = input(title= "Show Frequency-Domain Power Spectrum", defval = true, 
+             group = "Output", tooltip = "Plots the frequency spectrum of the squared magnitudes "+
+             "of the Fourier coefficients (which are a measure of spectral power). "+
+             "Zero frequency is omitted.")
+istable = input(title= "Dominant Cycles, Rows:", defval = true, group = "Output", inline = "lineo1")
+ntabfreqs = input(title="", defval = 5, type=input.integer,
+             minval = 1, group = "Output", inline = "lineo1", 
+             tooltip = "Shows the table with the info about N most significant freqeuncy components. \n"+
+             "-1st column: component number (N) \n"+
+             "-2nd column: period of the component (in the units of input data resolution)  \n"+
+             "-3d column:  relative power (normalized to the maximum power)")
+timedomain = input(title= "Show Inverse Fourier Transform (Filtered)", defval = false, 
+             group = "Output",tooltip = "Reconstructs and plots the dataset in the time domain, blocking "+
+             "frequency components outside of the cutoff frequencies defined below.")
+ismoving = input(title= "Apply FFT Filter in a Moving Window", defval = false, 
+             group = "Output",tooltip = "Applies the filter for each bar within " +
+             "the time range defined below.")
+islowthrs = input(title = "", type = input.bool, defval = true,
+             group = "Filtered Fourier Components", inline = "linef1")
+N_first = input(title="Lowest Allowed N", type = input.integer, defval = 0,  
+             minval=0, group = "Filtered Fourier Components", 
+             tooltip="The number of the lowest frequency component allowed to pass. "+
+             "Frequency components above it will be blocked.",
+             inline = "linef1")
+ishghthrs = input(title = "", type = input.bool, defval = true, 
+             group = "Filtered Fourier Components", inline = "linef2")
+N_last =  input(title="Highest Allowed N ", type = input.integer, defval = 10, minval=0, 
+             group = "Filtered Fourier Components",
+             tooltip="The number of the highest frequency component allowed to pass. "+
+             "Frequency components above it will be blocked.",
+             inline = "linef2")
+fixedstart =input(title="", group = "Filtering Time Range",
+              inline = "linebac1", type = input.bool, defval = true)
+filter_start=input(title = "", type = input.time, inline = "linebac1", 
+              group = "Filtering Time Range",
+              defval = timestamp("01 Jan 2020 13:30 +0000"),
+              tooltip="If deactivated, filtering stars from the first available bar.")
+fixedend =  input(title="", group = "Filtering Time Range",
+              inline = "linebac2", type = input.bool, defval = false)
+filter_end =input(title = "", type = input.time, inline = "linebac2", 
+              group = "Filtering Time Range",
+              defval = timestamp("30 Dec 2080 23:30 +0000"),
+              tooltip="If deactivated, filtering ends at the last available bar.")
+//
+//
+// --- Initialiation ---
+isinrange = (fixedstart?time>=filter_start:true) and (fixedend?time<=filter_end:true)
+//
+// Look back and see how many datapoints are available
+m = pseudo_log2(N) 
+int newM = 0
+for j = 1 to m
+    if na(src[pow(2,j)])
+        break 
+    newM := j
+// Use fewer datapoints, if there is not enough
+m := newM
+N := int(pow(2,newM))
+//
+//
+// -- Collect the data and apply FFT---
+dat_re = array.new_float(na)
+dat_im = array.new_float(na)
+if N>1 and ( (isinrange and ismoving) or barstate.islast )
+    for i = 0 to N-1
+        array.push(dat_re, src[i]) 
+        array.push(dat_im, 0.0)
+    if ispp 
+        dat_re := array.standardize(dat_re)
+    // forward FFT
+    FFT(dat_re, dat_im, m, 1)
+//
+//
+// Collect Fourier amplitudes squared (powers)
+power = array.new_float(na)
+if barstate.islast and N>1
+    power := get_power(dat_re, dat_im)
+//
+//
+// -- Apply inverse FFT using selected frequency components --
+dat_re_filt = array.new_float(N)
+dat_im_filt = array.new_float(N)
+N_first:= islowthrs?min(N/2,N_first):0
+N_last := ishghthrs?min(N/2,max(N_last,N_first)):N-1
+// Apply the bandpass filter
+if N>1 and ( (isinrange and ismoving) or barstate.islast )
+    array.fill(dat_re_filt,0.0)
+    array.fill(dat_im_filt,0.0)
+    for i = N_first to N_last-1
+        array.set(dat_re_filt,i,array.get(dat_re,i))
+        array.set(dat_im_filt,i,array.get(dat_im,i))
+    //inverse FFT
+    FFT(dat_re_filt, dat_im_filt, m, -1)
+//
+// Apply the filter to real-time data
+src_filtered = (ismoving and isinrange)?array.get(dat_re_filt,0):na
+//
+//
+//
+// --- Plotting --- 
+// Time-domain subplot
+if barstate.islast and timedomain and N>1
+    for i = 1 to N-1
+        float y_plt1 = (array.get(dat_re_filt,i))
+        float y_plt2 = (array.get(dat_re_filt ,i-1))
+        line.new(bar_index[i], y_plt1, bar_index[i-1], y_plt2, width=2, color = #DE3163)
+plot((ispp and ismoving and N>1)?0.0:na,color=color.silver,title="zero",linewidth=1)
+plot(src_filtered,color=#DE3163,title="filtered",linewidth=2)
+// 
+// Frequency-domain subplot
+if barstate.islast and freqdomain and N>1
+    float y_zero  = array.max(dat_re_filt)
+    float y_scale = (array.max(dat_re_filt) - array.min(dat_re_filt)) / array.max(dat_re)
+    int i_start = 1
+    int i_end   = int(N/2)
+    line.new(bar_index, y_zero, bar_index[i_end+5], y_zero, style = line.style_arrow_right,
+             color=color.silver)
+    label.new(bar_index[i_end+6], y_zero, text="f", style=label.style_none, 
+             textcolor = color.silver)
+    //float freq = float(i)/float(N)
+    for i = i_start to i_end
+        isinwindow = (i>=N_first) and  (i<=N_last)
+        float y_plt1 = array.get(power,i)
+        float y_plt2 = array.get(power,i-1)
+        line.new(bar_index[i], y_zero , bar_index[i], y_plt1*y_scale+y_zero, 
+                 width=3,color = isinwindow?#DE3163:#AED6F1)
+//
+//
+// --- Table ---
+var table panel = table.new(position.top_right, 3, ntabfreqs + 1)
+if barstate.islast and istable and N>1
+    ntabfreqs := min(ntabfreqs,N/2)
+    // Table header
+    table.cell(panel, 0, 0, "N", bgcolor = #AED6F1 , text_size = size.small)
+    table.cell(panel, 1, 0, "Cycle Period", bgcolor = #AED6F1, text_size = size.small)
+    table.cell(panel, 2, 0, "Rel. Power", bgcolor = #AED6F1, text_size = size.small)
+    // sort power array
+    power_sorted = array.copy(power)
+    array.sort(power_sorted, order.descending)
+    //
+    for i = 0 to ntabfreqs-1
+        // Period in left column
+        id = array.indexof(power,array.get(power_sorted, 2*i))
+        table.cell(panel, 0, i+1, tostring(id), bgcolor = #DFEEF7, text_size = size.small)
+        table.cell(panel, 1, i+1, tostring(truncate(float(2*N)/float(id), 1)), 
+                 text_color = color.black, bgcolor = #DFEEF7, text_size = size.small)
+        table.cell(panel, 2, i+1, tostring(truncate(array.get(power_sorted,2*i)/array.get(power_sorted,0),4)), 
+                 text_color = color.black, bgcolor = #DFEEF7, text_size = size.small)
+//

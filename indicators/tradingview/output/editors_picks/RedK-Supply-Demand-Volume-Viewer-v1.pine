@@ -1,0 +1,44 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © RedKTrader
+
+//@version=4
+study(title="RedK_Supply/Demand Volume Viewer v1", shorttitle="VViewer1", format=format.volume)
+
+//inputs
+l=input(10, title="Volume Length")
+s=input(3, title="Smoothing")
+
+//calculations
+red = #d5180b, green = #007f0e, upday = close > open
+
+v=volume
+Body = abs(close - open)
+BarRange = high - low
+Wick = (BarRange - Body)
+RealBarRange = BarRange + Wick
+
+//Calc supply & Demand per Bar  .. beware of the odd case of 0 price movement during bar.. assigne equal share to bulls & bears
+BScore = BarRange > 0 ? (close >= open ? BarRange / RealBarRange : Wick / RealBarRange) : 0.5
+BullScore = BScore * v, demand = wma(BullScore,l) 
+BearScore = v - BullScore, supply = wma(BearScore,l)
+NetVol = demand - supply
+NetVol_s = wma(NetVol, s)
+
+//Plot Section
+//================================================
+//The sequence of plots here is important to show the correct "visual order" and on the study title bar
+//we start with the total volume first (Red & Green as usual), then the bear volume, usually smaller and will be over-painted by the bull volume
+// after the 0 line, first plot will get the total volume to print on the study title line as the first value before we split into supply vs demand volume
+// note that we're hiding the volume bars by default -- so only the values will show on study title until user changes settings manually
+//================================================
+hline(0, title="zero line", color = color.white, linestyle = hline.style_solid, editable = false)
+
+plot(v, title='Volume', color= upday? green : red, style=plot.style_columns, transp=70, display = 0 )
+plot(supply, title='Supply', color=color.red, style=plot.style_line, transp=20, linewidth=2, display = 0 )
+plot(demand, title='Demand', color=color.green, style=plot.style_line, transp=20, linewidth=2, display = 0 )
+
+
+// Net Volume Plot
+plot(NetVol_s, title='Volume Viewer',style=plot.style_area , color = NetVol_s >= 0 ? green : red)
+plot(NetVol_s, title='Volume Viewer Line',style=plot.style_line , color = color.white, linewidth=1)
+

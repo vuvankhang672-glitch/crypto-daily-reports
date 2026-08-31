@@ -1,0 +1,107 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// @author Rodrigo F Silveira
+// © RodrigoKazuma
+
+//@version=4
+study("RK's Framework 01 - Auto Color Gradient", "", false)
+
+// >>> Notes >>> {
+// This started as a personal arrays study, but after a few tests I decided to made a framework to get my own scripts simplest, lighter and faster.
+// And now I'm sharing with you guys.
+//
+// Is very simple to use:
+// ► Copy evething inside "RK's Auto Color Gradient Framework" block;
+// ► Paste anywhere before the plotting;
+// ► Declare the color variable name calling the function "f_autocolor(___, ___)" with the source you gonna plot and the size of the scale do you want to use to compare the data.
+//
+//
+//
+//
+//
+//----------------------------------------------------------------- }
+
+
+
+
+
+
+// ●───────── RK's Auto Color Gradient Framework ─────────● {
+
+// ─── Theme Selector ───► [
+i_colorTheme = input(2,		"⮚ Color Theme: ",	minval=0, 	maxval=4)*11
+i_reverScale = input(true, "‍↳ Reverse the color Gradient Order?")
+// ◄ ]
+
+_c = array.new_color(na)
+
+// ─── Theme Colors Declaration ───► [
+array.push(_c, #FF0000), array.push(_c, #E51900), array.push(_c, #CC3300), array.push(_c, #B24C00), array.push(_c, #996600), array.push(_c, #7F7F00), array.push(_c, #669900), array.push(_c, #4CB200), array.push(_c, #33CC00), array.push(_c, #19E500), array.push(_c, #00FF00) //Theme 00 Red To Green
+array.push(_c, #FF0000), array.push(_c, #FF3300), array.push(_c, #FF6600), array.push(_c, #FF9900), array.push(_c, #FFCC00), array.push(_c, #FEFF00), array.push(_c, #CBFF00), array.push(_c, #98FF00), array.push(_c, #65FF00), array.push(_c, #32FF00), array.push(_c, #00FF00) //Theme 01 Red To Green HSV
+array.push(_c, #FF0000), array.push(_c, #FF0066), array.push(_c, #FF00CB), array.push(_c, #CB00FF), array.push(_c, #6600FF), array.push(_c, #0000FF), array.push(_c, #0065FF), array.push(_c, #00CBFF), array.push(_c, #00FFCB), array.push(_c, #00FF65), array.push(_c, #00FF00) //Theme 02 Red To Green Inverse HSV
+array.push(_c, #FF0000), array.push(_c, #FF6600), array.push(_c, #FFCC00), array.push(_c, #CCFF00), array.push(_c, #65FF00), array.push(_c, #00FF00), array.push(_c, #00FF65), array.push(_c, #00FFCB), array.push(_c, #00CBFF), array.push(_c, #0065FF), array.push(_c, #0000FF) //Theme 03 Red to Blue HSV
+array.push(_c, #FF0000), array.push(_c, #FF0033), array.push(_c, #FF0066), array.push(_c, #FF0098), array.push(_c, #FF00CB), array.push(_c, #FF00FF), array.push(_c, #CB00FF), array.push(_c, #9800FF), array.push(_c, #6600FF), array.push(_c, #3300FF), array.push(_c, #0000FF) //Theme 04 Red To Blue Inverse HSV
+// ◄ ]
+
+// ─── Auto Color Gradient Function ───► [
+f_autocolor(_src, _lengthScale)=>
+	_gradTheme	 = i_colorTheme
+	_reverse	 = i_reverScale
+	
+	_highest = highest(_src, max(_lengthScale, 2))
+	_lowest	 =  lowest(_src, max(_lengthScale, 2))
+	_scaled	 = round((_src - _lowest)*10/(_highest - _lowest))
+	_theme	 = _reverse ? 10 - _scaled + _gradTheme : _scaled + _gradTheme
+	_color	 = array.get(_c, _theme)
+// ◄ ]
+
+// ●───────────────────────────────── ∴ ─────────────────────────────────● }
+
+
+
+
+
+
+// ●───────── Example ─────────● {
+
+i_source = 		input(close, "⮡⠀Source List: ")
+i_length = 		input(21, 	 "⮡⠀Moving Average Length: ")
+i_scaleLength = input(200,	 " ⮡⠀Scale Length: ",	 minval=2, 	maxval=500)
+
+
+// ─── Bollinger Bands %B Function (BB %B) ───► [
+f_bbPercent(_src, _length)=>
+	_mult	= 2.0 //input(2.0, minval=0.001, maxval=50, title="StdDev")
+	_basis 	= sma(_src, _length)
+	_dev 	= _mult * stdev(_src, _length)
+	_bbr 	= (_src - _basis - _dev)/(2 * _dev)
+// ◄ ]	
+
+
+o_bbr = f_bbPercent(i_source, i_length)
+o_rsi = rsi(i_source, i_length)
+
+s_bbr = stoch(o_bbr, o_bbr, o_bbr, i_scaleLength)
+s_rsi = stoch(o_rsi, o_rsi, o_rsi, i_scaleLength)
+
+o_avg = avg(s_bbr, s_rsi)
+c_avg = f_autocolor(o_avg, i_scaleLength)
+
+p_avg = plot(o_avg/50-1, "average Bollinger + RSI", c_avg, 3)
+
+
+
+// ─── Lines Plots) ───► [
+p_hLineL2 = hline(-1.1, "Low Border",	color(na),	editable=false)
+p_hLineL1 = hline(-1.0, "Lower Level",	#C0C0C055,	editable=false)
+p_hLineL0 = hline(-0.8, "Low Level",	#C0C0C055,	editable=true)
+p_hLineM0 = hline( 0.0, "Middle Level",	#C0C0C055,	editable=false)
+p_hLineH0 = hline( 0.8, "High Level",	#C0C0C055,	editable=true)
+p_hLineH1 = hline( 1.0, "Higher Level",	#C0C0C055,	editable=false)
+p_hLineH2 = hline( 1.1, "High Border",	color(na),	editable=false)
+
+fill(p_hLineL1, p_hLineH1, color=#9915FF, transp=90, title="Background")
+// ◄ ]	
+
+// ●───────────────────────────────── ∴ ─────────────────────────────────● }
+
+

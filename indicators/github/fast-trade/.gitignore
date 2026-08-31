@@ -1,0 +1,19 @@
+venv/*
+*.csv
+.vscode
+__pycache__/
+logs/
+.env
+.DS_Store
+.coverage
+*.ipynb_checkpoints
+build/
+dist/
+*.egg-info
+saved_backtests/*
+gi_*
+.pypirc
+ft_archive/*
+# Local analysis artifacts
+reports/
+generated_strategies/

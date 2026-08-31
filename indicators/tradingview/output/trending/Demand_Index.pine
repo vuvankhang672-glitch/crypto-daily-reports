@@ -1,0 +1,40 @@
+//@version=3
+study("Demand Index")
+p = (close - open) / open
+//rangeSum = 0.00
+smooth = input(title="Smooth", type=integer, defval=10)
+di = 0.0
+va = 0.0
+//for i = 0 to 9
+//    rangeSum := rangeSum + high[10-i] - low[10-i-1]
+//va := rangeSum / 10
+h = 0.00
+l = 0.00
+if (high[2] > high[1])
+    h := high[2]
+else
+    h := high[1]
+if (low[2] < low[1])
+    l := low[2]
+else
+    l := low[1]
+va := h - l
+va := sma(va, 10)
+if (va == 0)
+    va := 1
+k = (3*close) / va
+p := p * k
+bp = 1.0
+sp = 1.0
+if (close > open) 
+    bp := volume
+    sp := volume / p
+else 
+    bp := volume / p
+    sp := volume
+if (abs(bp) > abs(sp))
+    di := sp/bp
+else
+    di := bp/sp
+di := ema(di, smooth)
+plot(di)

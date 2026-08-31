@@ -1,0 +1,933 @@
+
+//@version=6
+// @description This library provides a comprehensive set of geometric functions and types, including point and line manipulation, vector operations, angle calculations, and polygon analysis. It offers tools for creating, transforming, and analyzing geometric shapes and their relationships.
+library("geo")
+
+// @type A Point, can be used for vector, floating calcs, etc. Use the cp method for plots
+// @field x (float) The x-coordinate
+// @field y (float) The y-coordinate
+// @field a (float) An Angle storage spot
+// @field v (float) A Value
+export type Point
+    float x
+    float y
+    float a = 0.
+    float v = 0.
+
+// @type Line
+// @field point (Point) The starting point of the line
+// @field slope (float) The slope of the line
+export type Line
+    Point point
+    float slope
+
+// @function Square root function
+// @param   value (float) - The number to take the square root of
+// @returns (float) - The square root of the input value
+export sqrt(float value) => math.sqrt(value)
+
+// @function Square function
+// @param x (float) - The number to square
+// @returns (float) - The square of the input value
+export sqr(float x) => x * x
+
+// @function Cosine function
+// @param v (series float) - The value to find the cosine of
+// @returns (series float) - The cosine of the input value
+export cos(series float v) => math.cos(v)
+
+// @function Sine function
+// @param v (series float) - The value to find the sine of
+// @returns (series float) - The sine of the input value
+export sin(series float v) => math.sin(v)
+
+// @function Tangent function
+// @param v (series float) - The value to find the tangent of
+// @returns (series float) - The tangent of the input value
+export tan(series float v) => math.tan(v)
+
+// @function Arc cosine function
+// @param v (series float) - The value to find the arc cosine of
+// @returns (series float) - The arc cosine of the input value
+export acos(series float v) => math.acos(v)
+
+// @function Arc sine function
+// @param v (series float) - The value to find the arc sine of
+// @returns (series float) - The arc sine of the input value
+export asin(series float v) => math.asin(v)
+
+// @function Arc tangent function
+// @param v (series float) - The value to find the arc tangent of
+// @returns (series float) - The arc tangent of the input value
+export atan(series float v) => math.atan(v)
+
+// @function atan2 function
+// @param   dy (float) - The y-coordinate
+// @param   dx (float) - The x-coordinate
+// @returns (float) - The angle in radians
+export atan2(float dy, float dx) =>
+    a = 0.0
+    if math.abs(dx) > math.abs(dy)
+        a := math.atan(dy / dx)
+    else
+        a := math.atan(dx / dy)
+        if a < 0
+            a := -math.pi / 2 - a
+        else
+            a := math.pi / 2 - a
+    
+    if dx < 0 and dy < 0
+        a -= math.pi
+    else if dx < 0
+        a += math.pi
+    a
+
+// @function Absolute distance between any two float values
+// @param _value1 First value
+// @param _value2 Second value
+// @returns Absolute Positive Distance
+export gap(float _value1, float __value2) =>
+    math.abs(_value1-__value2)
+    
+// @function Check if the ratio is within the tolerance of the golden ratio
+// @param a (float) The first number
+// @param b (float) The second number
+// @param tolerance (float) The tolerance percennt as 1 = 1 percent
+// @returns (bool) True if the ratio is within the tolerance, false otherwise
+export phi_tol(float a, float b, float tolerance) =>
+    lo_phi = math.phi * (1 - tolerance/100)
+    hi_phi = math.phi * (1 + tolerance/100)
+    r     = b / a
+    (r > lo_phi and r < hi_phi)
+
+// @function frad Fractional
+// @param   x (float) - The number to convert to fractional
+// @returns (float) - The number converted to fractional
+export frac(float x) => x % (math.pi * 2)
+
+// @function limiting int to hold the value within the chart range
+// @param   x (float) - The number to limit
+// @returns (int) - The number limited to the chart range
+export safeindex(float x, int limit = 5000) => math.round(math.max(0, bar_index - limit, math.min(last_bar_index + 498, x)))
+
+// @function limiting int check if within the chartplottable range
+// @param   x (float) - The number to limit
+// @returns (int) - The number limited to the chart range
+export safecheck(float x, int limit = 5000) => (x >= math.max(0, bar_index - limit)) and ( x <= bar_index + 498)
+
+// @function interpolate between two values
+// @param   a (float) - The first value
+// @param   b (float) - The second value
+// @param   t (float) - The interpolation factor (0 to 1)
+// @returns (float) - The interpolated value
+export interpolate(float a, float b, float t) =>
+    a * t + (1-t) * b
+        
+// @function Greatest common divisor of two integers
+// @param a (int) The first integer
+// @param b (int) The second integer
+// @returns (int) The greatest common divisor
+export gcd(int _numerator, int _denominator)=>
+    _greatestCommon = _numerator
+    _den  = _denominator
+    _swap = _den
+    while _den != 0
+        _greatestCommon %= _den
+        _swap := _den
+        _den  := _greatestCommon
+        _greatestCommon := _swap
+    _greatestCommon
+
+
+// --- Point Methods ---
+
+// @function Set the x value of the point, and pass point for chaining
+// @param self (Point) The point to modify
+// @param value (float) The new x-coordinate
+export method set_x(Point self, float value) =>
+    self.x := value
+    self
+
+// @function Set the y value of the point, and pass point for chaining
+// @param self (Point) The point to modify
+// @param value (float) The new y-coordinate
+export method set_y(Point self, float value) =>
+    self.y := value
+    self
+
+// @function Get the x value of the point
+// @param self (Point) The point to get the x-coordinate from
+// @returns (float) The x-coordinate
+export method get_x(Point self) =>
+    self.x
+
+// @function Get the y value of the point
+// @param self (Point) The point to get the y-coordinate from
+// @returns (float) The y-coordinate
+export method get_y(Point self) =>
+    self.y
+
+// @function Lowest element of the point
+// @param self (Point) The point
+// @returns (float) The lowest value between x and y
+export method vmin(Point self) =>
+    math.min(self.x, self.y)
+
+// @function Highest element of the point
+// @param self (Point) The point
+// @returns (float) The highest value between x and y
+export method vmax(Point self) =>
+    math.max(self.x, self.y)
+
+// @function Addition
+// @param p1 (Point) - The first point
+// @param p2 (Point) - The second point
+// @returns (Point) - the add of the two points
+export method add(Point p1, Point p2) =>
+    Point.new(p1.x + p2.x, p1.y + p2.y)
+
+// @function Subtraction
+// @param p1 (Point) - The first point
+// @param p2 (Point) - The second point
+// @returns (Point) - the sub of the two points
+export method sub(Point p1, Point p2) =>
+    Point.new(p1.x - p2.x, p1.y - p2.y)
+
+// @function Multiplication by scalar
+// @param p (Point) - The point
+// @param scalar (float) - The scalar to multiply by
+// @returns (Point) - the multiplied point of the point and the scalar
+export method mul(Point p, float scalar) =>
+    Point.new(p.x * scalar, p.y * scalar)
+
+// @function Division by scalar
+// @param p (Point) - The point
+// @param scalar (float) - The scalar to divide by
+// @returns (Point) - the divided point of the point and the scalar
+export method div(Point p, float scalar) =>
+    Point.new(p.x / scalar, p.y / scalar)
+
+// @function Rotate a point around the origin by an angle (in degrees)
+// @param p (Point) - The point to rotate
+// @param angle (float) - The angle to rotate by in degrees
+// @returns (Point) - the rotated point
+export method rotate(Point p, float angle) =>
+    rad = math.toradians(angle)
+    xNew = p.x * math.cos(rad) - p.y * math.sin(rad)
+    yNew = p.x * math.sin(rad) + p.y * math.cos(rad)
+    Point.new(xNew, yNew)
+
+// @function Length of the vector from origin to the point
+// @param p (Point) - The point
+// @returns (float) - the length of the point
+export method length(Point p) =>
+    math.sqrt(p.x * p.x + p.y * p.y)
+
+// @function Length squared of the vector
+// @param p (Point) The point
+// @returns (float) The squared length of the point
+export method length_squared(Point p) =>
+    p.x * p.x + p.y * p.y
+
+// @function Normalize the point to a unit vector
+// @param p (Point) - The point to normalize
+// @returns (Point) - the normalized point
+export method normalize(Point p) =>
+    len_sq = p.length_squared()
+    if len_sq > 0
+        len = math.sqrt(len_sq)
+        p.div(len)
+    else
+        p         
+
+// @function Dot product
+// @param p1 (Point) - The first point
+// @param p2 (Point) - The second point
+// @returns (float) - the dot of the two points
+export method dot(Point p1, Point p2) =>
+    p1.x * p2.x + p1.y * p2.y
+
+// @function Cross product result (in 2D, this is a scalar)
+// @param p1 (Point) - The first point
+// @param p2 (Point) - The second point
+// @returns (float) - the cross of the two points
+export method cross(Point p1, Point p2) =>
+    p1.x * p2.y - p1.y * p2.x
+
+// @function Distance between two points
+// @param p1 (Point) - The first point
+// @param p2 (Point) - The second point
+// @returns (float) - the distance of the two points
+export method distance(Point p1, Point p2) =>
+    dx = p1.x - p2.x
+    dy = p1.y - p2.y
+    math.sqrt(dx * dx + dy * dy)
+
+// @function Point Create Convenience
+// @field x (float) The x-coordinate
+// @field y (float) The y-coordinate
+// @field a (float) An Angle storage spot
+// @field v (float) A Value
+// @returns (Point) new point
+export method Point(float x, float y, float a = 0, float v =  0) =>
+    Point.new(x,y,a,v)
+
+// @function Angle between two points in degrees
+// @param p1 (Point) - The first point
+// @param p2 (Point) - The second point
+// @returns (float) - the angle of the first point and the second point
+export method angle(Point p1, Point p2) =>
+    math.todegrees(atan2(p1.cross(p2), p1.dot(p2)))
+
+// @function Angle between two points in degrees from a pivot point
+// @param p (Point) - The point to calculate the angle from
+// @param pivot (Point) - The pivot point
+// @param other (Point) - The other point
+// @returns (float) - the angle between the two points
+export method angle_between(Point p, Point pivot, Point other) =>
+    p.sub(pivot).angle(other.sub(pivot))
+
+// @function Translate a point from one origin to another
+// @param p (Point) - The point to translate
+// @param from_origin (Point) - The origin to translate from
+// @param to_origin (Point) - The origin to translate to
+// @returns (Point) - the translated point
+export method translate(Point p, Point from_origin, Point to_origin) =>
+    p.add(to_origin.sub(from_origin))
+
+// @function Midpoint of two points
+// @param p1 (Point) - The first point
+// @param p2 (Point) - The second point
+// @returns (Point) - The midpoint of the two points
+export method midpoint(Point p1, Point p2) =>
+    Point.new((p1.x + p2.x) / 2, (p1.y + p2.y) / 2)
+
+// @function Rotate a point around a pivot point by an angle (in degrees)
+// @param p (Point) - The point to rotate
+// @param angle (float) - The angle to rotate by in degrees
+// @param pivot (Point) - The pivot point to rotate around
+// @returns (Point) - the rotated point
+export method rotate_around(Point p, float angle, Point pivot) =>
+    pivot.add(p.sub(pivot).rotate(angle))
+
+// @function Multiply vector _a with _b
+// @param _a (Point) The first point
+// @param _b (Point) The second point
+// @returns (Point) The result of the multiplication
+export method multiply(Point _a, Point _b) =>
+	Point.new(_a.x * _b.x, _a.y * _b.y)
+
+// @function Divide vector _a by _b
+// @param _a (Point) The first point
+// @param _b (Point) The second point
+// @returns (Point) The result of the division
+export method divide(Point _a, Point _b) =>
+	Point.new(_a.x / _b.x, _a.y / _b.y)
+
+// @function Negative of vector _a
+// @param _a (Point) The point to negate
+// @returns (Point) The negated point
+export method negate(Point _a) =>
+	Point.new(0, 0).sub(_a)
+
+// @function Perpendicular Vector of _a
+// @param _a (Point) The point
+// @returns (Point) The perpendicular point
+export method perp(Point _a) =>
+	Point.new(_a.y, -_a.x)
+
+// @function Compute the floor of argument vector _a
+// @param _a (Point) The point
+// @returns (Point) The floor of the point
+export method vfloor(Point _a) =>
+	Point.new(math.floor(_a.x), math.floor(_a.y))
+
+// @function Compute the fractional part of the elements from vector _a
+// @param _a (Point) The point
+// @returns (Point) The fractional part of the point
+export method fractional(Point _a) =>
+	Point.new(frac(_a.x), frac(_a.y))
+
+// @function Compute the sine of argument vector _a
+// @param _a (Point) The point
+// @returns (Point) The sine of the point
+export method vsin(Point _a) =>
+	Point.new(math.sin(_a.x), math.sin(_a.y))
+    
+// @function Least common multiple of two integers
+// @param a (int) The first integer
+// @param b (int) The second integer
+// @returns (int) The least common multiple
+export lcm(int a, int b) =>
+    math.abs(a * b) / gcd(a, b)
+    
+// @function Compute the absolute of argument vector _a
+// @param _a (Point) The point
+// @returns (Point) The absolute of the point
+export method vabs(Point _a) =>
+	Point.new(math.abs(_a.x), math.abs(_a.y))
+
+// @function Compute the mod of argument vector _a
+// @param _a (Point) The point
+// @param _b (float) The mod
+// @returns (Point) The mod of the point
+export method vmod(Point _a, float _b) =>
+	Point.new(_a.x % _b, _a.y % _b)
+
+// @function Compute the sign of argument vector _a
+// @param _a (Point) The point
+// @returns (Point) The sign of the point
+export method vsign(Point _a) =>
+	Point.new(math.sign(_a.x), math.sign(_a.y))
+
+// @function Compute the round of argument vector _a
+// @param _a (Point) The point
+// @returns (Point) The round of the point
+export method vround(Point _a) =>
+	Point.new(math.round(_a.x), math.round(_a.y))
+
+// @function normalizes the y value of a point to an input height
+// @param p (Point)      - The point to normalize
+// @param height (float) - The height to normalize to
+// @returns (Point)      - the normalized point
+export method normalize_y(Point p, float height) =>
+    new_point    = p.normalize()
+    new_point.y := -p.y * (1 - 1 / ((height / 2 - math.abs(p.y)) / (height / 2)))
+    new_point.x := p.x
+    new_point
+
+// @function Calculate the centroid of multiple points
+// @param points (array<Point>) The array of points
+// @returns (Point) The centroid point
+export centroid(array<Point> points) =>
+    sum_x = 0.0
+    sum_y = 0.0
+    for p in points
+        sum_x += p.x
+        sum_y += p.y
+    Point.new(sum_x / points.size(), sum_y / points.size())
+
+// @function Random Point in a given height and width
+// @param _height (float) The height of the area to generate the point in
+// @param _width (float) The width of the area to generate the point in
+// @param _origin (Point) The origin of the area to generate the point in (default: na, will create a Point(0, 0))
+// @param _centered (bool) Center the origin point in the area, otherwise, positive h/w (default: false)
+// @returns (Point) The random point in the given area
+export random_point(float _height, float _width, Point _origin = na, bool _centered = false) =>
+    origin = _centered ? Point.new(_width / 2, _height / 2) : _origin
+    Point.new(math.random(origin.x - (_centered?_width/2:0), origin.x + (_centered?_width/2:_width)), math.random(origin.y - (_centered?_height/2:0), origin.y + (_centered?_height/2:_height)))
+
+// @function Random Point Array in a given height and width
+// @param _height (float) The height of the area to generate the array
+// @param _width (float) The width of the area to generate the array
+// @param _origin (Point) The origin of the area to generate the array (default: na, will create a Point(0, 0))
+// @param _centered (bool) Center the origin point in the area, otherwise, positive h/w (default: false)
+// @param _count (int) The number of points to generate (default: 50)
+// @returns (array<Point>) The random point array in the given area
+export random_point_array(Point _origin, float _height = na, float _width = 100, bool _centered = false, int _count = 50) =>
+    height = nz(_height, ta.max(high)/100)
+    origin = _centered ? Point.new(_width / 2, height / 2) : _origin
+    _points = array.new<Point>()
+    for _i = 0 to _count - 1
+        _points.push(Point.new(math.random(origin.x - (_centered?_width/2:0), origin.x + (_centered?_width/2:_width)), math.random(origin.y - (_centered?height/2:0), origin.y + (_centered?height/2:height))))
+    _points 
+
+// @function Sorts an array of points by x or y coordinate
+// @param points (array<Point>) The array of points to sort
+// @param by_x (bool) Whether to sort by x-coordinate (true) or y-coordinate (false)
+// @returns (array<Point>) The sorted array of points
+export method sort_points(array<Point> points, bool by_x = true) =>
+    sort_values = array.new<float>(points.size())
+    for i = 0 to points.size() - 1
+        sort_values.set(i, by_x ? points.get(i).x : points.get(i).y)
+    sorted_indices = sort_values.sort_indices()
+    sorted_points = array.new<Point>(points.size())
+    for i = 0 to sorted_indices.size() - 1
+        sorted_points.set(i, points.get(sorted_indices.get(i)))
+    sorted_points
+    
+// @function Compares two points for equality
+// @param _a (Point) The first point
+// @param _b (Point) The second point
+// @returns (bool) True if the points are equal, false otherwise
+export method equals(Point _a, Point _b) =>
+    _a.x == _b.x and _a.y == _b.y
+
+// @function Maximum of two points from origin, using dot product
+// @param _a (Point) The first point
+// @param _b (Point) The second point
+// @returns (Point) The maximum point
+export method max(Point origin, Point _a, Point _b) =>
+    p1 = origin.dot(_a)
+    p2 = origin.dot(_b)
+    p1 > p2 ? _a : _b
+    
+// @function Minimum of two points from origin, using dot product
+// @param _a (Point) The first point
+// @param _b (Point) The second point
+// @returns (Point) The minimum point
+export method min(Point origin, Point _a, Point _b) =>
+    p1 = origin.dot(_a)
+    p2 = origin.dot(_b)
+    p1 < p2 ? _a : _b
+
+// @function Average x of point array
+// @param points (array<Point>) The array of points
+// @returns (float) The average x-coordinate
+export method avg_x(array<Point> points) =>
+    sum = 0.0
+    for p in points
+        sum += p.x
+    sum / points.size()
+
+// @function Average y of point array
+// @param points (array<Point>) The array of points
+// @returns (float) The average y-coordinate
+export method avg_y(array<Point> points) =>
+    sum = 0.0
+    for p in points
+        sum += p.y
+    sum / points.size()
+
+// @function Range of x values in point array
+// @param points (array<Point>) The array of points
+// @returns (float) The range of x-coordinates
+export method range_x(array<Point> points) =>
+    vals = array.new<float>()    
+    for p in points
+        vals.push(p.x)
+    vals.range()
+
+// @function Range of y values in point array
+// @param points (array<Point>) The array of points
+// @returns (float) The range of y-coordinates
+export method range_y(array<Point> points) =>
+    vals = array.new<float>()    
+    for p in points
+        vals.push(p.y)
+    vals.range()
+
+// @function max of x values in point array
+// @param points (array<Point>) The array of points
+// @returns (float) The max of x-coordinates
+export method max_x(array<Point> points) =>
+    vals = array.new<float>()    
+    for p in points
+        vals.push(p.x)
+    vals.max()
+
+// @function min of x values in point array
+// @param points (array<Point>) The array of points
+// @returns (float) The min of x-coordinates
+export method min_y(array<Point> points) =>
+    vals = array.new<float>()    
+    for p in points
+        vals.push(p.y)
+    vals.min()
+
+// @function Scale a point by a scalar
+// @param _a (Point) The point to scale
+// @param _scalar (float) The scalar value
+// @returns (Point) The scaled point
+export method scale(Point _a, float _scalar) =>
+	Point.new(_a.x * _scalar, _a.y * _scalar)
+
+// @function Rescale a point to a new magnitude
+// @param _a (Point) The point to rescale
+// @param _length (float) The new magnitude
+// @returns (Point) The rescaled point
+export method rescale(Point _a, float _length) =>
+    _scalar = _length / _a.length()
+    _a.scale(_scalar)
+
+// @function Rotate a point by an angle in radians
+// @param _a (Point) The point to rotate
+// @param _radians (float) The angle in radians
+// @returns (Point) The rotated point
+export method rotate_rad(Point _a, float _radians) =>
+    _cos = math.cos(_radians)
+    _sin = math.sin(_radians)
+    Point.new(_a.x * _cos - _a.y * _sin, _a.x * _sin + _a.y * _cos)
+
+// @function Rotate a point by an angle in degrees
+// @param _a (Point) The point to rotate
+// @param _degree (float) The angle in degrees
+// @returns (Point) The rotated point
+export method rotate_degree(Point _a, float _degree) =>
+	_a.rotate_rad(math.toradians(_degree))
+
+// @function Ceil a point to a certain number of digits
+// @param _a (Point) The point to ceil
+// @param _digits (int) The number of digits to ceil to
+// @returns (Point) The ceiled point
+export method vceil(Point _a, int _digits) =>
+    _places = math.pow(10, _digits)
+    Point.new(math.ceil(_a.x * _places) / _places, math.ceil(_a.y * _places) / _places)
+
+// @function Raise both point elements to a power
+// @param _a (Point) The point
+// @param _exponent (float) The exponent
+// @returns (Point) The point with elements raised to the power
+export method vpow(Point _a, float _exponent) =>
+    Point.new(math.pow(_a.x, _exponent), math.pow(_a.y, _exponent))
+
+// @function Distance from point _a to line between _b and _c
+// @param _a (Point) The point
+// @param _b (Point) The start point of the line
+// @param _c (Point) The end point of the line
+// @returns (float) The perpendicular distance
+export method perpendicular_distance(Point _a, Point _b, Point _c) =>
+    _d = _c.sub(_b)
+    math.abs(_a.cross(_d) + _c.cross(_b)) / _d.length()
+
+// @function Project a point onto another
+// @param _a (Point) The point to project
+// @param _axis (Point) The point to project onto
+// @returns (Point) The projected point
+export method project(Point _a, Point _axis) =>
+    _t = _a.dot(_axis) / _axis.length_squared()
+    _axis.mul(_t)
+
+// @function Project a point onto a point of unit length
+// @param _a (Point) The point to project
+// @param _axis (Point) The unit length point to project onto
+// @returns (Point) The projected point
+export method projectN(Point _a, Point _axis) =>
+    _t = _a.dot(_axis)
+    _axis.mul(_t)
+
+// @function Reflect a point on another
+// @param _a (Point) The point to reflect
+// @param _axis (Point) The point to reflect on
+// @returns (Point) The reflected point
+export method reflect(Point _a, Point _axis) =>
+    _a.project(_axis).mul(2.0).sub(_a)
+
+// @function Reflect a point to an arbitrary axis
+// @param _a (Point) The point to reflect
+// @param _axis (Point) The axis to reflect to
+// @returns (Point) The reflected point
+export method reflectN(Point _a, Point _axis) =>
+    _a.projectN(_axis).mul(2.0).sub(_a)
+
+// @function Angle in radians of a point
+// @param _a (Point) The point
+// @returns (float) The angle in radians
+export method angle_rad(Point _a) =>
+	-atan2(-_a.y, _a.x)
+
+// @function Unsigned degree angle between 0 and +180 by given two points
+// @param _a (Point) The first point
+// @param _b (Point) The second point
+// @returns (float) The unsigned angle in degrees
+export method angle_unsigned(Point _a, Point _b) =>
+	math.todegrees(math.acos(_a.normalize().dot(_b.normalize())))
+
+// @function Signed degree angle between -180 and +180 by given two points
+// @param _a (Point) The first point
+// @param _b (Point) The second point
+// @returns (float) The signed angle in degrees
+export method angle_signed(Point _a, Point _b) =>
+    _na = _a.normalize()
+    _nb = _b.normalize()
+    math.todegrees(math.acos(_na.dot(_nb))) * (_na.cross(_nb) >= 0 ? 1.0 : -1.0)
+
+// @function Degree angle between 0 and 360 by given two points
+// @param _a (Point) The first point
+// @param _b (Point) The second point
+// @returns (float) The angle in degrees (0-360)
+export method angle_360(Point _a, Point _b) =>
+    _na = _a.normalize()
+    _nb = _b.normalize()
+    _degree = math.todegrees(math.acos(_na.dot(_nb)))
+    _na.cross(_nb) > 0.0 ? _degree : 360.0 - _degree
+
+// @function Restricts a point between a min and max value
+// @param _a (Point) The point to restrict
+// @param _vmin (Point) The minimum point
+// @param _vmax (Point) The maximum point
+// @returns (Point) The restricted point
+export method clamp(Point _a, Point _vmin, Point _vmax) =>
+    _x = math.max(math.min(_a.x, _vmax.x), _vmin.x)
+    _y = math.max(math.min(_a.y, _vmax.y), _vmin.y)
+    Point.new(_x, _y)
+
+// @function Linearly interpolates between points a and b by _rate_of_move
+// @param _a (Point) The starting point
+// @param _b (Point) The ending point
+// @param _rate_of_move (float) The rate of movement (0-1)
+// @returns (Point) The interpolated point
+export method lerp(Point _a, Point _b, float _rate_of_move) =>
+    _t = math.min(_rate_of_move, 1.0)
+    _a.add(_b.sub(_a).scale(_t))
+
+// --- Line Methods ---
+
+// @function Slope of a line between two points
+// @param p1 (Point) - The first point
+// @param p2 (Point) - The second point
+// @returns (float) - The slope of the line
+export method slope(Point p1, Point p2) =>
+    (p1.y - p2.y) / (p1.x - p2.x)
+
+// @function Get y-coordinate of a point on the line given its x-coordinate
+// @param self (Line) - The line
+// @param x (float) - The x-coordinate
+// @returns (float) - The y-coordinate
+export method gety(Line self, float x) =>
+    self.slope * (x - self.point.x) + self.point.y
+
+// @function Get x-coordinate of a point on the line given its y-coordinate
+// @param self (Line) - The line
+// @param y (float) - The y-coordinate
+// @returns (float) - The x-coordinate
+export method getx(Line self, float y) =>
+    (y - self.point.y) / self.slope + self.point.x
+
+// @function Intersection point of two lines
+// @param self (Line) - The first line
+// @param other (Line) - The second line
+// @returns (Point) - The intersection point
+export method intersection(Line self, Line other) =>
+    x = (other.point.y - self.point.y + self.slope * self.point.x - other.slope * other.point.x) / (self.slope - other.slope)
+    y = self.gety(x)
+    if self.point.y != y
+        Point.new(x, y)
+    else
+        na
+
+// --- Geometry Functions ---
+
+// @function Calculate a point on the arc defined by three points
+// @param self (Point) The starting point of the arc
+// @param b (Point) The middle point of the arc
+// @param p3 (Point) The end point of the arc
+// @returns (Point) A point on the arc
+export method calculate_arc_point(Point self, Point b, Point p3) =>
+    angle  = b.angle_between(self, p3) / 2
+    vector = b.sub(self).rotate(-angle)
+    self.add(vector)
+
+// @function Approximate the center of a spiral using three points
+// @param point1 (Point) The first point
+// @param point2 (Point) The second point
+// @param point3 (Point) The third point
+// @returns (Point) The approximate center point
+export approximate_center(Point point1, Point point2, Point point3) =>
+    // Calculate the midpoints and slopes of the line segments
+    midpoint12 = Point.new((point1.x + point2.x) / 2, (point1.y + point2.y) / 2)
+    slope12 = (point2.y - point1.y) / (point2.x - point1.x)
+
+    midpoint23 = Point.new((point2.x + point3.x) / 2, (point2.y + point3.y) / 2)
+    slope23 = (point3.y - point2.y) / (point3.x - point2.x)
+
+    // Calculate the slopes of the perpendicular bisectors
+    perp_slope12 = -1 / slope12
+    perp_slope23 = -1 / slope23
+
+    // Calculate the equations of the perpendicular bisectors (y = mx + b)
+    b12 = midpoint12.y - perp_slope12 * midpoint12.x
+    b23 = midpoint23.y - perp_slope23 * midpoint23.x
+
+    // Find the intersection point of the bisectors (the approximate center)
+    center_x = (b23 - b12) / (perp_slope12 - perp_slope23)
+    center_y = perp_slope12 * center_x + b12
+
+    // Return the approximate center point
+    Point.new(center_x, center_y)
+
+// @function Get coordinate from center by radius and angle
+// @param center (Point) - The center point
+// @param radius (float) - The radius of the circle
+// @param angle (float) - The angle in degrees
+// @returns (Point) - The coordinate on the circle
+export createEdge(Point center, float radius, float angle) =>
+    x = center.x + radius * math.cos(math.toradians(angle))
+    y = center.y + radius * math.sin(math.toradians(angle))
+    Point.new(x, y)
+
+// @function Get growth factor of spiral point
+// @param p1 (Point) - The first point
+// @param p2 (Point) - The second point
+// @param p3 (Point) - The third point
+// @returns (float) - The growth factor
+export getGrowthFactor(Point p1, Point p2, Point p3) =>
+    d1 = p1.distance(p2)
+    d2 = p2.distance(p3)
+    d2 / d1
+
+// @function Convert Point to chart.point using chart.point.from_index(safeindex(point.x), point.y)
+// @param point (Point) - The point to convert
+// @returns (chart.point) - The chart.point representation of the input point
+export method to_chart_point(Point point) =>
+    chart.point.from_index(safeindex(point.x), point.y)
+
+// @function Draw a line from p1 to p2
+// @param p1 (Point) First point
+// @param p2 (Point) Second point
+// @param color (color) Color of the line
+// @returns (line) Line object
+export method  plotline (Point p1, Point p2, color col = color.white, int width = 1) =>
+    line.new(safeindex(p1.x), p1.y, safeindex(p2.x), p2.y, color = col, width = width)
+
+// @function Draw lines between points in an array
+// @param points (array<Point>) The array of points
+// @param col (color) The color of the lines
+// @param ignore_boundary (bool) The color of the lines
+export method drawlines(array<Point> points, color col, bool ignore_boundary = false) =>
+    for i = 1 to points.size() - 2
+        p1 = points.get(i - 1)
+        p2 = points.get(i)
+        if ignore_boundary
+            if safecheck(p1.x) or safecheck(p2.x)
+                continue
+        plotline(p1, p2, col)
+
+// @function Draw an array of points as chart points on the chart with line.new(chartpoint1, chartpoint2, color=linecolor)
+// @param points (array<Point>) - The points to draw
+// @returns (array<chart.point>) The array of chart points
+export method to_chart_points(array<Point> points) =>
+    polypoints = array.new<chart.point>()
+    for p in points
+        polypoints.push(p.to_chart_point())
+    polypoints
+
+// @function Calculate the area of a polygon defined by an array of points
+// @param points (array<Point>) The array of points representing the polygon vertices
+// @returns (float) The area of the polygon
+export polygon_area(array<Point> points) =>
+    area = 0.0
+    n = points.size()
+    for i = 0 to n - 1
+        j = (i + 1) % n
+        area += points.get(i).x * points.get(j).y
+        area -= points.get(j).x * points.get(i).y
+    area / 2
+
+// @function Calculate the perimeter of a polygon
+// @param points (array<Point>) Array of points defining the polygon
+// @returns (float) Perimeter of the polygon
+export polygon_perimeter(array<Point> points) =>
+    perimeter = 0.0
+    num_points = points.size()
+    for i = 0 to num_points - 1
+        perimeter += points.get(i).distance(points.get((i + 1) % num_points))
+    perimeter
+
+// @function Check if a point is inside a polygon
+// @param point (Point) The point to check
+// @param polygon (array<Point>) Array of points defining the polygon
+// @returns (bool) True if the point is inside the polygon, false otherwise
+export is_point_in_polygon(Point point, array<Point> _polygon) =>
+    n = _polygon.size()
+    inside = false
+    p1x = _polygon.get(0).x
+    p1y = _polygon.get(0).y
+    for i = 1 to n
+        p2x = _polygon.get(i % n).x
+        p2y = _polygon.get(i % n).y
+        if point.y > math.min(p1y, p2y)
+            if point.y <= math.max(p1y, p2y)
+                if point.x <= math.max(p1x, p2x)
+                    xints = point.x
+                    if p1y != p2y
+                        xints := (point.y - p1y) * (p2x - p1x) / (p2y - p1y) + p1x
+                    if p1x == p2x or point.x <= xints
+                        inside := not inside
+        p1x := p2x
+        p1y := p2y
+    inside
+
+// @function Calculates the convex hull perimeter of a set of points
+// @param points (array<Point>) The array of points
+// @returns (array<Point>) The array of points forming the convex hull perimeter
+export method perimeter(array<Point> points) =>
+    sorted_points = sort_points(points)
+
+    upper_hull = array.new<Point>()
+    lower_hull = array.new<Point>()
+
+    for point in sorted_points
+        while upper_hull.size() >= 2 and point.sub(upper_hull.get(-2)).cross(point.sub(upper_hull.get(-1))) <= 0
+            upper_hull.pop()
+        upper_hull.push(point)
+
+    for i = sorted_points.size() - 1 to 0
+        point = sorted_points.get(i)
+        while lower_hull.size() >= 2 and point.sub(lower_hull.get(-2)).cross(point.sub(lower_hull.get(-1))) <= 0
+            lower_hull.pop()
+        lower_hull.push(point)
+
+    hull = array.new<Point>()
+    for i = 0 to upper_hull.size() - 1  // Include all points from upper hull
+        hull.push(upper_hull.get(i))
+    for i = 1 to lower_hull.size() - 2 // Include points from lower hull, excluding first and last (duplicates)
+        hull.push(lower_hull.get(i))
+    hull
+
+
+
+
+// if barstate.islastconfirmedhistory
+//     // Define some base points
+//     pOrigin    = Point.new(bar_index - 20, low  + (high[20] - low[20]) * 3)
+//     pFar       = Point.new(bar_index - 15, low  + (high[15] - low[15]) * 3)
+//     p1         = Point.new(bar_index - 10, low  + (high[10] - low[10]) * 3)
+//     p2         = Point.new(bar_index - 5 , low  + (high[5]  - low[5])  * 3)
+//     p3         = Point.new(bar_index     , high - (high     - low)     * 3)
+
+//     // 1. Basic Line
+//     line.new(pOrigin.to_chart_point(), p1.to_chart_point(), color=color.new(color.yellow, 50), width=2)
+//     label.new(pOrigin.midpoint(p1).to_chart_point(), "A Simple Start!\nBasic Line", yloc = yloc.price, color = color.yellow,size=size.tiny)
+
+//     // 2. Line from Point to Point
+//     pMid = pOrigin.midpoint(p1)
+//     line.new(pOrigin.to_chart_point(), pMid.to_chart_point(), color=color.new(color.lime, 50), width=2)
+//     label.new(pOrigin.midpoint(pMid).to_chart_point(), "To the Midpoint", yloc = yloc.price, color = color.lime,size=size.tiny)
+//     label.new(pMid.midpoint(p1).to_chart_point(), "Halfway There!", yloc = yloc.price, color = color.lime,size=size.tiny)
+
+//     // 3. Rotating a line around a point.
+//     rotationPoint = p1
+//     rotatedP      = pOrigin.rotate_around(5,rotationPoint)
+//     line.new(rotationPoint.to_chart_point(), rotatedP.to_chart_point(), color=color.new(color.orange, 50), width=2)
+//     label.new(rotationPoint.midpoint(rotatedP).to_chart_point(), "Looking at Close!\nStargazer Line", yloc = yloc.price, color = color.orange,size=size.tiny)
+//     label.new(rotatedP.to_chart_point(), "XXXXXXXXXXXXX", yloc = yloc.price, color = color.orange,size=size.tiny)
+
+//     // 4. Extending a line
+//     pExtended = p1.add(p1.sub(pOrigin).mul(2)) // Double the vector
+//     line.new(p1.to_chart_point(), pExtended.to_chart_point(), color=color.new(color.fuchsia, 50), width=2, style=line.style_dashed)
+//     label.new(p1.midpoint(pExtended).to_chart_point(), "To Infinity!", yloc = yloc.price, color = color.fuchsia,size=size.tiny)
+
+//     // 5. Perpendicular Line
+//     perpVector = p1.sub(pOrigin).perp().normalize().mul((high - low) * 0.02)
+//     pPerp      = p1.add(perpVector)
+//     line.new(p1.to_chart_point(), pPerp.to_chart_point(), color=color.new(color.aqua, 50), width=2)
+//     label.new(p1.midpoint(pPerp).to_chart_point(), "Standing Straight!\nPerfectly Perpendicular", yloc = yloc.price, color = color.aqua,size=size.tiny)
+
+//     // 6. Line reflecting off another line
+//     reflectorStart = Point.new(bar_index - 15, low + (high - low) * 0.6)
+//     reflectorEnd   = Point.new(bar_index - 12, low + (high - low) * 0.4)
+//     line.new(reflectorStart.to_chart_point(), reflectorEnd.to_chart_point(), color=color.new(color.silver, 50), width=3)
+//     label.new(reflectorStart.midpoint(reflectorEnd).to_chart_point(), "The Reflector\nMirror Mirror!", yloc = yloc.price, color = color.silver,size=size.tiny)
+//     incidentVector  = p1.sub(reflectorStart)
+//     reflectedVector = incidentVector.reflect(reflectorEnd.sub(reflectorStart).perp())
+//     pReflected      = reflectorEnd.add(reflectedVector.mul(0.5))
+//     line.new(p1.to_chart_point(), reflectorEnd.to_chart_point(), color=color.new(color.blue, 50), width=2)
+//     label.new(p1.midpoint(reflectorEnd).to_chart_point(), "Incident Ray", yloc = yloc.price, color = color.blue,size=size.tiny)
+//     line.new(reflectorEnd.to_chart_point(), pReflected.to_chart_point(), color=color.new(color.blue, 50), width=2, style=line.style_dashed)
+//     label.new(reflectorEnd.midpoint(pReflected).to_chart_point(), "Reflected Ray", yloc = yloc.price, color = color.blue,size=size.tiny)
+
+//     // 7. Line getting the intersection of two other lines
+//     lineAStart = Point.new(bar_index - 18, low + (high - low) * 0.8)
+//     lineAEnd   = Point.new(bar_index - 10, high - (high - low) * 0.3)
+//     lineBStart = Point.new(bar_index - 16, high - (high - low) * 0.8)
+//     lineBEnd   = Point.new(bar_index - 5 , low + (high - low) * 0.8)
+//     lineA      = Line.new(lineAStart, Point(0,0).slope(lineAEnd.sub(lineAStart)))
+//     lineB      = Line.new(lineBStart, Point(0,0).slope(lineBEnd.sub(lineBStart)))
+//     intersectionPoint = lineA.intersection(lineB)
+//     if not na(intersectionPoint)
+//         line.new(lineAStart.to_chart_point(), lineAEnd.to_chart_point(), color=color.new(color.teal, 50), width=2)
+//         label.new(lineAStart.midpoint(lineAEnd).to_chart_point(), "Line Alpha", yloc = yloc.price, color = color.teal,size=size.tiny)
+//         line.new(lineBStart.to_chart_point(), lineBEnd.to_chart_point(), color=color.new(color.teal, 50), width=2)
+//         label.new(lineBStart.midpoint(lineBEnd).to_chart_point(), "Line Beta", yloc = yloc.price, color = color.teal,size=size.tiny)
+//         label.new(intersectionPoint.to_chart_point(), "Intersection Point", yloc = yloc.price, color = color.teal,size=size.tiny)

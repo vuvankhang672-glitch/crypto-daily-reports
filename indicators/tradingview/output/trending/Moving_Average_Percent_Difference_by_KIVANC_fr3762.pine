@@ -1,0 +1,13 @@
+//@version=3
+study("MAPD")
+pd=input(50,"MOVING AVERAGE PERIOD")
+
+avtype = input(1,minval=1,maxval=5,title="1=SMA, 2=EMA, 3=WMA, 4=VWMA, 5=HullMA")
+hullma = wma(2*wma(close, pd/2)-wma(close, pd), round(sqrt(pd)))
+
+avg = avtype == 1 ? sma(close,pd) : avtype == 2 ? ema(close,pd) : avtype == 3 ? wma(close,pd) : avtype == 4 ? vwma(close, pd) : hullma 
+
+
+yuzde=(close-avg)*100/avg 
+plot(yuzde, color=blue, linewidth=2)
+plot(0, color=red)

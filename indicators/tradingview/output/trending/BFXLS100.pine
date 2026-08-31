@@ -1,0 +1,18 @@
+//@version=3
+study("BFXLS100", overlay=true, scale=scale.left)
+
+shortSym = ticker + "SHORTS"
+longSym = ticker + "LONGS"
+
+shorts = security(shortSym, period, close)
+longs = security(longSym, period, close)
+
+longs100 = (longs/(longs+shorts))*100
+shorts100 = (shorts/(longs+shorts))*100
+
+
+plot(longs, color=#36a8453F, linewidth=4)
+plot(longs100,color=#36a8453F, linewidth=2)
+plot(shorts, color=#d11d173F, linewidth=4)
+plot(shorts100, color=#d11d173F, linewidth=2)
+

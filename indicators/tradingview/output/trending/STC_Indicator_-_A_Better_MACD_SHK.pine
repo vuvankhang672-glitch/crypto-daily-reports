@@ -1,0 +1,35 @@
+//[SHK] STC colored indicator
+//https://www.tradingview.com/u/shayankm/
+
+study(title="[SHK] Schaff Trend Cycle (STC)", shorttitle="STC", overlay=false)
+EEEEEE=input(12,"Length")
+BBBB=input(26,"FastLength")
+BBBBB=input(50,"SlowLength")
+
+AAAA(BBB, BBBB, BBBBB) =>
+    fastMA = ema(BBB, BBBB)
+    slowMA = ema(BBB, BBBBB)
+    AAAA = fastMA - slowMA
+    AAAA
+    
+AAAAA(EEEEEE, BBBB, BBBBB) => 
+    AAA=input(0.5)  
+    BBBBBB = AAAA(close,BBBB,BBBBB)     
+    CCC = lowest(BBBBBB, EEEEEE)
+    CCCC = highest(BBBBBB, EEEEEE) - CCC    
+    CCCCC = (CCCC > 0 ? ((BBBBBB - CCC) / CCCC) * 100 : nz(CCCCC[1])) 
+    DDD = (na(DDD[1]) ? CCCCC : DDD[1] + (AAA * (CCCCC - DDD[1]))) 
+    DDDD = lowest(DDD, EEEEEE) 
+    DDDDD = highest(DDD, EEEEEE) - DDDD     
+    DDDDDD = (DDDDD > 0 ? ((DDD - DDDD) / DDDDD) * 100 : nz(DDDDDD[1])) 
+    EEEEE = (na(EEEEE[1]) ? DDDDDD : EEEEE[1] + (AAA * (DDDDDD - EEEEE[1])))
+    EEEEE
+
+mAAAAA = AAAAA(EEEEEE,BBBB,BBBBB)
+mColor = mAAAAA > mAAAAA[1] ? green : red
+
+plot(mAAAAA,color=mColor, title="STC",linewidth=4)
+
+ul=plot(25)
+ll=plot(75) 
+fill(ul,ll,color=#059bff)

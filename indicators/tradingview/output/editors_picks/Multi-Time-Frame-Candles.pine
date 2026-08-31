@@ -1,0 +1,48 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © LonesomeTheBlue
+
+//@version=4
+study("Multi Time Frame Candles", overlay = true)
+Timeframe = input(defval = 'D', title = "Time Frame", type = input.resolution)
+numofcandles = input(defval = 3, title = "Number of Candles", minval = 1, maxval = 3)
+colorup = input(defval = color.lime, title = "Color Up", type = input.color)
+colordown = input(defval = color.red, title = "Color Down", type = input.color)
+colorwick = input(defval = color.gray, title = "Wick Color", type = input.color)
+
+bool newbar = change(time(Timeframe)) != 0
+var float [] candles = array.new_float(12, na) // last 3 candles, ohlc
+if newbar
+    for x = 11 to 4
+        array.set(candles, x, array.get(candles, x - 4))
+    array.set(candles, 0, open)
+    array.set(candles, 1, high)
+    array.set(candles, 2, low)
+    array.set(candles, 3, close)
+else
+    array.set(candles, 1, max(array.get(candles, 1), high))
+    array.set(candles, 2, min(array.get(candles, 2), low))
+    array.set(candles, 3, close)
+
+var int btime = time
+btime := na(time[1]) ? btime : min(btime, time - time[1])
+
+var line body1 = na, var line topwick1 = na, var line bottomwick1 = na
+var line body2 = na, var line topwick2 = na, var line bottomwick2 = na
+var line body3 = na, var line topwick3 = na, var line bottomwick3 = na
+line.delete(body1), line.delete(topwick1), line.delete(bottomwick1)
+line.delete(body2), line.delete(topwick2), line.delete(bottomwick2)
+line.delete(body3), line.delete(topwick3), line.delete(bottomwick3)
+
+plot_candle(ind, loc)=>
+    var line body = na, var line top = na, var line bottom = na
+    line.delete(body[1]), line.delete(top[1]), line.delete(bottom[1]) 
+    body := line.new(x1 = loc, y1 = array.get(candles, ind + 0), x2 = loc, y2 = array.get(candles, ind + 3), xloc = xloc.bar_time, color = array.get(candles, ind + 3) > array.get(candles, ind + 0) ? colorup : colordown, width = 50)
+    top := line.new(x1 = loc, y1 = max(array.get(candles, ind + 0), array.get(candles, ind + 3)), x2 = loc, y2 = array.get(candles, ind + 1), xloc = xloc.bar_time, color = colorwick, width = 4)
+    bottom := line.new(x1 = loc, y1 = min(array.get(candles, ind + 0), array.get(candles, ind + 3)), x2 = loc, y2 = array.get(candles, ind + 2), xloc = xloc.bar_time, color = colorwick, width = 4)
+
+plot_candle(0, time + btime * 15 * numofcandles)
+if numofcandles > 1
+    plot_candle(4, time + btime * 15 * (numofcandles - 1))
+    if numofcandles > 2
+        plot_candle(8, time + btime * 15 * (numofcandles - 2))
+        

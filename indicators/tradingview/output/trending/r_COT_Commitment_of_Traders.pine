@@ -1,0 +1,84 @@
+study("COT", shorttitle="COT", precision=0)
+force_root = input("", title="Override Product")
+is_includeoptions = input(false, type=bool, title="Include Options")
+
+fxroot =
+	  ticker == "USDCAD" ? "CD" : 
+	  ticker == "USDCAD" ? "CD" : 
+	  ticker == "USDCHF" ? "SF" : 
+	  ticker == "USDCZK" ? "CZ" : 
+	  ticker == "USDHUF" ? "FR" : 
+	  ticker == "USDILS" ? "IS" : 
+	  ticker == "USDJPY" ? "JY" : 
+	  ticker == "USDMXN" ? "MP" : 
+	  ticker == "USDNOK" ? "UN" : 
+	  ticker == "USDPLN" ? "PZ" : 
+	  ticker == "USDRUB" ? "RU" : 
+	  ticker == "USDSEK" ? "SE" : 
+	  ticker == "USDZAR" ? "RA" : 
+	  ticker == "EURUSD" ? "EC" : 
+	  ticker == "AUDUSD" ? "AD" : 
+	  ticker == "GBPUSD" ? "BP" : 
+	  ticker == "NZDUSD" ? "NE" : 
+	  ticker == "BRLUSD" ? "BR" : 
+	  ticker == "USOIL" ? "CL" :
+	  ticker == "CL1!" ? "CL" :
+	  ticker == "US30" ? "US" : 
+	  ticker == "ZB1!" ? "US" : 
+	  ticker == "RB1!" ? "RB" : 
+	  ticker == "GC1!" ? "GC" : 
+	  ticker == "XAUUSD" ? "GC" : 
+	  ticker == "SOYBNUSD" ? "S" : 
+	  ticker == "S1!" ? "S" : 
+	  ticker == "ES1!" ? "ES" : 
+	  ticker == "SPX" ? "ES" :
+	  ""
+root = force_root == "" ? fxroot == "" ? syminfo.root : fxroot : force_root
+codeCms = root + (is_includeoptions ? "_FO_L_ALL" : "_F_L_ALL")
+codels  = root + (is_includeoptions ? "_FO" : "_F") + "_L_ALL"
+
+is_inversed = 
+	  ticker == "USDCAD" ? true : 
+	  ticker == "USDCAD" ? true : 
+	  ticker == "USDCHF" ? true : 
+	  ticker == "USDCZK" ? true : 
+	  ticker == "USDHUF" ? true : 
+	  ticker == "USDILS" ? true : 
+	  ticker == "USDJPY" ? true : 
+	  ticker == "USDMXN" ? true : 
+	  ticker == "USDNOK" ? true : 
+	  ticker == "USDPLN" ? true : 
+	  ticker == "USDRUB" ? true : 
+	  ticker == "USDSEK" ? true : 
+	  ticker == "USDZAR" ? true : 
+	  false
+
+long_total_cms = security("QUANDL:CFTC/"+codeCms+"|4", "D", close)
+short_total_cms = security("QUANDL:CFTC/"+codeCms+"|5", "D", close)
+
+long_LargeSpecs = security("QUANDL:CFTC/"+codels+"|1", "D", close) 
+short_LargeSpecs = security("QUANDL:CFTC/"+codels+"|2", "D", close) 
+
+
+
+long_cms = is_inversed ? short_total_cms : long_total_cms
+short_cms = is_inversed ? long_total_cms : short_total_cms
+longls = is_inversed ? short_LargeSpecs : long_LargeSpecs
+shortls = is_inversed ? long_LargeSpecs : short_LargeSpecs
+
+//spread = security("QUANDL:CFTC/"+codels+"|3", "D", close) 
+
+
+
+plot(long_cms, color = blue, title="Long Comms",linewidth=2)
+plot(short_cms, color = orange, title="Short Comms",linewidth=2)
+plot(long_cms-short_cms, color = red, title="Net Comms", style=line,linewidth=2)
+hline(0, color=orange, linestyle=dotted,linewidth=2)
+
+plot(longls, color = blue, title="Long Large Specs")
+plot(shortls, color = orange, title="Short Large Specs")
+plot(longls-shortls, color = green, title="Net Large Specs", style=line)
+//plot(spread, color = purple, title="Spread", style=area)
+
+
+

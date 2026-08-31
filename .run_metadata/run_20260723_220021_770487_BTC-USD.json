@@ -1,0 +1,38 @@
+{
+  "run_id": "20260723_220021_770487",
+  "start_time": "2026-07-23T22:00:21.135199",
+  "random_seed": 42,
+  "data_hashes": {
+    "BTC-USD_weekly": {
+      "hash": "ecf476bed478fc71",
+      "rows": 521,
+      "start": "2016-08-01 00:00:00",
+      "end": "2026-07-20 00:00:00"
+    }
+  },
+  "model_versions": {
+    "python": "3.12.13",
+    "numpy": "2.4.6",
+    "pandas": "3.0.3",
+    "hgb": "sklearn",
+    "xgboost": "3.3.0",
+    "sklearn": "1.9.0"
+  },
+  "backtest_results": {},
+  "symbol": "BTC-USD",
+  "forecast_weeks": 8,
+  "backtest_mapes": {
+    "lgb": 0.1536872277133919,
+    "cb": 0.21462282658910584,
+    "xgb": 0.16294613910924186,
+    "arima": 0.13190227491175144
+  },
+  "model_weights": {
+    "lgb": 0.22401514635323738,
+    "cb": 0.17741575820681302,
+    "xgb": 0.1923676022439198,
+    "arima": 0.40620149319602983
+  },
+  "end_time": "2026-07-23T22:04:21.713832",
+  "duration_seconds": 240.578633
+}

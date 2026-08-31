@@ -1,0 +1,537 @@
+//@version=4 
+study( "[XeL]:harrellDavis.weighted.quantileEstimatorANDoutlierAbsDeviation", shorttitle="[XeL]:vwHDqp_QAD", resolution="", overlay=true, precision=4 ) 
+
+
+///////////////////////////////////////////////////////////////////////////////////////
+/////////////////////                                             /////////////////////
+/////////////////////              QUANTILE  ESTIMATORS           /////////////////////
+/////////////////////  Weighted Harrell-Davis Quantile Estimator  /////////////////////
+/////////////////////        with Absolute Deviation Fences       /////////////////////
+/////////////////////                                             /////////////////////
+///////////////////////////////////////////////////////////////////////////////////////{
+//  Purpose:
+//
+//    Weighted Quantiles or <<Percentile Ranking>> are quite difficult to find on
+//     must systems, also it's non-weighted approach are raraley used to estimate
+//     the location parameter of price distribution WICH IS NOT NORMAL, all this
+//     in favour of it's non-robust counterpart, the Arithmetic rolling Mean or
+//     <<Moving Average>> and it's weighted variants like the WMA, VWAP, etc.
+//
+//       Also, a big drawback from this is that must statistics derived from 
+//     Normal-Distribution parameter location (the Mean) deffinitley will not fit 
+//     for an efficient, nor robust estimation for price distributions, so their
+//     moments like the standard deviation, kurtosis, skewness, etc. will not
+//     be the better tools to build derived algorithms or technical indicators
+//     among price/volume.
+//
+//       In an effort searching better statistical tools for price distributions,
+//    I found the excelent work of Andrey Akinshin that took me to port some of 
+//    their Math research contributions for the compute benchmarking field, 
+//    and bring it here at the TradingView ecosystem to take a shot at the
+//    price distribution crazy fields.  For a better detail of what the weighted
+//    Harrell-Davis Quantile Estimator can do, who better than drink directly
+//    from the source:
+//
+//      + Weighted Quantile Estimators:
+//          https://aakinshin.net/posts/weighted-quantiles/
+//
+//      + DoubleMAD outlier detector based on the Harrell-Davis quantile estimator:
+//          https://aakinshin.net/posts/harrell-davis-double-mad-outlier-detector/
+//
+//      + Unbiased median absolute deviation based on the Harrell-Davis quantile estimator:
+//          https://aakinshin.net/posts/unbiased-mad-hd/
+//
+//      + Quantile confidence intervals for weighted samples:
+//          https://aakinshin.net/posts/weighted-quantiles-ci/
+//
+//    This is a DRAFT PROPOSAL of Functions, Methods and Procedures to be 
+//     used, incorporated forked or modified as part of a Math Functions Library,
+//     as for this implementation it could belong to a possible more robust
+//     organization tree of the form:
+//
+//     XeL_Arjona//Library/Math/Statistics/QuantileEstimators
+//
+//  Last revision date:
+//
+//    29 June 2021
+//
+//  Licensing:
+//
+//    This work is licensed under a Attribution-NonCommercial-ShareAlike 4.0 International
+//    Copyright (c) 2021 (CC BY-NC-SA 4.0)
+//     - https://creativecommons.org/licenses/by-nc-sa/4.0/
+//
+//  Copyright's & Mentions:
+//
+//    + Gamma Functions & Beta Probability Density Functions C# implementations by the Math.NET Numerics,
+//       part of the Math.NET Project at
+//       http://github.com/mathnet/mathnet-numerics : /src/Numerics/SpecialFunctions/Gamma.cs
+//                                                  : /src/Numerics/SpecialFunctions/Beta.cs
+//
+//    + The Regularized Incomplete (Left) Beta Function C# implementation
+//       by the SAMTools, htslib project at https://github.com/samtools/htslib/blob/master/kfunc.c
+//
+//    + The Weighted Harrell-Davis Quantile estimator; C# & R implementations
+//       by Andrey Akinshin at 
+//       https://github.com/AndreyAkinshin/perfolizer/blob/master/src/Perfolizer :
+//               /Perfolizer/Mathematics/QuantileEstimators/HarrellDavisQuantileEstimator.cs
+//
+//    + External PineScript code, methods, support & consultancy by @PineCoders staff with special mention for:
+//       - "ma sorter ('sort by array' example)- JD" by @Duyck at 
+//          https://www.tradingview.com/script/Mzc4dmq7-ma-sorter-sort-by-array-example-JD/
+//
+//    + Porting, mods, compilation and debugging for this script by @XeL_Arjona
+//       for the TradingView's @PineCoders community.
+//}
+
+//--- START OF STUDY ---: {
+
+// -- Includes & Dependencies -- :{
+
+// Auxiliary Global Constants: {    The following block of variables brings a set of useful constantants currently not available
+//                                   nativiley on PineScript, they try to facilitate global definitions for Precision handling as well to
+//                                   bring auxiliary mathematical support for constant recursion.
+//                                  DISCLAIMER: This values try to satisfy as close as possible standarization specifications like the
+//                                   IEEE-754, BUT THEY ARE NOT GUARANTEED OR IN ANY WAY RELATED TO TradingView's OR PineScript OFFICIAL
+//                                   SUPPORT, IN DIRECT OR INDIRECT WAY.
+
+// Precision.Constants: {
+// Epsilon's (EPS) : { Represents the smallest positive Double value that is greater than zero.
+var float   doublePrecision_64bitPositiveEpsilon  =   2.220446049250313e-16    // IEEE 754 64-bit as 2^-52
+//var float doublePrecision_64bitNegativeEpsilon  =   1.1102230246251565e-16   // IEEE 754 64-bit as 2^-53.
+var float   doublePrecision_tinyEpsilon           =   5e-324                   // Pine v4 math = 2^-1074 as 2^-1075 returns zero. }
+
+// MaxValue's : { Represents the largest possible value of a number.
+//var float doublePrecision_MaxValue              =   1.7976931348623157e+308  // Largest possible value of a double before isInfinity.
+//var int   intPrecision_MaxValue                 =   9223372036854776000      // A greater integer exponent from round( 2^1024 ) output this number.
+//var float doublePrecision_powOf2MaxValue        =   8.98846567431158e+307    // Max base 2 possible exponent ^1022 before isInfinity }
+
+// MinValue's : { Represents the smallest possible value of a number.
+//var float doublePrecision_MinValue              =   -1.7976931348623157E+308 // Smallest possible value of a double.
+//var int   intPrecision_MinValue                 =   -9223372036854776000     // Greater integer exponent than neg.round( 2^1024 ) output this number. }
+
+// GNU's libc Infinity definition from examples : { IEEE 754 floating point numbers can represent positive or negative infinity.
+// These values arise from calculations whose result is undefined or cannot be represented accurately.
+// You can also deliberately set a floating-point variable to any of them, which is sometimes useful.
+var float   doublePrecision_NotANumber            =   na
+//var float   doublePrecision_isPositiveInfinity    =   1. / nz( 0. )
+//var float   doublePrecision_isNegativeInfinity    =   log( nz( 0. ) )
+//var bool    doublePrecision_isInfinity            =   doublePrecision_isPositiveInfinity or doublePrecision_isNegativeInfinity //}
+
+// Loop long definitions:
+//var int     loop_Nice                             =   126
+//var int     loop_Avg                              =   222
+var int     loop_Max                              =   369
+
+// Auxiliary Math.CONSTANTS:
+// The log[e](pi) number:
+var float               math_LnPi = 1.1447298858494001741434273513530587116472948129153
+
+// The log(2 * sqrt(e / pi)) number:
+var float math_LogTwoSqrtEOverPi = 0.6207822376352452223455184457816472122518527279025978
+
+// The number 2 * sqrt(e / pi) number:
+var float    math_TwoSqrtEOverPi = 1.8603827342052657173362492472666631120594218414085755
+
+// The order of the Log Gamma aproximation:
+var int                    GammaN = 10
+
+// Auxiliary variable when evaluating the Log Gamma function:
+var float                  GammaR = 10.900511
+
+// Series of Polynomial coefficients for the Gamma approximation:
+var float[]        series_GammaDk = array.from( 2.48574089138753565546e-5,1.05142378581721974210,-3.45687097222016235469,4.51227709466894823700,-2.98285225323576655721,1.05639711577126713077,-1.95428773191645869583e-1,1.70970543404441224307e-2,-5.71926117404305781283e-4,4.63399473359905636708e-6,-2.71994908488607703910e-9 )
+        
+// Aliases for Global Constants & Definitions: {
+NaN         =   doublePrecision_NotANumber
+tinyEPS     =   doublePrecision_tinyEpsilon
+ieeeEPS     =   doublePrecision_64bitPositiveEpsilon
+//isPosInf    =   doublePrecision_isPositiveInfinity
+//isNegInf    =   doublePrecision_isNegativeInfinity
+//isInf       =   doublePrecision_isInfinity
+LongLOOP    =   loop_Max                                    //}
+// EndOf:Precision.Constants }
+
+// The Logarithm of the Gamma Function: {
+function_lnGamma( input ) =>
+    // <param> input : Any float input as argument of the Gamma Function.
+    // <returns>     : The logarithm of the Gamma Function.
+    //
+    // <copyright>   : Ported from the Math.NET Numerics, part of the Math.NET Project
+    //                  http://numerics.mathdotnet.com
+    //                  http://github.com/mathnet/mathnet-numerics : /src/Numerics/SpecialFunctions/Gamma.cs
+    //                  Copyright (c) 2009-2010 Math.NET with MIT/X11 License.
+    //
+    //                 PineScript port by @Xel_Arjona for @PineCoders
+    //                      2021 CC BY-NC-SA 4.0.
+    //
+    // <description> : This implementation of the computation of the gamma and logarithm of the gamma function follows the derivation in
+    //                  "An Analysis Of The Lanczos Gamma Approximation", Glendon Ralph Pugh, 2004.
+    //                  We use the implementation listed on p. 116 which achieves an accuracy of 16 floating point digits. Although 16 digit accuracy
+    //                  should be sufficient for double values, improving accuracy is possible (see p. 126 in Pugh).
+    //                  Our unit tests suggest that the accuracy of the Gamma function is correct up to 14 floating point digits.
+    float z = input
+    
+    if z < 0.5
+    
+        float s = array.get( series_GammaDk, 0 )
+        for int i = 1 to GammaN
+            s += array.get( series_GammaDk, i ) / ( i - z )
+
+        return_lnGamma = math_LnPi - log( sin( math.pi * z ) ) - log( s ) - math_LogTwoSqrtEOverPi - ( ( 0.5 - z ) * log( ( 0.5 - z + GammaR ) / math.e ) )
+        
+    else
+        float s = array.get( series_GammaDk, 0 )
+        for int i = 1 to GammaN
+            s += array.get( series_GammaDk, i ) / ( z + i - 1.0 )
+            
+        return_lnGamma = log( s ) + math_LogTwoSqrtEOverPi + ( ( z - 0.5 ) * log( ( z - 0.5 + GammaR ) / math.e ) )
+
+// EndOf: function_lnGamma() }
+
+// The Gamma Function: {
+function_Gamma( input ) =>
+    // <param> input : Any float input as argument of the Gamma Function.
+    // <returns>     : The Gamma Function.
+    //
+    // <copyright>   : Ported from the Math.NET Numerics, part of the Math.NET Project
+    //                  http://numerics.mathdotnet.com
+    //                  http://github.com/mathnet/mathnet-numerics : /src/Numerics/SpecialFunctions/Gamma.cs
+    //                  Copyright (c) 2009-2010 Math.NET with MIT/X11 License.
+    //
+    //                 PineScript port by @Xel_Arjona for @PineCoders
+    //                      2021 CC BY-NC-SA 4.0.
+    //
+    // <description> : This implementation of the computation of the gamma and logarithm of the gamma function follows the derivation in
+    //                  "An Analysis Of The Lanczos Gamma Approximation", Glendon Ralph Pugh, 2004.
+    //                  We use the implementation listed on p. 116 which achieves an accuracy of 16 floating point digits. Although 16 digit accuracy
+    //                  should be sufficient for double values, improving accuracy is possible (see p. 126 in Pugh).
+    //                  Our unit tests suggest that the accuracy of the Gamma function is correct up to 14 floating point digits.
+    float z = input
+
+    if z < 0.5
+
+        float s = array.get( series_GammaDk, 0 )
+        for int i = 1 to GammaN
+            s += array.get( series_GammaDk, i ) / ( i - z )
+            
+        return_Gamma = math.pi / ( sin( math.pi * z ) ) * s * math_TwoSqrtEOverPi * pow( ( 0.5 - z + GammaR ) / math.e, 0.5 - z )
+        
+    else
+        float s = array.get( series_GammaDk, 0 )
+        for int i = 1 to GammaN
+            s += array.get( series_GammaDk, i ) / ( z + i - 1.0 )
+            
+        return_Gamma = s * math_TwoSqrtEOverPi * pow( ( z - 0.5 + GammaR ) / math.e, z - 0.5 )
+
+// EndOf: function_Gamma() }
+
+// The Regularized Incomplete (Left) Beta Continued Fraction Procedure: {
+procedure_regIncBetaCF( alpha, beta, input ) =>
+    // <needs>          : function_lnGamma()
+    //
+    // <param> alpha    : A positive float number as the first Beta shape parameter.
+    // <param> beta     : A positive float number as the second Beta shape parameter.
+    // <param> integral : The upper limit of the integral parameter.
+    // <returns>        : Returns a Continued Fraction method for the Regularized Lower Incomplete Beta function caller.
+    //
+    // <copyright>      : Ported from the SAMTools, htslib project:
+    //                      https://github.com/samtools/htslib/blob/develop/kfunc.c
+    //                      Copyright (C) 2010, 2013-2014, 2020 Genome Research Ltd.
+    //                      Copyright (C) 2011 Attractive Chaos <attractor@live.co.uk> with MIT/X11 License.
+    //
+    //                    PineScript port by @Xel_Arjona for @PineCoders
+    //                      2021 CC BY-NC-SA 4.0.
+    //
+    // <description>    : I_x(a,b) = 1/Beta(a,b) * int(t^(a-1)*(1-t)^(b-1),t=0..x) for real a &gt; 0, b &gt; 0, 1 &gt;= x &gt;= 0.
+    //                      Regularized incomplete beta function. The method is taken from
+    //                      Numerical Recipe in C, 2nd edition, section 6.4.
+    //                      betai(a,b,x) * gamma(a) * gamma(b) / gamma(a+b):
+    //
+
+    var float GAMMA_EPS = ieeeEPS,    var float TINY = tinyEPS
+    float x = input,        float a = alpha,             float b = beta
+    float lnGamma_a     =   function_lnGamma( a )
+    float lnGamma_b     =   function_lnGamma( b )
+    float lnGamma_ab    =   function_lnGamma( a + b )
+
+    if a < 0.0 or b < 0.0
+        return_regIncBeta = NaN
+
+    if x < 0.0 or x > 1.0
+        return_regIncBeta = NaN
+    
+    float bt = ( x == 0.0 or x == 1.0 ) ? 0.0 : exp( lnGamma_ab - lnGamma_a - lnGamma_b + ( a * log( x ) ) + ( b * log( 1.0 - x ) ) )
+
+	float f = 1.,    float C = f,      float D = 0.
+	// Modified Lentz's algorithm for computing continued fraction
+	for j = 1 to LongLOOP
+		float aa = NaN,     float d = NaN
+		int m = j / 2
+		if j == 0
+		    aa := 1.0
+        else if j % 2 == 0
+            aa := m * ( b - m ) * x / ( ( a + 2.0 * m - 1.0 ) * ( a + 2.0 * m ) )
+        else
+		    aa := - ( a + m ) * ( a + b + m ) * x / ( ( a + 2.0 * m ) * ( a + 2.0 * m + 1.0 ) )
+		
+		D := 1.0 + aa * D
+		if D < TINY
+		    D := TINY
+		    
+		C := 1.0 + aa / C
+		if C < TINY
+		    C := TINY
+		    
+		D := 1.0 / D
+		d := C * D
+		f *= d
+		
+		if abs( d - 1.0 ) < GAMMA_EPS
+		    break
+    
+	return_regIncBeta = bt / a / f
+//}
+
+// The Regularized Incomplete (Left) Beta Function caller: {
+function_regIncBeta( alpha, beta, input ) =>
+    // <needs>          : procedure_regIncBetaCF()
+    //
+    // <param> alpha    : A positive float number as the first Beta shape parameter.
+    // <param> beta     : A positive float number as the second Beta shape parameter.
+    // <param> integral : The upper limit of the integral parameter.
+    // <returns>        : Returns the Regularized Lower Incomplete Beta function.
+    //
+    // <copyright>      : Ported from the SAMTools, htslib project:
+    //                      https://github.com/samtools/htslib/blob/develop/kfunc.c
+    //                      Copyright (C) 2010, 2013-2014, 2020 Genome Research Ltd.
+    //                      Copyright (C) 2011 Attractive Chaos <attractor@live.co.uk> with MIT/X11 License.
+    //
+    //                    PineScript port by @Xel_Arjona for @PineCoders
+    //                      2021 CC BY-NC-SA 4.0.
+    //
+    // <description>    : I_x(a,b) = 1/Beta(a,b) * int(t^(a-1)*(1-t)^(b-1),t=0..x) for real a &gt; 0, b &gt; 0, 1 &gt;= x &gt;= 0.
+    //                      Regularized incomplete beta function. The method is taken from
+    //                      Numerical Recipe in C, 2nd edition, section 6.4.
+    //                      betai(a,b,x) * gamma(a) * gamma(b) / gamma(a+b):
+    //
+    
+    float x = input,        float a = alpha,        float b = beta
+
+	return_regIncBeta = x < ( a + 1.0 ) / ( a + b + 2.0 ) ? procedure_regIncBetaCF( a, b, x ) : 1.0 - procedure_regIncBetaCF( b, a, 1.0 - x )
+// EndOf: regIncBeta() }
+
+//--- END OF DEPENDENCY AND INCLUDE PROCEDURES ---}
+
+// Set a (virtual) 2-Dimentional sorted array : {
+procedure_arraySet2dSort( toSort, toOrderBySort, sampleSize, ascending ) =>
+    // <param> toSort        : Any [float] series that meet >= <param=sampleSize>.
+    // <param> toOrderBySort : Any [float] series that meet >= <param=toSort>.
+    // <param> sampleSize    : Positive [int] number >= 2 to set array's cluster to sort and order.
+    // <param> ascending     : If [bool] is true, sorting is ascending, otherwise descending. 
+    // <returns>             : A sorted array from <param=toSort> values of <param=sampleSize> lenght.
+    //                         An ordered array of <param=toOrderBySort> from the sorted indexing from <param=toSort> with same <param=sampleSize>
+    //
+    // <copyright>           : Original implementation from "ma sorter ('sort by array' example)- JD" by @Duyck at 
+    //                          https://www.tradingview.com/script/Mzc4dmq7-ma-sorter-sort-by-array-example-JD/
+    //
+    //                         This implementation Mod by @Xel_Arjona for @PineCoders
+    //                          2021 CC BY-NC-SA 4.0.
+    
+    int N = sampleSize
+    unsorted  = array.new_float( N, 0 )
+    unordered = array.new_float( N, 0 )
+    ordered   = array.new_float( N, 0 )
+    
+    for i = 0 to ( N - 1 )  // Append values to arrays {
+        array.set(  unsorted, i, nz(        toSort[ i ] ) )
+        array.set( unordered, i, nz( toOrderBySort[ i ] ) ) //}
+        
+    sorted = array.copy( unsorted )
+    array.sort( sorted, ascending ? order.ascending : order.descending )
+    
+    for j = 0 to ( N - 1 )  // Indexing method for a virtualized 2-dimentional array by @Duyck {
+        array.set( ordered, j, nz( array.get( unordered, max( 0, array.indexof( unsorted, array.get( sorted, j ) ) ) ) ) )  //}
+    
+    [ sorted, ordered ]
+// EndOf: procedure_arraySet2dSort() }
+
+// The Weighted Harrell-Davis Quantile Estimator : {
+function_wHDquantile( sampleValues, sampleWeights, sampleSize, probability, calcSecondMoment ) =>
+    // <needs>          : procedure_arraySet2dSort
+    //                    function_regIncBeta()
+    //
+    // <param> sampleValues  : Original sample assuming that it’s always contain sorted real [float] numbers.
+    // <param> sampleWeights : A vector of weights ordered real [float] numbers that has the same length as <param=sampleValues>.
+    // <param> sampleSize    : The [int] number of <bar_index> elements to build all samples.
+    // <param> probability   : Estimation of the p-th % quantile based on <param=sampleValues> within .0 < probability < 1. range.
+    // <returns>             : The qth-Quantile nearest number from a partition given by <param=probability> estimation that
+    //                          satisfies the k-th element of a distribution of <param=sampleValues> weighted within
+    //                          <param=sampleWeighted> input.
+    //
+    // <copyright>      : Original Estimator implementation by Harrell, F.E. and Davis, C.E., 1982.
+    //                      - A new distribution-free quantile estimator. Biometrika, 69(3), pp.635-640.
+    //                    Weighted Sample implementation by Andrey Akinshin, CC BY-NC-SA 4.0.
+    //                      - https://aakinshin.net/posts/weighted-quantiles/
+    //                    PineScript implementation by @Xel_Arjona for @PineCoders
+    //                      - 2021 CC BY-NC-SA 4.0.
+    //
+    // <description>    : From Wikipedia: --In statistics and probability, quantiles are cut points dividing the range of a 
+    //                      probability distribution into continuous intervals with equal probabilities, or dividing the
+    //                      observations in a sample in the same way.--
+    //                        Weighted quantiles are rareley implemented but the author of the original implementation from this
+    //                      PineScript port argues that his "trimmed" modification is more efficient that tradditional 
+    //                      linear-interpolation methods.
+    //
+    // <references>     : - https://aakinshin.net/posts/weighted-quantiles/
+    //                    - Harrell, F.E. and Davis, C.E., 1982. A new distribution-free quantile estimator. Biometrika, 69(3), pp.635-640.
+    //                        https://pdfs.semanticscholar.org/1a48/9bb74293753023c5bb6bff8e41e8fe68060f.pdf
+    //
+
+    // Sample process: Sort values and order indexing of weights for the gieven size:
+    [ sortedVals_a, orderedWeights_a ] = procedure_arraySet2dSort( sampleValues, sampleWeights, sampleSize, true ) //
+    
+    // Cumpute statistical moments from the [Beta CumDistFunction] for sample of ordered weights within sorted values:
+    float P = probability,                          int N = array.size( orderedWeights_a )
+    bool csm = calcSecondMoment
+    
+    totalWeight = array.sum( orderedWeights_a ),    maxWeight       = array.max( orderedWeights_a )
+    wN          = totalWeight / maxWeight                           // Weights.Counter
+    
+    float a = ( wN + 1 ) * P,   float b = ( wN + 1 ) * ( 1 - P )    // The shape of α and β for the betaCDF()
+    
+    float c1 = 0,               float c2 = csm ? 0 : NaN
+    float betaCdfLeft = NaN,    float betaCdfRight = 0    
+    float currentProbability = 0
+    float [] cdfValue_a = array.new_float( N )
+    float [] W_a        = array.new_float( N )
+    
+    for j = 0 to ( N - 1 )
+        // Build Weight Factor array with the Beta Cummulative Distribution Function:
+        betaCdfLeft         :=  betaCdfRight
+        currentProbability  +=  array.get( orderedWeights_a, j ) / totalWeight
+        array.set( cdfValue_a, j, function_regIncBeta( a, b, currentProbability ) )
+        betaCdfRight        :=  array.get( cdfValue_a, j )
+        array.set( W_a, j, betaCdfRight - betaCdfLeft )
+        // Process quantile estimator moments as sum of weighted order statistics:
+        c1 += array.get( W_a, j ) * array.get( sortedVals_a, j )
+        c2 += csm ? array.get( W_a, j ) * pow( array.get( sortedVals_a, j ), 2 ) : NaN
+ 
+    return_c1 = c1,     return_c2 = c2
+    
+    [ return_c1, return_c2 ]
+// EndOf: function_wHDquantile() }
+
+// Quantile Aboluste Deviation: {
+function_quantileAbsDev( sampleValues, sampleQuantile, sampleSize, deviations, doubleQad ) =>
+    // <needs>                : function_wHDquantile()
+    //
+    // <param> sampleValues   : Any real [float] number from input series.
+    // <param> sampleQuantile : Any returned quantile estimate from function_wHDquantile() related to sampleValues.
+    // <param> sampleSize     : The [int] number of <bar_index> elements to build all samples.
+    // <param> deviations     : Any real [float] number that multiply k-th., times the QAD calculation at up-down fences.
+    // <returns>              : Both the Upper and Lower fences of a calculated Double Quantile Absolute Deviation
+    //                          from within a given <param=sampleQuantile> in multiples of k-th <param=deviations>.
+    //
+    // <copyright>      : Original Estimator implementation by Harrell, F.E. and Davis, C.E., 1982.
+    //                      - A new distribution-free quantile estimator. Biometrika, 69(3), pp.635-640.
+    //                    DoubleMAD outlier detector based on the Harrell-Davis quantile estimator implementation by Andrey Akinshin, CC BY-NC-SA 4.0.
+    //                      - https://aakinshin.net/posts/harrell-davis-double-mad-outlier-detector/
+    //                    Rosenmai, Peter. “Using the Median Absolute Deviation to Find Outliers.” Eureka Statistics. November 25, 2013. Accessed June 22, 2020.
+    //                      - https://eurekastatistics.com/using-the-median-absolute-deviation-to-find-outliers/
+    //                    PineScript implementation by @Xel_Arjona for @PineCoders
+    //                      - 2021 CC BY-NC-SA 4.0.
+    //
+    // <description>    : From Akinshin's blog: --Outlier detection is an important step in data processing. Unfortunately,
+    //                      if the distribution is not normal (e.g., right-skewed and heavy-tailed), it’s hard to choose a 
+    //                      robust outlier detection algorithm that will not be affected by tricky distribution properties. 
+    //                      During the last several years, I tried many different approaches, but I was not satisfied with
+    //                      their results. Finally, I found an algorithm to which I have (almost) no complaints.
+    //                      It’s based on the double median absolute deviation and the Harrell-Davis quantile estimator.--
+    //
+    // <references>     : - https://aakinshin.net/posts/harrell-davis-double-mad-outlier-detector/
+    //                    - Harrell, F.E. and Davis, C.E., 1982. A new distribution-free quantile estimator. Biometrika, 69(3), pp.635-640.
+    //                        https://pdfs.semanticscholar.org/1a48/9bb74293753023c5bb6bff8e41e8fe68060f.pdf
+    
+    int N   = sampleSize,     float k = deviations,   var float consistencyConstant = 1.482602218505602
+    bool dq = doubleQad
+    
+    // Array Initializations:
+    float[] UpDeviations_a  = array.new_float( N )
+    float[] LoDeviations_a  = array.new_float( N )
+    float[] deviations_a    = array.new_float( N )
+    
+    // Get the weighted Harrell-Davis quantile:
+    quantile = sampleQuantile
+    
+    float maxVals = max( high, sampleValues ),  float minVals = min( low, sampleValues )
+    float return_UpperFence = NaN,              float return_LowerFence = NaN
+
+    for i = 0 to ( N - 1 )
+        if ( dq == true )
+            if maxVals[ i ] >= quantile
+                array.set( UpDeviations_a, i, abs( maxVals[ i ] - quantile ) )
+            if minVals[ i ] <= quantile
+                array.set( LoDeviations_a, i, abs( minVals[ i ] - quantile ) )
+        else
+            array.set( deviations_a, i, abs( sampleValues[ i ] - quantile ) )
+    
+    if ( dq == true )       // Double Quantile Absolute Deviation:
+        [ Qad,   Qad2   ] = function_wHDquantile( array.get( UpDeviations_a, 0 ), 1, N, .50, false )
+        [ loQad, loQad2 ] = function_wHDquantile( array.get( LoDeviations_a, 0 ), 1, N, .50, false )
+        
+        return_UpperFence := quantile + k * ( Qad   * consistencyConstant )
+        return_LowerFence := quantile - k * ( loQad * consistencyConstant )
+    
+    else                    // Quantile Absolute Deviation:
+        [ Qad,   Qad2   ] = function_wHDquantile( array.get( deviations_a, 0 ), 1, N, .50, false )
+        
+        return_UpperFence := quantile + k * ( Qad * consistencyConstant )
+        return_LowerFence := quantile - k * ( Qad * consistencyConstant )
+    
+    [ return_LowerFence, return_UpperFence ]
+// EndOf: function_doubleMad() }
+
+// EndOf: -- Includes & Dependencies -- }
+
+//--- Study Parameters & Settings ---:{
+// [ QUANTILE ESTIMATION ] Group
+tg_vw   =   input( false,   title = "Override Volume Weighting:",       group = "[ QUANTILE ESTIMATION ]", tooltip = "Make sampleWeights an equal weighting array replacing volume[series] values with ones." )
+in_x    =   input( hl2,     title = "Sample Source:",                   group = "[ QUANTILE ESTIMATION ]",tooltip = "Input [series] for Quantile Estimation [sampleValues]" )
+in_N    =   input( 36,      title = "Sample Size:",                     group="[ QUANTILE ESTIMATION ]", tooltip="Rolling bars-back from within [bar_index] to compute Quantile & QAD's on selected TimeFrame." )
+in_prob =   input( 50.0,    title = "Probability [ 50 % is Median ]:",  minval=0.0000000000000001, maxval=99.9999999999999999, group="[ QUANTILE ESTIMATION ]",tooltip="Near 0.0 % is lower or minimum probability, near 100.0 % higher or maximum., 50.0% is the Estimated Median [Default parameter]." )
+// [ QUANTILE ABOLUTE DEVIATION FENCES ] Group
+tg_dqad =   input( false,   title = "Use DoubleQAD Fence outlier detection:",   group="[ QUANTILE ABOLUTE DEVIATION FENCES ]", tooltip="DoubleQAD took heavier compilation time as it uses additional quantile recursion, but gives a more realistic outlier detection for a non-parametric distribution like price series tend to have, as they'r not-normal." )
+in_k    =   input( 2.0,     title = "Absolute Deviation 'k' multiplier:",       minval=.01, maxval=4.0, group="[ QUANTILE ABOLUTE DEVIATION FENCES ]", tooltip="When not in DoubleQAD, this multiple tend to make a better estimate approximation fit of a Normal-Distribution sigma effect behaviour [ 1x~68%, 2x~95%, 3x~99.7% ]." )
+//}
+
+//--- Algorithm Definitions ---: {
+
+// Define Weighting [series]: If volume override, feed each iteration with ones as an equal weighting factor
+weight = tg_vw ? 1 : nz( volume, 100 )
+
+// Convert percentage round numbers for probabilities to decimal factor for function inputs:
+pcnt_to_fact = in_prob / 100
+
+// The Weighted Harrell-Davis Estimates Confidence Intervals using the Maritz-Jarrett method:
+[ hdM1, hdM2 ] = function_wHDquantile( in_x, weight, in_N, pcnt_to_fact, true )
+wHDqp       =   hdM1                                // Quantile Probability Estimation (First Moment).
+wHDse       =   sqrt( hdM2 - ( hdM1 * hdM1 ) )      // The Standard Error estimation.
+
+// Quantile Absolute Deviation fences bands:
+[ loBand, upBand ] = function_quantileAbsDev( in_x, wHDqp, in_N, in_k, tg_dqad )
+
+// EndOf: Algorithm Definitions }
+
+// Plots:{
+
+ub = plot( upBand,  title = "Upper hdQAD Fence",                            color=color.rgb( 0, 50, 255, 50 )  )
+Qp = plot(  wHDqp,  title = "Weighted Harrell-Davis Quantile Estimator",    color=color.rgb( 50, 150, 255, 0 ) )
+lb = plot( loBand,  title = "Lower hdQAD Fence",                            color=color.rgb( 255, 0, 0, 50 )   )
+
+fill( Qp, lb, color.rgb( 255,0, 0, 81 ) )
+fill( ub, Qp, color.rgb( 0, 50, 255, 81 ) )
+
+// EndOf: Plots }
+
+// --- END OF STUDY --- }

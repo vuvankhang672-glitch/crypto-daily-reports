@@ -1,0 +1,14 @@
+//@version=2
+//@author @altcoinrookie for twitter
+study(title="Altcointurk", overlay=true)
+
+n1=input(21)
+a=highest(high,n1)
+b=lowest(low,n1)
+c=(a+b)/2
+ACT=input(21)
+R=sma(c,ACT)
+plot(R, linewidth=2, color=green)
+cond=close>R
+scolor = cond ? blue : na 
+barcolor(color=scolor)

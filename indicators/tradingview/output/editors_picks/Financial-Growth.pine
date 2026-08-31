@@ -1,0 +1,208 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © morzor61
+
+//
+// ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+//@version=5
+indicator("Financial Growth",overlay=true, format= format.volume, scale = scale.left, precision =2)
+
+
+//
+// ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+
+// 1. PARAMETER 
+ticker  =   'ESD_FACTSET:'+syminfo.prefix+';'+syminfo.ticker+';EARNINGS'
+
+
+id01    =   'TOTAL_REVENUE', 
+id02    =   'NET_INCOME'
+id03    =   'EBITDA'
+id04    =   'EARNINGS_PER_SHARE_DILUTED'
+id05    =   'DPS_COMMON_STOCK_PRIM_ISSUE'
+id06    =   'FREE_CASH_FLOW'
+id07    =   'PRICE_EARNINGS_FORWARD'
+
+AUTO    =       size.auto 
+TINY    =       size.tiny 
+SMALL   =       size.small 
+NORMAL  =       size.normal 
+LARGE   =       size.large 
+HUGE    =       size.huge
+
+POS01 =    position.top_left 
+POS02 =    position.top_center     
+POS03 =    position.top_right     
+POS04 =    position.middle_left    
+POS05 =    position.middle_center 
+POS06 =    position.middle_right   
+POS07 =    position.bottom_left    
+POS08 =    position.bottom_center  
+POS09 =    position.bottom_right   
+
+//
+// ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+
+// 2. FUNCTION
+getpublisheddate()    => 
+   request.security(ticker, 'D',time,gaps=barmerge.gaps_on, ignore_invalid_symbol=true, lookahead=barmerge.lookahead_on)
+
+getFinFQ(_id, _per)=> 
+    request.financial(syminfo.tickerid, _id, _per, barmerge.gaps_on, ignore_invalid_symbol = true)
+
+f_array(arrayId, val)    => 
+    array.unshift(arrayId, val) // append vale to an array
+    array.pop(arrayId)
+//    array.push(arrayId, val) 
+//    array.shift(arrayId)
+
+//
+// ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+
+// 3. INPUT 
+group4  ='Input'
+
+finID   = input.string('Revenue', 'Item/Period/Quarter', options=[     'Revenue',      'Net Income',      'EBITDA',     'EPS',      'DVPS',      'Free Cash Flow', 'FW PE'     ],      inline=group4, group=group4)
+finx    = switch finID 
+    'Revenue' => id01
+    'Net Income' => id02
+    'EBITDA'    => id03
+    'EPS'       => id04
+    'DVPS'      => id05
+    'Free Cash Flow'    => id06
+    => id07
+
+per         =   input.string('FQ', '', options=['FQ', 'FY', 'TTM'],inline=group4, group=group4)
+datasize    =   input.int(4, '', minval = 4, inline=group4, group=group4) +5
+
+group1      =   'Table' 
+isTable     =   input.bool(true,    'Show Table', inline='01', group=group1)
+txtSize     =   input.string(NORMAL,    'Text Size/Postion',        options=[AUTO, TINY, SMALL, NORMAL, LARGE, HUGE], inline='02', group=group1)
+tPos        =   input.string(POS09,     '',        options=[POS01,POS02,POS03,POS04,POS05,POS06,POS07,POS08,POS09], inline='02', group=group1)
+
+tbTxtColor  =   input.color(color.black, 'Text/BG/Head/Body', inline=group1,group=group1)
+tbBgColor   =   input.color(color.new(color.white, 25), '', inline=group1,group=group1)
+tbHeadColor =   input.color(color.new(color.gray, 25), '', inline=group1,group=group1)
+tbBodyColor =   input.color(color.new(color.white, 25), '', inline=group1,group=group1)
+
+group3      =   'Plot'
+isPlotting  =   input.bool(false,   'Plot Data',group=group3)
+plotColor   =   input.color(color.new(color.red, 0), 'Line', inline=group3,group=group3)
+
+group2  =   'Label'
+isLabel     =   input.bool(true,    'Show Label',group=group2)
+lbTxtColor  =   input.color(color.new(color.black, 0), 'Text/BG', inline=group2,group=group2)
+lbBgColor   =   input.color(color.new(color.green, 25), '', inline=group2,group=group2)
+
+//
+// ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+
+// 4. Calculation
+finData = getFinFQ(finx, per)
+
+rev = 
+     request.financial(         syminfo.tickerid,          'TOTAL_REVENUE',          per,          barmerge.gaps_on, ignore_invalid_symbol=true)
+var date = array.new_int(datasize)  // Date
+var arrayFinData  = array.new_float(datasize)  // EPS
+
+if rev
+    f_array(date,     time)
+    f_array(arrayFinData, finData)
+
+ft(_table, _column, _row, _value) => 
+    table.cell(     table_id       =   _table,      column         =   _column,      row            =   _row,      text           =   _value,     bgcolor        =   tbHeadColor,     text_color     =   tbTxtColor,     text_size      =   txtSize)
+ftdate(_table, _column, _row, _value) => 
+    table.cell(     table_id       =   _table,      column         =   _column,      row            =   _row,      text           =   _value,     bgcolor        =   tbBodyColor,     text_color     =   tbTxtColor,     text_size      =   txtSize)
+
+fcell(_table, _column, _row, _value, _i) =>  
+    divider     =   0
+    divider     := finID == 'EPS' or finID == 'DVPS' or finID == 'FW PE' ? 1 : 1000000
+    suffix      =  finID == 'EPS' or finID == 'DVPS' or finID == 'FW PE' ? '' :' M'
+    strFormat   =  finID == 'EPS' or finID == 'DVPS' or finID == 'FW PE' ? '#,##0.000' : '#,##0' 
+    val = 0.0
+    val    :=   array.get(_value, _i)/ divider
+    table.cell(            table_id       =   _table,             column         =   _column,          row            =   _row,          text           =   str.tostring(val, strFormat) +suffix,         text_color     =   tbTxtColor,         text_size      =   txtSize)
+
+fCagrmax(_val, _i, _imax)=> 
+    _valFinal = 0.0
+    _valFinal := array.get(_val, _i)
+    _valBegin = 0.0
+    _valBegin := array.get(_val, _imax)
+    cal1    = 0.0
+    cal1 :=  (math.pow((_valFinal/_valBegin), 1/_imax)-1)*100     
+
+fyoy(_table, _column, _row, _value, _i, _cmpr) =>  
+// @param 
+// _cmpr  index to compare, No 0 to _cmpr 
+    val1 = 0.0
+    val1    :=   array.get(_value, _i)   
+    val2 = 0.0
+    val2    :=   array.get(_value, _i+_cmpr)   
+    dif = 0.0 
+    dif := ((val1-val2)/val2)*100
+    sym = dif >= 0 ? ' 🟢 ' : ' 🔴 '
+    table.cell(   
+         table_id       =   _table,    
+         column         =   _column, 
+         row            =   _row, 
+         text           =   str.tostring(dif, '#,##0.0')+sym,
+         text_halign    =   text.align_right, 
+         text_color     =   tbTxtColor,
+         text_size      =   txtSize,
+         bgcolor        =   color.new(dif >=0 ? color.green : color.red, 75))
+
+//
+// ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+
+// 5. TABLE 
+var table t = table.new(position   =   tPos,      
+     columns    =  6,      rows       =   datasize,    
+     bgcolor = tbBgColor,
+     frame_color    = color.black,      frame_width    = 2,      
+     border_color   = color.black,      border_width   = 1 )
+
+
+if barstate.islast and isTable
+    ft(t,0,0,'Quarter Ended')
+    ft(t,1,0,finID)
+    ft(t,2,0, 
+         per =='FY'  ? 'YoY' : per == 'TTM' ? 'TTM' : 'QoQ')
+    if per == 'FQ' 
+        ft(t,3,0,'YoY')
+    if per =='FY' or per =='TTM' 
+        ft(t,4,0,'CAGR') 
+        // ft(t,5,0,'5Y Growth') 
+for i = 0 to datasize-5
+    if barstate.islast and isTable
+
+        ftdate(t, 0, i+1, str.format('{0, date, yyyy-MMM-dd}', array.get(date, i))     )
+        fcell(t, 1, i+1,    arrayFinData, i)
+        fyoy(t, 2, i+1,     arrayFinData, i, 1)
+        if per == 'FQ' 
+            fyoy(t, 3, i+1, arrayFinData, i, 4)
+        if per =='FY' or per =='TTM' 
+            table.cell(t, 4, i+1, text= str.tostring(fCagrmax(arrayFinData, i, datasize-5), '#,##0.0'    ), text_size      =   txtSize, 
+                     text_color     =   tbTxtColor)
+
+
+//
+// ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+
+// 6. Ploting
+
+plot(isPlotting ? finData : na , 'Plot', color=plotColor, style=plot.style_circles, linewidth =3, join=true)
+if isPlotting and rev
+    divider     =   0
+    divider     := finID == 'EPS' or finID == 'DVPS'? 1 : 1000000
+    suffix      =  finID == 'EPS' or finID == 'DVPS'? '' :' M'
+    strFormat   =  finID == 'EPS' or finID == 'DVPS'? '#,##0.000' : '#,##0' 
+    if isLabel
+        label.new(bar_index, finData+(finData*2/100), 
+             text = str.tostring(finData/divider, strFormat)+suffix, 
+             color=lbBgColor, 
+             textcolor  =   lbTxtColor,
+             style=label.style_label_down)
+
+//
+// ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+
+

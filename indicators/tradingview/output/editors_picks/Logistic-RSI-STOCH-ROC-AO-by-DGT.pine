@@ -1,0 +1,81 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © dgtrd
+
+//@version=4
+study("Logistic RSI, STOCH, ROC, AO, ... by DGT", shorttitle="LOGISTIC by DGT", resolution="")
+
+ti     = input("Logistic Dominance", "Select Indicator", options = ["Awesome Oscillator (AO)", "Logistic Dominance", "Rate of Change (ROC)", "Relative Strength Index (RSI)", "Stochastic (STOCH)"])
+source = input(close, "Source", input.source)
+d      = input(false, "Only Standart Deviation Line of Array's Elements")
+style  = input(false, "Enable Line Plotting Style")
+uC     = input(color.green, "Bullish Color", input.color)
+dC     = input(color.red  , "Bearish Color", input.color)
+
+// Functions ════════════════════════════════════════════════════════════════════════════════════ //
+
+f_logmap(_s, _r, _l) => _r * _s / highest(_l) * (1 - _s / highest(_l))
+
+f_map(_s, _r, _v) =>
+    mapeq = f_logmap(_s, _r, 13)
+    lmap = mapeq
+    for i = 0 to 30
+        array.push(_v,lmap)
+        lmap := _r * abs(mapeq[i]) * (1 - mapeq[i])
+    lmap
+
+// -Calculations ════════════════════════════════════════════════════════════════════════════════ //
+
+r = if ti == "Awesome Oscillator (AO)"
+    ema(source, 5) / ema(source, 34) - 1
+else if ti == "Logistic Dominance"
+    -f_logmap(-source, change(source, 5) / source[5], 5) - f_logmap(source, change(source, 5) / source[5], 5)
+else if ti == "Rate of Change (ROC)"
+    change(source, 9) / source[9]
+else if ti == "Relative Strength Index (RSI)"
+    rsi(source, 14) / 100 - .5
+else if ti == "Stochastic (STOCH)"
+    stoch(source, high, low, 14) / 100 - .5
+
+var v = array.new_float(0)
+
+val = f_map(source, r, v)
+s = style ? 2 : 3
+
+// -Plotting ════════════════════════════════════════════════════════════════════════════════════ //
+
+plot(d ? na : val            , "Last Iteration", val >= 0             ? uC : dC, 1, s)
+plot(d ? na : array.get(v,1 ), "2nd Iteration" , array.get(v,1 ) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,2 ), "3rd Iteration" , array.get(v,2 ) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,3 ), "4th Iteration" , array.get(v,3 ) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,4 ), "5th Iteration" , array.get(v,4 ) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,5 ), "6th Iteration" , array.get(v,5 ) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,6 ), "7th Iteration" , array.get(v,6 ) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,7 ), "8th Iteration" , array.get(v,7 ) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,8 ), "9th Iteration" , array.get(v,8 ) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,9 ), "10th Iteration", array.get(v,9 ) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,10), "11th Iteration", array.get(v,10) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,11), "12th Iteration", array.get(v,11) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,12), "13th Iteration", array.get(v,12) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,13), "14th Iteration", array.get(v,13) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,14), "15th Iteration", array.get(v,14) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,15), "16th Iteration", array.get(v,15) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,16), "17th Iteration", array.get(v,16) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,17), "18th Iteration", array.get(v,17) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,18), "19th Iteration", array.get(v,18) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,19), "20th Iteration", array.get(v,19) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,20), "21st Iteration", array.get(v,20) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,21), "22nd Iteration", array.get(v,21) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,22), "23rd Iteration", array.get(v,22) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,23), "24th Iteration", array.get(v,23) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,24), "25th Iteration", array.get(v,24) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,25), "26th Iteration", array.get(v,25) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,26), "27th Iteration", array.get(v,26) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,27), "28th Iteration", array.get(v,27) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,28), "29th Iteration", array.get(v,28) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,29), "30th Iteration", array.get(v,29) >= 0 ? uC : dC, 1, s)
+plot(d ? na : array.get(v,30), "31st Iteration", array.get(v,30) >= 0 ? uC : dC, 1, s)
+
+array.remove(v, 0)
+plot(sign(array.avg(v)) * array.stdev(v), "Standard Deviation of Array's Elements", array.avg(v) >= 0 ? #006400 : #910000, 2)
+
+array.clear(v)

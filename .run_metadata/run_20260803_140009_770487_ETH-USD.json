@@ -1,0 +1,45 @@
+{
+  "run_id": "20260803_140009_770487",
+  "start_time": "2026-08-03T14:00:09.548988",
+  "random_seed": 42,
+  "data_hashes": {
+    "BTC-USD_weekly": {
+      "hash": "946907f5c81a9964",
+      "rows": 521,
+      "start": "2016-08-15 00:00:00",
+      "end": "2026-08-03 00:00:00"
+    },
+    "ETH-USD_weekly": {
+      "hash": "dfeae599d2c6fc5d",
+      "rows": 457,
+      "start": "2017-11-06 00:00:00",
+      "end": "2026-08-03 00:00:00"
+    }
+  },
+  "model_versions": {
+    "python": "3.12.13",
+    "numpy": "2.4.6",
+    "pandas": "3.0.3",
+    "hgb": "sklearn",
+    "tensorflow": "2.21.0",
+    "xgboost": "3.3.0",
+    "sklearn": "1.9.0"
+  },
+  "backtest_results": {},
+  "symbol": "ETH-USD",
+  "forecast_weeks": 8,
+  "backtest_mapes": {
+    "lgb": 0.01674529,
+    "cb": 0.02088768,
+    "xgb": 0.01522081,
+    "arima": 0.031952419999999995
+  },
+  "model_weights": {
+    "lgb": 0.28539645870133074,
+    "cb": 0.2647653902175457,
+    "xgb": 0.2594137958796893,
+    "arima": 0.19042435520143436
+  },
+  "end_time": "2026-08-03T14:05:27.567360",
+  "duration_seconds": 318.018372
+}

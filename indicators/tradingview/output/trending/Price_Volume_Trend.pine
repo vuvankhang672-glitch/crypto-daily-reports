@@ -1,0 +1,21 @@
+//@version=3
+// Copyright (c) 2018-present, Alex Orekhov (everget)
+// Price Volume Trend script may be freely distributed under the MIT license.
+study(title="Price Volume Trend", shorttitle="PVT")
+
+showSignal = input(title="Show Signal ?", type=bool, defval=true)
+signalType = input(title="Signal Smoothing Type", defval="EMA", options=["EMA", "SMA"])
+signalLength = input(title="Signal Smoothing Length", type=integer, defval=21)
+highlightCrossovers = input(title="Highlight Crossovers ?", type=bool, defval=true)
+src = input(title="Source", type=source, defval=close)
+
+pvt = cum(change(src) / src[1] * volume)
+signal = signalType == "EMA" ? ema(pvt, signalLength) : sma(pvt, signalLength)
+
+pvtColor = pvt >= pvt[1] ? #0ebb23 : red
+
+plot(pvt, title="PVT", linewidth=2, color=pvtColor, transp=0)
+plot(showSignal ? signal : na, title="Signal", color=#1155cc, transp=0)
+plotshape(crossover(pvt, signal) and highlightCrossovers ? pvt : na, title="Crossover", location=location.absolute, style=shape.circle, size=size.small, color=green, transp=70)
+plotshape(crossunder(pvt, signal) and highlightCrossovers ? pvt : na, title="Crossunder", location=location.absolute, style=shape.circle, size=size.small, color=red, transp=70)
+hline(0, title="Zero Level", linestyle=dotted)

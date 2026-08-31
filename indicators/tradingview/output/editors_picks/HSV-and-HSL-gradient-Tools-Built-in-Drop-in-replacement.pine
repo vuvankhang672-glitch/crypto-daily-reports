@@ -1,0 +1,204 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © kaigouthro
+
+
+import kaigouthro/calc/2
+
+//@version=5
+
+// @description HSV and HSL Gradient Tool Alternatives
+library("hsvColor")
+
+// @function RGB Color to HSV Values
+// @param _col Color input (#abc012 or color.name or color.rgb(0,0,0,0))
+// @returns [h,s,v,a] values
+export rgbhsv(color _col)  =>
+    r  = math.max(0,math.min(1,color.r(_col)/255))
+    g  = math.max(0,math.min(1,color.g(_col)/255))
+    b  = math.max(0,math.min(1,color.b(_col)/255))
+    v  = math.max(math.max(r, g), b)
+    c  = v - math.min(math.min(r, g), b)
+    s  = v == 0 ? 0 : c / v
+    h  =  switch
+        c == 0 => 0.0
+        v == r => 60 * (0 + (g - b) / c)
+        v == g => 60 * (2 + (b - r) / c)
+        => 60 * (4 + (r - g) / c)
+    h := (h + 360) % 360
+    a = 1 - color.t(_col)/100
+    [h, s, v, a]
+
+// @function RGB Color to HSV Values
+// @param _r Red    0 - 255
+// @param _g Green  0 - 255
+// @param _b Blue   0 - 255
+// @param _t Transp 0 - 100
+// @returns [h,s,v,a] values
+export rgbhsv(float _r, float _g, float _b, float  _t = 0)=>
+    rgbhsv(color.rgb(_r,_g,_b,_t))
+    
+    
+// @function HSV colors, Auto fix if past boundaries
+// @param _h Hue Input (-360 - 360) or further
+// @param _s Saturation 0.- 1.
+// @param _v Value      0.- 1.
+// @param _a Alpha      0.- 1.
+// @returns Color output
+export hsv  ( float _h, float _s,  float _v, float _a = 1)  =>
+    h = 360 + _h, s = _s, v = _v
+    while h   <   0
+        h     +=  360 
+    h   := h % 360
+    s   := math.max(0,math.min(_s,1))
+    v   := math.max(0,math.min(_v,1))
+    r   = 0., g = 0., b  = 0.
+    c   = v * s
+    hs  = h / 60
+    sc  = c * (1 - math.abs(hs % 2 - 1))
+    mv  = v - c
+    cm  = math.round(255 * v)
+    sec = math.round(255 * (sc + mv))
+    m   = math.round(255 * (mv))
+    a = 100-_a/0.01
+    out = switch
+        hs  >=  0 and hs <= 1 => color.rgb(cm  , sec , m   , 0)
+        hs  >   1 and hs <= 2 => color.rgb(sec , cm  , m   , 0)
+        hs  >   2 and hs <= 3 => color.rgb(m   , cm  , sec , 0)
+        hs  >   3 and hs <= 4 => color.rgb(m   , sec , cm  , 0)
+        hs  >   4 and hs <= 5 => color.rgb(sec , m   , cm  , 0)
+        =>                       color.rgb(cm  , m   , sec , 0)
+    color.new(out,a)
+
+
+// @function   returns 0-359 hue on color wheel
+// @param      _col    
+// @returns    360 degree hue value
+export hue       (color _col) =>   // --- hue      
+    h     =  0., s = 0. , l = 0.
+    r     =  color.r(_col)/255
+    g     =  color.g(_col)/255
+    b     =  color.b(_col)/255
+    t     =  color.t(_col)
+    max   =  math.max(r, g, b)
+    min   =  math.min(r, g, b)
+    d     =  max - min
+    if  d == 0
+        h := 0
+    else
+        h := switch max
+            r  => ((g - b) / d )  % 6
+            g  => (b - r)  / d   + 2
+            =>    (r - g)  / d   + 4
+        h  *=  60
+        if  h  <   0
+            h  +=  360
+    h
+    //
+
+// @function Helper..    
+hue2rgb(p, q, t) =>
+    t1 = 1 + t
+    t1 %= 1
+    switch
+        t1 < 1/6 => p + (q - p) * 6 * t1
+        t1 < 1/2 => q
+        t1 < 2/3 => p + (q - p) * (2/3 - t1) * 6
+        => p
+
+// @function HLS input to color output
+// @param   h   hue
+// @param   s   saturation
+// @param   l   lightness
+// @returns The RGB Color
+hslrgb(hu, s, l, a) =>
+    h = hu/360
+    r = 0., g = 0., b = 0., t = 100-a*100
+    if (s == 0)
+        color.rgb(l,l,l,t)
+    else
+        q = l < 0.5 ? l * (1 + s) : l + s - l * s
+        p = 2 * l - q
+        r := hue2rgb(p, q, h + 1/3)
+        g := hue2rgb(p, q, h)
+        b := hue2rgb(p, q, h - 1/3)
+    color.rgb(math.round(r * 255), math.round(g * 255), math.round(b * 255),t)
+
+
+// @function HSL vals from rgb col in
+// @param    _col       The Color
+// @returns  HSL out
+hsl (_col)=>
+    r     =  color.r(_col)/255
+    g     =  color.g(_col)/255
+    b     =  color.b(_col)/255
+    t     =  color.t(_col)
+    var max = math.max(r, g, b), min = math.min(r, g, b)
+    h = 0.
+    s = 0.
+    d = 0.
+    l = (max + min) / 2
+    if  (max == min)
+        h := 0
+        s := 0
+    else
+        d := max - min
+        s := l > 0.5 ? d / (2 - max - min) : d / (max + min)
+        h := hue(_col)
+    a = 1 - t/100
+    [h, s, l, a]
+
+
+
+// @function Color Gradient Replacement Function for HSV calculated Gradents
+// @param signal Control signal
+// @param _startVal  start color limit
+// @param _endVal    end   color limit
+// @param  _startCol start color
+// @param  _endCol   end   color
+// @returns HSV calculated gradient
+export hsv_gradient(float signal, float _startVal, float _endVal,color _startCol,color _endCol)=>
+    _max            = math.max(_startVal, _endVal)
+    _min            = math.min(_startVal, _endVal)
+    _signal            = math.max(_min, math.min(_max, signal))
+    num             = calc.gapSize(_signal    , _startVal)
+    den             = calc.gapSize(_endVal , _startVal)
+    position        = num/den
+    [ h1,s1,v1,a1 ] = rgbhsv(_startCol)   
+    [ h2,s2,v2,a2 ] = rgbhsv(_endCol)
+    h               =  h1 + 360 + position * ((h2 - h1 + 540 ) % 360 - 180)
+    s               =  s1 + (s2 - s1) * position
+    v               =  v1 + (v2 - v1) * position
+    a               =  a1 + (a2 - a1) * position
+    hsv(h, s, v, a)
+
+
+// @function Color Gradient Replacement Function for HSV calculated Gradents
+// @param signal Control signal
+// @param _startVal  start color limit
+// @param _endVal    end   color limit
+// @param  _startCol start color
+// @param  _endCol   end   color
+// @returns HSV calculated gradient
+export hsl_gradient(float signal, float _startVal, float _endVal,color _startCol,color _endCol)=>
+    _max            = math.max(_startVal, _endVal)
+    _min            = math.min(_startVal, _endVal)
+    _signal            = math.max(_min, math.min(_max, signal))
+    num             = calc.gapSize(_signal    , _startVal)
+    den             = calc.gapSize(_endVal , _startVal)
+    position        = num/den
+    [ h1,s1,l1,a1 ] =  hsl(_startCol)   
+    [ h2,s2,l2,a2 ] =  hsl(_endCol)
+    h               =  h1 + 360 + position * ((h2 - h1 + 540 ) % 360 - 180)
+    s               =  s1 + (s2 - s1) * position
+    l               =  l1 + (l2 - l1) * position
+    a               =  a1 + (a2 - a1) * position
+    hslrgb(h, s, l, a)
+
+
+colora = input.color(#ff0000,'colora')
+colorb = input.color(#00ff00,'colorb')
+
+sz = input(5)/10    
+plot(bar_index%360    , 'hsv'     , hsv_gradient((bar_index%360)       , 0 , 360 , colora, colorb)     , 10)
+plot(bar_index%360+180, 'hls'     , hsl_gradient((bar_index%360)       , 0 , 360 , colora, colorb)     , 10)
+plot(bar_index%360+90 , 'built in', color.from_gradient((bar_index%360), 0 , 360 , colora, colorb)     , 10)
