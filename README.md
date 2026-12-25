@@ -1,0 +1,1 @@
+﻿# Crypto Daily Reports`n`nCác báo cáo `.report.md` và bằng chứng `.evidence.json` được cập nhật tự động theo ngày. Tất cả dữ liệu nguồn, timestamp và SHA256 đều nằm trong evidence đi kèm. Trên repo này, đọc các cặp `YYYY-MM-DD.report.md` và `YYYY-MM-DD.evidence.json`.`n
