@@ -37,8 +37,8 @@ Không đọc từng report trước khi đọc CSV.
 | `sth_realized_price` | USD theo quan sát thực của provider STH. |
 | `funding_7d_pct_8h` | Trung bình funding 7 ngày, %/8h; không annualize và được phép âm. |
 | `oi_btc` | BTC từ Binance USD-M, không phải USD notional. |
-| `us10y_pct` | Phần trăm. |
-| `dxy` | Điểm. |
+| `us10y_pct`, `us10y_ngay` | Phần trăm và ngày quan sát thực từ `as_of_utc`/`us10y_asof`; không có ngày thì để trống, không điền `ngay_nen`. |
+| `dxy`, `dxy_ngay` | Điểm và ngày quan sát thực từ `as_of_utc`/`dxy_asof`; không có ngày thì để trống, không điền `ngay_nen`. |
 | `nguon_ohlc` | `evidence` (32 dòng từ báo cáo gốc), `binance_api` (19 dòng backfill OHLC lịch sử theo quyết định đã duyệt), hoặc `trong` nếu backfill thất bại; hiện không có dòng `trong`. |
 
 ## Quy Tắc Dữ Liệu
@@ -54,7 +54,9 @@ Không đọc từng report trước khi đọc CSV.
 - ETF trống ở cuối tuần/ngày lễ. Muốn biết ETF gần nhất, đọc dòng có phiên gần nhất trước đó.
 - MVRV/SOPR có ngày quan sát riêng qua `mvrv_ngay` và `sth_sopr_ngay`; các ngày này có thể cũ hơn `ngay_nen` vài ngày.
 - `realized_price`, `mvrv`, và `mvrv_ngay` trống ở các dòng trước `2026-12-14` vì evidence không có `realized_cap`/`circulating_supply`; không suy diễn hoặc lấp bằng nguồn ngoài.
-- `us10y_pct` và `dxy` trống ở các dòng trước `2026-11-13` vì evidence không có dữ liệu.
+- Cuối tuần/ngày lễ, Yahoo có thể giữ phiên thị trường gần nhất; dùng `us10y_ngay` và `dxy_ngay` để biết ngày quan sát thực, không coi chúng là dữ liệu mới của `ngay_nen`.
+- `us10y_pct`, `us10y_ngay`, `dxy`, và `dxy_ngay` trống ở các dòng trước `2026-11-13` vì evidence không có dữ liệu.
+- Không dùng `mvrv` hoặc `realized_price` trước `2026-12-14` để kết luận xu hướng dài hạn: các trường này không có evidence trước mốc đó.
 
 ## Quy Tắc Cho AI Web
 
