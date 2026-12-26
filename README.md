@@ -13,7 +13,7 @@ Repo cong khai chứa báo cáo crypto hằng ngày và evidence JSON có thể 
 
 Thay `YYYY-MM-DD` bằng ngày cần đọc.
 
-CSV hiện có **51 dòng**, từ `2026-11-01` đến `2026-12-25`. Các ngày không có báo cáo, ví dụ `2026-11-02`, `2026-11-03`, `2026-11-29`, `2026-12-12`, không có dòng.
+CSV hiện có **51 dòng**, từ `2026-11-01` đến `2026-12-25`. Các ngày thiếu report/evidence là `2026-11-03`, `2026-11-04`, `2026-11-30`, `2026-12-13`; không tạo report/evidence bù. Một dòng CSV nến D có thể vẫn được lấy từ report D+1 hoặc backfill OHLC đã audit, theo quy tắc của `nguon_ohlc`.
 
 ## Thứ Tự Đọc Cho AI
 
@@ -31,6 +31,7 @@ Không đọc từng report trước khi đọc CSV.
 | `btc_close`, `btc_high`, `btc_low`, `eth_close`, `eth_low` | USD, chỉ từ nến Binance spot đã đóng. |
 | `btc_rsi14` | RSI 14 trên nến đã đóng, trong khoảng 0-100. |
 | `etf_ngay_phien`, `etf_ngay`, `etf_5d`, `etf_10d`, `etf_20d` | Ngày phiên và net flow Farside BTC ETF, triệu USD. Nếu ngày D không có phiên ETF cùng ngày thì cả 5 cột trống; không lặp phiên trước và không ghi 0. |
+| `etf_trang_thai` | Suy ra hậu kiểm từ evidence nguồn của chính dòng và evidence xuất hiện sau đó: `du_quy`, `thieu_quy`, `thieu_quy_cap_nhat_sau`, `so_duoc_sua_sau`, `khong_co_phien_cung_ngay`, hoặc `khong_ro`. `so_duoc_sua_sau` chỉ khi Total hoặc một quỹ đổi quá 1M USD; đổi nhãn/cấu trúc và 0 so với ô trống không tính. |
 | `stablecoin_7d_pct` | Phần trăm thay đổi 7 ngày, được phép âm. |
 | `mvrv`, `mvrv_ngay` | Ratio MVRV và ngày quan sát thực; `mvrv_ngay` có thể cũ hơn `ngay_nen`. |
 | `sth_sopr`, `sth_sopr_ngay` | Ratio STH-SOPR và ngày quan sát thực. |
@@ -49,6 +50,9 @@ Không đọc từng report trước khi đọc CSV.
 - Thiếu dữ liệu để trống hoàn toàn: không ghi `N/A`, `null`, `0`, hoặc `-`.
 - Không chép số ngày trước cho ngày thiếu.
 - Số âm hợp lệ ở `etf_*`, `stablecoin_7d_pct`, và `funding_7d_pct_8h`.
+- Các ngày ETF lệch giữ nguyên số trong evidence nguồn: `2026-11-12`, `2026-11-16`, `2026-11-20` có `so_duoc_sua_sau` vì snapshot về sau đổi số IBIT quá 1M USD; `2026-12-14`, `2026-12-15`, `2026-12-16` có `thieu_quy_cap_nhat_sau` vì evidence nguồn ghi thiếu ARKB và evidence sau đã có ô tương ứng. Đây là trạng thái audit, không sửa ngầm số lịch sử.
+- `etf_trang_thai` là hậu kiểm, dùng công bố xuất hiện sau evidence nguồn. Nó không được dùng làm tín hiệu backtest, không được đưa vào feature, và không được dùng để thay thế số ETF lịch sử trong các cột `etf_*`.
+- Trong `index.json` và `latest.json`, `report_git_blob_sha1` và `evidence_git_blob_sha1` là Git blob SHA-1 do GitHub API trả về, không phải SHA-256. Các SHA-256 thật của file được ghi riêng trong `github_publish` của evidence khi publish thành công.
 
 ## Giới Hạn Khi Phân Tích
 
