@@ -1,6 +1,16 @@
-# Crypto Daily Reports
+# Crypt0/Daily/Reports
 
-Repo cong khai chứa báo cáo crypto hằng ngày và evidence JSON có thể kiểm tra lại.
+Repo cong khai chứa báo cáo crypt0 hằng ngày và evidence JSON có thể kiểm tra lại.
+
+## BẮT BUỘC CHO AI: LUÔN DÙNG BÁO CÁO MỚI NHẤT
+
+1. Mỗi lần phân tích, tải lại `latest.json` và `index.json` (không dùng bản đã nhớ hoặc bản lưu cũ). Lấy ngày lớn nhất có trong hai file.
+2. **Phải dùng báo cáo của ngày đó, kể cả khi dữ liệu chưa đầy đủ.** Không được tự chuyển sang báo cáo cũ hơn.
+3. Ghi rõ ở đầu câu trả lời: ngày báo cáo, `updated_at_utc`, và những dữ liệu đang thiếu, lỗi hoặc chưa đóng nến.
+4. Dữ liệu thiếu thì ghi "thiếu". Nếu cần lấy số của ngày trước để so sánh, phải ghi rõ ngày của số đó.
+5. Giá `PARTIAL` chỉ là giá tạm trong ngày, không dùng để xác nhận breakout, cắt lỗ theo giá đóng hoặc RSI đóng nến.
+6. `chuoi_ngay.csv` dùng để xem chuỗi ngày và có thể chậm hơn báo cáo mới nhất một ngày (nến đã đóng).
+7. Không mở được file thì nói rõ và dừng, không dùng trí nhớ.
 
 ## Raw Links
 
@@ -13,15 +23,13 @@ Repo cong khai chứa báo cáo crypto hằng ngày và evidence JSON có thể 
 
 Thay `YYYY-MM-DD` bằng ngày cần đọc.
 
-CSV hiện có **51 dòng**, từ `2026-11-01` đến `2026-12-25`. Các ngày thiếu report/evidence là `2026-11-03`, `2026-11-04`, `2026-11-30`, `2026-12-13`; không tạo report/evidence bù. Một dòng CSV nến D có thể vẫn được lấy từ report D+1 hoặc backfill OHLC đã audit, theo quy tắc của `nguon_ohlc`.
+Số dòng và khoảng ngày của CSV thay đổi mỗi ngày: hãy đếm trực tiếp từ file, không dựa vào con số ghi sẵn. Ngày thiếu báo cáo được xác định bằng cách đối chiếu với `index.json`; không tạo report/evidence bù. Một dòng CSV nến D có thể được lấy từ report D+1 hoặc backfill OHLC đã audit, theo cột `nguon_ohlc`.
 
 ## Thứ Tự Đọc Cho AI
 
-1. Đọc `chuoi_ngay.csv` để có chuỗi số liệu của toàn bộ các ngày.
-2. Đọc `index.json` để biết ngày nào có báo cáo/evidence.
-3. Chỉ mở `YYYY-MM-DD.report.md` và `YYYY-MM-DD.evidence.json` cho ngày cần phân tích chi tiết hoặc kiểm chứng.
-
-Không đọc từng report trước khi đọc CSV.
+1. Đọc `latest.json` và `index.json`, rồi mở `.report.md` mới nhất theo quy tắc bắt buộc ở trên.
+2. Đọc `chuoi_ngay.csv` để so sánh chuỗi nhiều ngày.
+3. Mở `.evidence.json` hoặc báo cáo ngày cũ khi cần kiểm chứng.
 
 ## Cột CSV
 
