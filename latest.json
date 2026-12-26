@@ -1,0 +1,13 @@
+{
+  "schema": "crypto_daily_latest_v1",
+  "updated_at_utc": "2026-12-26T02:08:51.508762+00:00",
+  "latest": {
+    "date": "2026-12-26",
+    "report_url": "https://github.com/vuvankhang672-glitch/crypto-daily-reports/raw/refs/heads/main/2026-12-26.report.md",
+    "evidence_url": "https://github.com/vuvankhang672-glitch/crypto-daily-reports/raw/refs/heads/main/2026-12-26.evidence.json",
+    "raw_report_url": "https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/2026-12-26.report.md",
+    "raw_evidence_url": "https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/2026-12-26.evidence.json",
+    "report_sha256": "f017ef460d417534e763b1b09ccac3c972c216dc",
+    "evidence_sha256": "682a2d5f4ef4033dc3a74d6044457d80bdaa4db0"
+  }
+}
