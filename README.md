@@ -5,6 +5,7 @@ Repo cong khai chứa báo cáo crypto hằng ngày và evidence JSON có thể 
 ## Raw Links
 
 - [Chuỗi số liệu CSV](https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/chuoi_ngay.csv)
+- [Lịch sử giá Binance đã đóng](https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/gia_lich_su.csv)
 - [Danh sách ngày có báo cáo](https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/index.json)
 - [Bản mới nhất](https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/latest.json)
 - Báo cáo ngày D: `https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/YYYY-MM-DD.report.md`
