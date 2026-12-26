@@ -31161,9 +31161,23 @@
     "report_path": "2026-12-26.report.md",
     "evidence_path": "2026-12-26.evidence.json",
     "attempted_at_utc": "2026-12-26T02:08:39.803553+00:00",
-    "commit_sha": "f12d6a93f54fc43106b181d623b215f31f68a6da",
-    "pushed_at_utc": "2026-12-26T02:08:45.681178+00:00",
+    "commit_sha": "db6da7e39a76ec32f9c6e2f97cc487ebffec8893",
+    "pushed_at_utc": "2026-12-26T02:08:48.898224+00:00",
     "error": null,
-    "report_sha256": "dd39c66c88080754591b65e137653f34008fb3457881f950ec08640f203634e0"
+    "report_sha256": "dd39c66c88080754591b65e137653f34008fb3457881f950ec08640f203634e0",
+    "git_output": "push succeeded",
+    "evidence_sha256": "0ae718529a7406dad2a583b05a859a81b1304276eb54bd7279479307760e9945"
+  },
+  "github_index_publish": {
+    "enabled": true,
+    "status": "uploaded",
+    "repo": "vuvankhang672-glitch/crypto-daily-reports",
+    "remote_url": "https://github.com/vuvankhang672-glitch/crypto-daily-reports.git",
+    "branch": "main",
+    "attempted_at_utc": "2026-12-26T02:08:49.009516+00:00",
+    "commit_sha": "d985544c39daa9f1583ef5e2bfd92c25a0599ab7",
+    "pushed_at_utc": "2026-12-26T02:08:55.128745+00:00",
+    "error": null,
+    "git_output": "push succeeded"
   }
 }

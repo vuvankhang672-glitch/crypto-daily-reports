@@ -1,12 +1,70 @@
 # Crypto Daily Reports
 
-Repo công khai chứa báo cáo crypto hàng ngày và bằng chứng audit JSON.
+Repo cong khai chứa báo cáo crypto hằng ngày và evidence JSON có thể kiểm tra lại.
 
-## Dành cho mô hình AI
+## Raw Links
 
-- **Danh sách toàn bộ ngày:** [index.json](https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/index.json)
-- **Bản mới nhất:** [latest.json](https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/latest.json)
-- File Markdown: `YYYY-MM-DD.report.md`
-- Evidence JSON: `YYYY-MM-DD.evidence.json`
+- [Chuỗi số liệu CSV](https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/chuoi_ngay.csv)
+- [Danh sách ngày có báo cáo](https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/index.json)
+- [Bản mới nhất](https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/latest.json)
+- Báo cáo ngày D: `https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/YYYY-MM-DD.report.md`
+- Evidence ngày D: `https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/YYYY-MM-DD.evidence.json`
 
-Luôn đọc `.evidence.json` cùng ngày để truy vết nguồn, URL, timestamp và SHA256. Không nên đọc chỉ phần Markdown nếu cần đối chiếu số liệu.
+Thay `YYYY-MM-DD` bằng ngày cần đọc.
+
+CSV hiện có **51 dòng**, từ `2026-11-01` đến `2026-12-25`. Các ngày không có báo cáo, ví dụ `2026-11-02`, `2026-11-03`, `2026-11-29`, `2026-12-12`, không có dòng.
+
+## Thứ Tự Đọc Cho AI
+
+1. Đọc `chuoi_ngay.csv` để có chuỗi số liệu của toàn bộ các ngày.
+2. Đọc `index.json` để biết ngày nào có báo cáo/evidence.
+3. Chỉ mở `YYYY-MM-DD.report.md` và `YYYY-MM-DD.evidence.json` cho ngày cần phân tích chi tiết hoặc kiểm chứng.
+
+Không đọc từng report trước khi đọc CSV.
+
+## Cột CSV
+
+| Cột | Đơn vị và quy tắc |
+|---|---|
+| `ngay_nen` | Ngày UTC mở nến, định dạng `YYYY-MM-DD`; không phải ngày đóng nến. |
+| `btc_close`, `btc_high`, `btc_low`, `eth_close`, `eth_low` | USD, chỉ từ nến Binance spot đã đóng. |
+| `btc_rsi14` | RSI 14 trên nến đã đóng, trong khoảng 0-100. |
+| `etf_ngay_phien`, `etf_ngay`, `etf_5d`, `etf_10d`, `etf_20d` | Ngày phiên và net flow Farside BTC ETF, triệu USD. Nếu ngày D không có phiên ETF cùng ngày thì cả 5 cột trống; không lặp phiên trước và không ghi 0. |
+| `stablecoin_7d_pct` | Phần trăm thay đổi 7 ngày, được phép âm. |
+| `mvrv`, `mvrv_ngay` | Ratio MVRV và ngày quan sát thực; `mvrv_ngay` có thể cũ hơn `ngay_nen`. |
+| `sth_sopr`, `sth_sopr_ngay` | Ratio STH-SOPR và ngày quan sát thực. |
+| `realized_price` | USD = `realized_cap / circulating_supply`; trống nếu evidence thiếu một thành phần. |
+| `sth_realized_price` | USD theo quan sát thực của provider STH. |
+| `funding_7d_pct_8h` | Trung bình funding 7 ngày, %/8h; không annualize và được phép âm. |
+| `oi_btc` | BTC từ Binance USD-M, không phải USD notional. |
+| `us10y_pct` | Phần trăm. |
+| `dxy` | Điểm. |
+| `nguon_ohlc` | `evidence` (32 dòng từ báo cáo gốc), `binance_api` (19 dòng backfill OHLC lịch sử theo quyết định đã duyệt), hoặc `trong` nếu backfill thất bại; hiện không có dòng `trong`. |
+
+## Quy Tắc Dữ Liệu
+
+- Dòng `ngay_nen = D` lấy chỉ số từ báo cáo đầu tiên chứa nến D đã đóng, thường là báo cáo D+1. Không lấy công bố muộn hơn để điền ngược.
+- Không nhìn trước dữ liệu tương lai.
+- Thiếu dữ liệu để trống hoàn toàn: không ghi `N/A`, `null`, `0`, hoặc `-`.
+- Không chép số ngày trước cho ngày thiếu.
+- Số âm hợp lệ ở `etf_*`, `stablecoin_7d_pct`, và `funding_7d_pct_8h`.
+
+## Giới Hạn Khi Phân Tích
+
+- ETF trống ở cuối tuần/ngày lễ. Muốn biết ETF gần nhất, đọc dòng có phiên gần nhất trước đó.
+- MVRV/SOPR có ngày quan sát riêng qua `mvrv_ngay` và `sth_sopr_ngay`; các ngày này có thể cũ hơn `ngay_nen` vài ngày.
+- `realized_price`, `mvrv`, và `mvrv_ngay` trống ở các dòng trước `2026-12-14` vì evidence không có `realized_cap`/`circulating_supply`; không suy diễn hoặc lấp bằng nguồn ngoài.
+- `us10y_pct` và `dxy` trống ở các dòng trước `2026-11-13` vì evidence không có dữ liệu.
+
+## Quy Tắc Cho AI Web
+
+- Nếu không mở được file, phải nói rõ: "không truy cập được". Không dùng trí nhớ để thay dữ liệu.
+- Khi trả lời, trích số từ CSV trước; chỉ mở report/evidence khi cần chi tiết hoặc kiểm chứng.
+- Không tự bịa số, không nội suy, và không đổi dấu số ETF.
+
+## Ví Dụ Raw URL: 2026-12-24
+
+- https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/chuoi_ngay.csv
+- https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/index.json
+- https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/2026-12-24.report.md
+- https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/2026-12-24.evidence.json
