@@ -13,15 +13,13 @@ Repo cong khai chứa báo cáo crypto hằng ngày và evidence JSON có thể 
 
 Thay `YYYY-MM-DD` bằng ngày cần đọc.
 
-CSV hiện có **51 dòng**, từ `2026-11-01` đến `2026-12-25`. Các ngày thiếu report/evidence là `2026-11-03`, `2026-11-04`, `2026-11-30`, `2026-12-13`; không tạo report/evidence bù. Một dòng CSV nến D có thể vẫn được lấy từ report D+1 hoặc backfill OHLC đã audit, theo quy tắc của `nguon_ohlc`.
+Không ghi số dòng hoặc ngày đầu/cuối cố định ở đây vì CSV thay đổi theo lần cập nhật. Hãy kiểm tra trực tiếp `chuoi_ngay.csv` để biết phạm vi hiện tại. Ngày thiếu report/evidence được xác định bằng `index.json`; không tạo report/evidence bù. Một dòng CSV nến D có thể vẫn được lấy từ report D+1 hoặc backfill OHLC đã audit, theo quy tắc của `nguon_ohlc`.
 
 ## Thứ Tự Đọc Cho AI
 
-1. Đọc `chuoi_ngay.csv` để có chuỗi số liệu của toàn bộ các ngày.
-2. Đọc `index.json` để biết ngày nào có báo cáo/evidence.
-3. Chỉ mở `YYYY-MM-DD.report.md` và `YYYY-MM-DD.evidence.json` cho ngày cần phân tích chi tiết hoặc kiểm chứng.
-
-Không đọc từng report trước khi đọc CSV.
+1. Đọc lại `latest.json` và `index.json` mỗi lần phân tích; luôn mở report mới nhất ghi trong `latest.json`, kể cả khi dữ liệu chưa đầy đủ.
+2. Đọc `chuoi_ngay.csv` để so sánh chuỗi nhiều ngày; lấy số dòng và khoảng ngày từ file hiện tại, không dùng con số ghi nhớ.
+3. Đọc evidence của report mới nhất để kiểm tra nguồn, thời điểm và dữ liệu thiếu. Chỉ mở report cũ khi cần so sánh một ngày cụ thể.
 
 ## Cột CSV
 
