@@ -13,7 +13,7 @@ Repo cong khai chứa báo cáo crypto hằng ngày và evidence JSON có thể 
 
 Thay `YYYY-MM-DD` bằng ngày cần đọc.
 
-CSV hiện có **51 dòng**, từ `2026-11-01` đến `2026-12-25`. Các ngày thiếu report/evidence là `2026-11-03`, `2026-11-04`, `2026-11-30`, `2026-12-13`; không tạo report/evidence bù. Một dòng CSV nến D có thể vẫn được lấy từ report D+1 hoặc backfill OHLC đã audit, theo quy tắc của `nguon_ohlc`.
+Các ngày thiếu report/evidence là `2026-11-03`, `2026-11-04`, `2026-11-30`, `2026-12-13`; không tạo report/evidence bù. Một dòng CSV nến D có thể vẫn được lấy từ report D+1 hoặc backfill OHLC đã audit, theo quy tắc của `nguon_ohlc`.
 
 ## Thứ Tự Đọc Cho AI
 
