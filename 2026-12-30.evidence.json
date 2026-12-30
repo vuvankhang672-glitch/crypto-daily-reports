@@ -31561,10 +31561,15 @@
     }
   },
   "summary": {
-    "checks_total": 74,
+    "checks_total": 75,
     "checks_failed": 0,
     "checks_failed_ids": [],
-    "checks_passed": 74
+    "checks_passed": 74,
+    "checks_partial": 2,
+    "checks_partial_ids": [
+      "btc_exchange_flow_integrity",
+      "btc_exchange_flow_cross_provider_status"
+    ]
   },
   "report_completed_at_utc": "2026-12-30T03:31:43.035373+00:00",
   "report_completed_at_vn": "2026-12-30 10:31:43",
@@ -31580,11 +31585,13 @@
     "evidence_path": "2026-12-30.evidence.json",
     "csv_path": "chuoi_ngay.csv",
     "price_history_path": "gia_lich_su.csv",
-    "attempted_at_utc": "2026-12-30T03:34:42.004174+00:00",
-    "commit_sha": "6441117cc1e7b727a99cede342620bc43922ea54",
-    "pushed_at_utc": "2026-12-30T03:34:48.192278+00:00",
+    "attempted_at_utc": "2026-12-30T03:31:52.846841+00:00",
+    "commit_sha": "8fa4ac0b857b096131953b3dd6f403157a07f40d",
+    "pushed_at_utc": "2026-12-30T03:32:02.428043+00:00",
     "error": null,
-    "report_sha256": "5bc8dd69a43ba9c40dcafee31b43bed54cb079f806516b6b6723bcf72af6a96e"
+    "report_sha256": "ef6c0fa03e0a8d7142ac066b5012d56fe6c78b5f121f75808ba78344f7a177ca",
+    "git_output": "push succeeded",
+    "evidence_sha256": "f20b93a189f9d12d0c76e1a02271c80617485669542612c9e8f31582859c43ce"
   },
   "chuoi_ngay_csv": {
     "status": "valid",
@@ -32154,12 +32161,19 @@
     {
       "id": "btc_exchange_flow_integrity",
       "ok": true,
-      "detail": "Inflow=18303.7613132 BTC | Outflow=19169.71213219 BTC | Netflow=-865.95081899 BTC | snapshot=2026-12-29 | reserve=N/A (nguồn không cung cấp)"
+      "status": "PARTIAL_PASS",
+      "detail": "Provider=coinmetrics_community_asset_metrics | Inflow=18303.7613132 BTC | Outflow=19169.71213219 BTC | Netflow=-865.95081899 BTC | snapshot=2026-12-29 | reserve=N/A (nguồn không cung cấp)"
     },
     {
       "id": "coinmetrics_btc_exchange_flow_identity",
       "ok": true,
       "detail": "CoinMetrics Community BTC: mỗi ngày parse được phải thỏa inflow - outflow = netflow, inflow/outflow không âm, có hash payload và caveat revision; chỉ dùng audit/backtest."
+    },
+    {
+      "id": "btc_exchange_flow_cross_provider_status",
+      "ok": true,
+      "status": "PARTIAL_PASS",
+      "detail": "Có ít nhất một provider daily BTC hợp lệ; chưa xác nhận chéo toàn thị trường. SwissWhale=available (None); CoinMetrics=available; Blockmetric=available rolling 168h, phạm vi riêng. Không so sánh trực tiếp hoặc cộng các cửa sổ/provider khác scope."
     },
     {
       "id": "coinglass_btc_liq_heatmap_browser_snapshot_freshness",
