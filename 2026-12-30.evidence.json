@@ -2300,7 +2300,8 @@
     "row_statuses": [],
     "fallback_provider": "coinmetrics_community_asset_metrics",
     "primary_provider": "swisswhale_exchange_reserves",
-    "primary_provider_error": "HTTPError 503: Service Unavailable"
+    "primary_provider_error": "HTTPError 503: Service Unavailable",
+    "cross_source_caution": "CoinMetrics d?ng universe exchange entity-labeled ri?ng; kh?ng c?ng ho?c suy d?u c?ng provider kh?c. D? li?u Community c? th? ???c revise."
   },
   "btc_exchange_flow_coinmetrics": {
     "source": "coinmetrics_community_asset_metrics",
@@ -31561,10 +31562,9 @@
   },
   "summary": {
     "checks_total": 74,
-    "checks_failed": 1,
-    "checks_failed_ids": [
-      "exchange_flow_single_source_disclosed"
-    ]
+    "checks_failed": 0,
+    "checks_failed_ids": [],
+    "checks_passed": 74
   },
   "report_completed_at_utc": "2026-12-30T03:31:43.035373+00:00",
   "report_completed_at_vn": "2026-12-30 10:31:43",
@@ -31581,9 +31581,837 @@
     "csv_path": "chuoi_ngay.csv",
     "price_history_path": "gia_lich_su.csv",
     "attempted_at_utc": "2026-12-30T03:31:52.846841+00:00",
-    "commit_sha": "abc4e15485bacba552556fce9ddc16f5858d6b98",
-    "pushed_at_utc": "2026-12-30T03:31:58.960552+00:00",
+    "commit_sha": "8fa4ac0b857b096131953b3dd6f403157a07f40d",
+    "pushed_at_utc": "2026-12-30T03:32:02.428043+00:00",
     "error": null,
-    "report_sha256": "ef6c0fa03e0a8d7142ac066b5012d56fe6c78b5f121f75808ba78344f7a177ca"
-  }
+    "report_sha256": "ef6c0fa03e0a8d7142ac066b5012d56fe6c78b5f121f75808ba78344f7a177ca",
+    "git_output": "push succeeded",
+    "evidence_sha256": "f20b93a189f9d12d0c76e1a02271c80617485669542612c9e8f31582859c43ce"
+  },
+  "chuoi_ngay_csv": {
+    "status": "valid",
+    "rows": 55,
+    "errors": [],
+    "backfill_audit": [
+      {
+        "day": "2026-11-01",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1793577599999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:44.093982+00:00",
+        "payload_sha256": "ffd5f4a4c86047e3d1ec0aa0d111f98f6369086a8509a546cd721842cf791fe3",
+        "error": null
+      },
+      {
+        "day": "2026-11-01",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1793577599999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:44.317164+00:00",
+        "payload_sha256": "c8853ce49751e53a4d95d39afcf068d36691fb52ded1f5c0660588baeb663d4c",
+        "error": null
+      },
+      {
+        "day": "2026-11-04",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1793836799999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:44.539594+00:00",
+        "payload_sha256": "50056c6b574b84d341ab0e6eb21f633b90b71f1dc3d6f3ff5170e8ba7348750d",
+        "error": null
+      },
+      {
+        "day": "2026-11-04",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1793836799999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:44.745762+00:00",
+        "payload_sha256": "909ef8b547e1b67f400b61d988babb5574ce0bfa1690b4e732c36f4c582a35aa",
+        "error": null
+      },
+      {
+        "day": "2026-11-05",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1793923199999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:44.958025+00:00",
+        "payload_sha256": "7068bc1d485a557743a60539361176e07f72ab779f665d8a9995225132975915",
+        "error": null
+      },
+      {
+        "day": "2026-11-05",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1793923199999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:45.170394+00:00",
+        "payload_sha256": "35d680cef585a22a90c95aaa231c12752406cb604ff758dcc3d73e7e784b03f8",
+        "error": null
+      },
+      {
+        "day": "2026-11-06",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1794009599999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:45.396786+00:00",
+        "payload_sha256": "43b32ab605c1cc02fae88ffc38e13bb9e7b9335eed3da943fc8dbd616a71cbb1",
+        "error": null
+      },
+      {
+        "day": "2026-11-06",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1794009599999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:45.640677+00:00",
+        "payload_sha256": "2953cb2dbbf6488259ccce02e21ff3c6fe50ad1e16ff5dca26c63949f9679807",
+        "error": null
+      },
+      {
+        "day": "2026-11-07",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1794095999999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:45.940408+00:00",
+        "payload_sha256": "b5e5c8a5fd9db614b62f8be118dce5bcb45b540ccffead4c88a96652f1e95ab9",
+        "error": null
+      },
+      {
+        "day": "2026-11-07",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1794095999999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:46.155416+00:00",
+        "payload_sha256": "f753216645f9c543d171d45dadc47a32390aed79c07a063808c08dc9bb04e5a6",
+        "error": null
+      },
+      {
+        "day": "2026-11-08",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1794182399999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:46.386983+00:00",
+        "payload_sha256": "b8a78a8881a637664a2a1618e85a585401477060a4cc5fc662e5e4e748dd91c8",
+        "error": null
+      },
+      {
+        "day": "2026-11-08",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1794182399999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:46.589217+00:00",
+        "payload_sha256": "dc457040effb63a9d66fb9ba68ae6a6ec2a3bcbb059fbcd9121fcf4546d07647",
+        "error": null
+      },
+      {
+        "day": "2026-11-09",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1794268799999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:46.795293+00:00",
+        "payload_sha256": "5c0195f4da34c617a33b60236d090b7e74c5fcbff839590dbb8086879e2d931d",
+        "error": null
+      },
+      {
+        "day": "2026-11-09",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1794268799999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:47.028939+00:00",
+        "payload_sha256": "a66b4eb0484bf85c00c04eeda4a3933ed4c23726efd0b925c760c9886c05a12a",
+        "error": null
+      },
+      {
+        "day": "2026-11-10",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1794355199999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:47.232257+00:00",
+        "payload_sha256": "a2d751b17a749071ae03819c1754ced02c8bc565236173df57955b89ab0d3b17",
+        "error": null
+      },
+      {
+        "day": "2026-11-10",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1794355199999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:47.463312+00:00",
+        "payload_sha256": "2e36929e1d123ca2a9780de9ba66650e86df7f6d7387cc381359583882c2652c",
+        "error": null
+      },
+      {
+        "day": "2026-11-11",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1794441599999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:47.676309+00:00",
+        "payload_sha256": "c3c50ebe092c3a4c030084c4bd5b879f70a9cf6728fc4689e50b16d639d48134",
+        "error": null
+      },
+      {
+        "day": "2026-11-11",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1794441599999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:47.891037+00:00",
+        "payload_sha256": "384d97f4789c156439fd0437997f054b610c789dc9297085eb4c9927cd9d8978",
+        "error": null
+      },
+      {
+        "day": "2026-11-12",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1794527999999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:48.128660+00:00",
+        "payload_sha256": "e2782cf07e639a92da1c1c1131f339674dc0c90a597d1fce495b1ae6954c21ad",
+        "error": null
+      },
+      {
+        "day": "2026-11-12",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1794527999999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:48.340695+00:00",
+        "payload_sha256": "8b772277d3328932cd3b383f804b5c6a3768a01653f210a4dbb8217912ffe5b8",
+        "error": null
+      },
+      {
+        "day": "2026-11-13",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1794614399999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:48.550581+00:00",
+        "payload_sha256": "f11521e7bcf01abb364aa15d274d43042aaaea1a8602c19213d223cd038ad12b",
+        "error": null
+      },
+      {
+        "day": "2026-11-13",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1794614399999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:48.764564+00:00",
+        "payload_sha256": "b7787b4b50eac1b9811707abcfd056e394a4740b1181f6be88482e02bfc00b62",
+        "error": null
+      },
+      {
+        "day": "2026-11-14",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1794700799999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:48.970340+00:00",
+        "payload_sha256": "c12a3eecd3cc80027b2f2049a8457b1ac69643248885a17c85790d61966bc0ae",
+        "error": null
+      },
+      {
+        "day": "2026-11-14",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1794700799999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:49.191459+00:00",
+        "payload_sha256": "758c863e0b38a0b5d9602fed1d96a5378c4639a7473314470cfddb407456661b",
+        "error": null
+      },
+      {
+        "day": "2026-11-15",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1794787199999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:49.404945+00:00",
+        "payload_sha256": "678372463884deb35897a36de9aba58ca714306e8787900744b848469c1688b7",
+        "error": null
+      },
+      {
+        "day": "2026-11-15",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1794787199999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:49.609794+00:00",
+        "payload_sha256": "612b3acecb1830f880fc0776043ca8dc890c8abf1dbc997205952128d9ef0631",
+        "error": null
+      },
+      {
+        "day": "2026-11-16",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1794873599999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:49.852406+00:00",
+        "payload_sha256": "cabad18dba9996bb691aebbfd8ec807f6f590765704577c668508b7f357906f0",
+        "error": null
+      },
+      {
+        "day": "2026-11-16",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1794873599999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:50.076216+00:00",
+        "payload_sha256": "27a62a55f0777493725a32f6d4186e05d148a76e68f5974a9480405a63db6425",
+        "error": null
+      },
+      {
+        "day": "2026-11-17",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1794959999999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:50.280479+00:00",
+        "payload_sha256": "f4da5a16dacf1fc0d1b9692064bdf6d184e141d28531433b79d79637be608e55",
+        "error": null
+      },
+      {
+        "day": "2026-11-17",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1794959999999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:50.522293+00:00",
+        "payload_sha256": "79c10b8526bb6c30a51cb96f85927b5133fd262ca357337f7572c6ef709bab15",
+        "error": null
+      },
+      {
+        "day": "2026-11-18",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1795046399999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:50.763000+00:00",
+        "payload_sha256": "c543670ca35fa79ca3e400a447c477c9a136a684c75914b95ceb3af8080c30ea",
+        "error": null
+      },
+      {
+        "day": "2026-11-18",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1795046399999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:51.008938+00:00",
+        "payload_sha256": "14ec9514369f405cb5f75fb4cf24e8a5f2aa1b99907aca8a7f46f17612a6daf0",
+        "error": null
+      },
+      {
+        "day": "2026-11-19",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1795132799999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:51.213348+00:00",
+        "payload_sha256": "975cbe0cfbb65d1122f5605a2fce5d681c4ddfbe3c0821f3857bc112f15b435c",
+        "error": null
+      },
+      {
+        "day": "2026-11-19",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1795132799999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:51.437110+00:00",
+        "payload_sha256": "6eb0ff390ff1fa7da64c2591b5caf3ef8c123f083dd728147d6d37e7cfd5bb17",
+        "error": null
+      },
+      {
+        "day": "2026-11-20",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1795219199999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:51.644249+00:00",
+        "payload_sha256": "c5dd6d517e7cb8f5da1a9a2b13a8d2ad69285db7cda929c02f2325144b31b657",
+        "error": null
+      },
+      {
+        "day": "2026-11-20",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1795219199999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:51.867341+00:00",
+        "payload_sha256": "0e021fa7fd3587c5c9a66a8c8efcc03ab406e597a1874211e59dc90114c9817e",
+        "error": null
+      },
+      {
+        "day": "2026-11-21",
+        "symbol": "BTCUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&endTime=1795305599999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:52.103040+00:00",
+        "payload_sha256": "d7439f0bc9def0897fe8b461a0e2a86b1a0cf0a6da99eea1293f661321aa1335",
+        "error": null
+      },
+      {
+        "day": "2026-11-21",
+        "symbol": "ETHUSDT",
+        "source": "binance_api",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&endTime=1795305599999&limit=300",
+        "fetched_at_utc": "2026-12-30T03:31:52.339097+00:00",
+        "payload_sha256": "36fd9be8d0feca6e70b188f12e0d644fc5429f08752a9c6060f778b832eaa1df",
+        "error": null
+      }
+    ],
+    "path": "e:\\crypto\\chuoi_ngay.csv"
+  },
+  "gia_lich_su_csv": {
+    "status": "valid",
+    "rows": 726,
+    "errors": [],
+    "audit": [
+      {
+        "symbol": "BTCUSDT",
+        "url": "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&startTime=1767225600000&limit=1000",
+        "fetched_at_utc": "2026-12-30T03:31:52.581538+00:00",
+        "payload_sha256": "2405d92f80fc712f5325f9a2017dadebcd82c8043ff3407f6b7398b0c644eb8b",
+        "error": null
+      },
+      {
+        "symbol": "ETHUSDT",
+        "url": "https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1d&startTime=1767225600000&limit=1000",
+        "fetched_at_utc": "2026-12-30T03:31:52.808990+00:00",
+        "payload_sha256": "b5b984c7f20bc0dff58d5e69cc64a9512d94abfec48a385a916eb34901fd73f4",
+        "error": null
+      }
+    ],
+    "path": "e:\\crypto\\gia_lich_su.csv"
+  },
+  "github_index_publish": {
+    "enabled": true,
+    "status": "uploaded",
+    "repo": "vuvankhang672-glitch/crypto-daily-reports",
+    "remote_url": "https://github.com/vuvankhang672-glitch/crypto-daily-reports.git",
+    "branch": "main",
+    "attempted_at_utc": "2026-12-30T03:32:02.542529+00:00",
+    "commit_sha": "b93be4e24cfe259bd72b3b001103a7daa023edfa",
+    "pushed_at_utc": "2026-12-30T03:32:09.545546+00:00",
+    "error": null,
+    "git_output": "push succeeded"
+  },
+  "integrity_checks": [
+    {
+      "id": "parser_negative_parenthesis",
+      "ok": true,
+      "detail": "Mọi ô '(x.y)' phải parse thành số âm. Bắt buộc PASS trước khi tin bất kỳ số ETF nào.",
+      "cases": [
+        {
+          "input": "(643.2)",
+          "expected": -643.2,
+          "got": -643.2,
+          "ok": true
+        },
+        {
+          "input": "643.2",
+          "expected": 643.2,
+          "got": 643.2,
+          "ok": true
+        },
+        {
+          "input": "-",
+          "expected": 0.0,
+          "got": 0.0,
+          "ok": true
+        },
+        {
+          "input": "",
+          "expected": 0.0,
+          "got": 0.0,
+          "ok": true
+        },
+        {
+          "input": "(1,113.7)",
+          "expected": -1113.7,
+          "got": -1113.7,
+          "ok": true
+        },
+        {
+          "input": "1,205.2",
+          "expected": 1205.2,
+          "got": 1205.2,
+          "ok": true
+        },
+        {
+          "input": "(28,049)",
+          "expected": -28049.0,
+          "got": -28049.0,
+          "ok": true
+        },
+        {
+          "input": "28,049",
+          "expected": 28049.0,
+          "got": 28049.0,
+          "ok": true
+        },
+        {
+          "input": "-233.7",
+          "expected": -233.7,
+          "got": -233.7,
+          "ok": true
+        },
+        {
+          "input": "0.0",
+          "expected": 0.0,
+          "got": 0.0,
+          "ok": true
+        },
+        {
+          "input": "<span class=\"redFont\">(643.2)</span>",
+          "expected": -643.2,
+          "got": -643.2,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "id": "flow_policy_internal_transfers_excluded",
+      "ok": true,
+      "detail": "CEX-to-CEX bị loại khỏi netflow và không được gán là mua/bán."
+    },
+    {
+      "id": "flow_policy_derivatives_not_spot",
+      "ok": true,
+      "detail": "Funding/OI/taker futures là phái sinh, không phải dòng tiền spot."
+    },
+    {
+      "id": "flow_policy_stablecoin_supply_not_inflow",
+      "ok": true,
+      "detail": "Mint/tổng cung stablecoin không được coi là tiền đã vào thị trường."
+    },
+    {
+      "id": "flow_policy_overlap_prone_trackers_not_aggregated",
+      "ok": true,
+      "detail": "Không cộng các tracker có thể chồng lấp khi không có ID giao dịch/lệnh chung để loại trùng."
+    },
+    {
+      "id": "flow_policy_rolling_and_utc_separated",
+      "ok": true,
+      "detail": "Ngày UTC đóng và rolling 24h có nhãn/cửa sổ riêng."
+    },
+    {
+      "id": "flow_policy_whale_spot_requires_two_independent_sources",
+      "ok": true,
+      "detail": "Chưa có metric whale spot đủ hai nguồn độc lập và loại trùng; không được tạo kết luận định hướng."
+    },
+    {
+      "id": "score_policy_weak_sources_retained_but_not_trend_scored",
+      "ok": true,
+      "detail": "Mẫu/chỉ báo yếu vẫn lưu cho audit-backtest nhưng không được cộng vào điểm xu hướng/dòng tiền spot."
+    },
+    {
+      "id": "score_policy_weak_source_weights_capped",
+      "ok": true,
+      "detail": "Account count, magnet-zone estimate, stablecoin supply, futures và netflow một nguồn đều bị hạ trọng số tối đa 0.25."
+    },
+    {
+      "id": "liquidation_heatmap_not_primary_signal",
+      "ok": true,
+      "detail": "Liquidation heatmap chỉ tham khảo khi có nguồn quan sát đáng tin; không được làm tín hiệu chính."
+    },
+    {
+      "id": "long_short_ratio_binance_scope_only",
+      "ok": true,
+      "detail": "Long/Short ratio được ghi rõ là tâm lý tài khoản Binance USD-M, không phải tỷ lệ toàn thị trường."
+    },
+    {
+      "id": "swisswhale_exchange_flow_not_whale_directional",
+      "ok": true,
+      "detail": "SwissWhale một nguồn chỉ lưu tham khảo; không được kết luận cá voi đang mua hoặc bán."
+    },
+    {
+      "id": "etf_total_equals_sum_of_funds",
+      "ok": true,
+      "detail": "760 dòng đã đối chiếu cột Total với tổng 12 quỹ; 0 dòng lệch > 0.15M.",
+      "examples": []
+    },
+    {
+      "id": "etf_sessions_are_weekdays_only",
+      "ok": true,
+      "detail": "Phiên mới nhất 2026-12-29 là Tue. ETF Mỹ không giao dịch T7/CN nên dữ liệu cuối tuần là bất thường."
+    },
+    {
+      "id": "etf_payload_hash_present",
+      "ok": true,
+      "detail": "Có SHA256 của HTML gốc để đối chiếu lại.",
+      "sha256": "1f28ba46c1a03146368716e6bc4332b9cb1e031aaf7bffe99a60820f97784346"
+    },
+    {
+      "id": "klines_available_BTCUSDT",
+      "ok": true,
+      "detail": "BTCUSDT: available"
+    },
+    {
+      "id": "rsi_in_range_BTCUSDT",
+      "ok": true,
+      "detail": "RSI14 BTCUSDT = 44.6727 (phải trong 0..100)."
+    },
+    {
+      "id": "klines_available_ETHUSDT",
+      "ok": true,
+      "detail": "ETHUSDT: available"
+    },
+    {
+      "id": "rsi_in_range_ETHUSDT",
+      "ok": true,
+      "detail": "RSI14 ETHUSDT = 48.8127 (phải trong 0..100)."
+    },
+    {
+      "id": "funding_available",
+      "ok": true,
+      "detail": "funding: available"
+    },
+    {
+      "id": "liquidation_data_integrity",
+      "ok": true,
+      "detail": "Long=763482.92 USD | Short=229947.93 USD | tổng tỷ lệ=100.0000% | mẫu: mẫu liquidation thực tế 0.73h gần nhất (OKX giới hạn 100 bản ghi)"
+    },
+    {
+      "id": "liquidation_notional_includes_contract_value",
+      "ok": true,
+      "detail": "Notional phải = bkPx × sz × ctVal. sz của OKX là số hợp đồng; thiếu ctVal sẽ phóng đại 100× với BTC-USDT-SWAP. ctVal đã dùng: {'BTC-USDT-SWAP': {'ct_val': 0.01, 'ct_val_ccy': 'BTC', 'ct_type': 'linear'}}"
+    },
+    {
+      "id": "btc_exchange_flow_integrity",
+      "ok": true,
+      "detail": "Inflow=18303.7613132 BTC | Outflow=19169.71213219 BTC | Netflow=-865.95081899 BTC | snapshot=2026-12-29 | reserve=N/A (nguồn không cung cấp)"
+    },
+    {
+      "id": "coinmetrics_btc_exchange_flow_identity",
+      "ok": true,
+      "detail": "CoinMetrics Community BTC: mỗi ngày parse được phải thỏa inflow - outflow = netflow, inflow/outflow không âm, có hash payload và caveat revision; chỉ dùng audit/backtest."
+    },
+    {
+      "id": "coinglass_btc_liq_heatmap_browser_snapshot_freshness",
+      "ok": true,
+      "detail": "CoinGlass liquidation heatmap snapshot: above 4 levels / below 4 levels · updated 10:29 UTC · age 0.01h."
+    },
+    {
+      "id": "cmc_btc_liq_heatmap_browser_snapshot_freshness",
+      "ok": true,
+      "detail": "CoinMarketCap liquidation heatmap (Hyperliquid Exact): 2 key levels · above 388500000.0 / below 514230000.0 · age 0.01h."
+    },
+    {
+      "id": "coinank_btc_liq_stats_browser_snapshot_freshness",
+      "ok": true,
+      "detail": "CoinAnk BTCUSDT header: liq 24h 260590000.0 USD · OI realtime 76740000000.0 USD · L/S 49.43%/50.57% · age 0.0h."
+    },
+    {
+      "id": "coinglass_liquidations_browser_snapshot_freshness",
+      "ok": true,
+      "detail": "CoinGlass liquidation browser snapshot phải có tổng 24h không âm, SHA256 và tuổi dữ liệu không quá 6 giờ; chỉ dùng audit."
+    },
+    {
+      "id": "liqwall_all_liquidations_browser_snapshot_freshness",
+      "ok": true,
+      "detail": "Liqwall all-market liquidation browser snapshot phải có tổng 24h không âm, SHA256 và tuổi không quá 6 giờ; chỉ dùng audit."
+    },
+    {
+      "id": "liqwall_btc_liquidations_browser_snapshot_freshness",
+      "ok": true,
+      "detail": "Liqwall BTC liquidation browser snapshot phải có tổng 24h không âm, SHA256 và tuổi không quá 6 giờ; chỉ dùng audit."
+    },
+    {
+      "id": "blockmetric_liquidations_summary_identity",
+      "ok": true,
+      "detail": "Blockmetric liquidation summary phải có tổng all-market, long/short, total = long + short và SHA256 payload; BTC-only là hàng riêng để audit."
+    },
+    {
+      "id": "coinglass_btc_exchange_flow_browser_snapshot_freshness",
+      "ok": true,
+      "detail": "CoinGlass browser snapshot phải có BTC netflow, SHA256 và tuổi dữ liệu không quá 36 giờ; chỉ dùng audit."
+    },
+    {
+      "id": "coinglass_btc_etf_browser_snapshot_integrity",
+      "ok": true,
+      "detail": "CoinGlass ETF browser snapshot phải có ngày, tổng USD/BTC, danh sách ô quỹ thiếu rõ ràng, SHA256 và tuổi không quá 36 giờ; chỉ dùng đối chiếu."
+    },
+    {
+      "id": "datawallet_btc_etf_jsonld_integrity",
+      "ok": true,
+      "detail": "Datawallet HTML/JSON-LD phải có ngày phiên, total USD và SHA256; bảng trạng thái ghi rõ FULL hoặc PARTIAL theo ô quỹ."
+    },
+    {
+      "id": "coinmetrics_btc_valuation_reserve_integrity",
+      "ok": true,
+      "detail": "CoinMetrics Community: MVRV 0.974613 · Market Cap 967369615606.69 USD · Realized Cap 992568086756.36 USD (derived) · Exchange Reserve 2382522.157688 BTC / 114484340425.25 USD · SplyExNtv status flash."
+    },
+    {
+      "id": "etf_holdings_btc_held_integrity",
+      "ok": true,
+      "detail": "Datawallet holdings: 10 quỹ · bảng tổng 1132229.0 BTC · FAQ 1132230.0 BTC · ghi chú filing cũ: Dec 11, Nov 12, Nov 13, Oct 14, Sep 4."
+    },
+    {
+      "id": "cryptoetf_today_holdings_mcp_integrity",
+      "ok": true,
+      "detail": "CryptoETF Today MCP get_etf_holdings: 13 quỹ · tổng 1156424.7118 BTC · tổng quỹ 1156424.7118 BTC · reported 795195.8855 / estimated 361228.8263 · supply 5.7464% · asOf 2026-12-29."
+    },
+    {
+      "id": "cexlens_market_makers_integrity",
+      "ok": true,
+      "detail": "Cexlens market makers: 6 makers 24h · updated None UTC · net off B2C2, Jump Trading, Cumberland DRW, Flowdesk · SHA256 có."
+    },
+    {
+      "id": "cexlens_whale_tracker_integrity",
+      "ok": true,
+      "detail": "Cexlens whale tracker: 15 largest transfers 24h · updated None UTC."
+    },
+    {
+      "id": "cexlens_stablecoin_exchange_flows_integrity",
+      "ok": true,
+      "detail": "Cexlens stablecoin flows (snapshot 24h delay): 15 coin rows, 15 exchange rows · window 29 December 2026 (one full UTC day, snapshot 24h delay)."
+    },
+    {
+      "id": "cexlens_exchange_flows_per_venue_integrity",
+      "ok": true,
+      "detail": "Cexlens per-exchange live 24h flow: venues available ['binance', 'coinbase', 'okx', 'bybit', 'kraken'] · errors: []."
+    },
+    {
+      "id": "treasury_tga_balance_integrity",
+      "ok": true,
+      "detail": "U.S. Treasury TGA closing balance 947561000000.0 USD as of 2026-12-28 (Treasury Fiscal Data)."
+    },
+    {
+      "id": "whale_net_position_not_cherry_picked",
+      "ok": true,
+      "detail": "Whale net position chỉ là proxy cohort LTH/STH supply + MM labeled flow; không cộng với exchange netflow và không dùng làm tín hiệu định hướng."
+    },
+    {
+      "id": "coingecko_corporate_treasuries_integrity",
+      "ok": true,
+      "detail": "CoinGecko Public Treasury: BTC 1283316.6702070658 BTC / 181 công ty · ETH 8164809.229976 · SOL 18822495.38."
+    },
+    {
+      "id": "theblock_corporate_treasuries_integrity",
+      "ok": true,
+      "detail": "The Block Treasuries: 50 hàng · BTC held 1260000.0 BTC · top: Strategy."
+    },
+    {
+      "id": "fed_funds_futures_implied_rates_valid",
+      "ok": true,
+      "detail": "Fed funds futures ZQ: 7 contracts · Dec 2026 4.065% → Jun 2027 4.7% · cumulative 63.5 bps · direction markets_price_higher_rates."
+    },
+    {
+      "id": "futures_basis_identity_valid",
+      "ok": true,
+      "detail": "Binance basis BTC: perp basis -25.037174 USD (rate -0.05%) · current quarter 497.562826 USD (annualized 4.22%) · next quarter 974.262826 USD (annualized 4.07%)."
+    },
+    {
+      "id": "multi_venue_spot_volume_integrity",
+      "ok": true,
+      "detail": "Multi-venue spot 24h volume: 5 venues · sum 2300329618.06 USD · venues: Binance, OKX, Bybit, Coinbase, Kraken · trades 24h: Binance 2919849."
+    },
+    {
+      "id": "okx_liquidations_24h_integrity",
+      "ok": true,
+      "detail": "OKX filled liquidation orders (BTC-USDT SWAP): 1911 lệnh / 21 trang · tổng 12534512.82 USD [long 8284722.06 | short 4249790.76] · phủ 23.63h (full_24h=True)."
+    },
+    {
+      "id": "cme_futures_oi_integrity",
+      "ok": true,
+      "detail": "CME futures OI (Yahoo quoteSummary): BTC front-month 15508 contracts · expiry 2027-01-29 · ~77540.0 BTC tương đương · as-of 2026-12-30T03:20:06+00:00."
+    },
+    {
+      "id": "bgeometrics_lth_sth_supply_valid",
+      "ok": true,
+      "detail": "BGeometrics LTH supply 14271829.85 BTC · STH supply 5859902.46 BTC · sum/supply 100.0% (ref supply 20131832.312577 BTC)."
+    },
+    {
+      "id": "cryptoetf_today_holdings_history_persisted",
+      "ok": true,
+      "detail": "JSONL e:\\crypto\\data\\etf_holdings_history.jsonl: 11 bản ghi (2026-12-14 → 2026-12-29)."
+    },
+    {
+      "id": "blockmetric_btc_exchange_flow_identity",
+      "ok": true,
+      "detail": "Blockmetric BTC: transfer on-chain vào/ra proof-of-reserves phải có amount/USD netflow nhất quán và hash payload; rolling-window chỉ audit."
+    },
+    {
+      "id": "liquidation_cascade_assessment_explicit",
+      "ok": true,
+      "detail": "Trạng thái đánh giá cascade: historical_cascade_evidenced_by_aggregate — Mẫu OKX chỉ phủ 0.73h nên KHÔNG tự kết luận; nguồn aggregate CoinAnk ghi nhận 1,220,000,000 USD thanh lý 24h ngày 2026-12-05 — đây là sự kiện LỊCH SỬ, không phải bằng chứng cascade đang diễn ra."
+    },
+    {
+      "id": "oi_btc_denominated_change_is_primary",
+      "ok": true,
+      "detail": "OI quy BTC là chỉ báo chính về quy mô vị thế; OI USD chỉ là quy mô danh nghĩa chịu ảnh hưởng của giá."
+    },
+    {
+      "id": "coinbase_premium_temporal_coverage_required_for_direction",
+      "ok": true,
+      "detail": "Coinbase Premium chỉ được gán hướng khi đủ số mẫu và độ phủ thời gian; mẫu ngắn chỉ là audit/bối cảnh."
+    },
+    {
+      "id": "canonical_usdt_usdc_circulating_supply_auditable",
+      "ok": true,
+      "detail": "Canonical USDT id=1=169183355173.82 USD; USDC id=2=69038590261.59 USD; total=238221945435.4 USD."
+    },
+    {
+      "id": "sth_realized_price_source_backed",
+      "ok": true,
+      "detail": "sth_realized_price: Dec 29, 2026 = 56825.0; provider delay policy=None day(s)."
+    },
+    {
+      "id": "sth_sopr_source_backed",
+      "ok": true,
+      "detail": "sth_sopr: Dec 29, 2026 = 0.978; provider delay policy=None day(s)."
+    },
+    {
+      "id": "blockmetric_usdt_exchange_flow_identity",
+      "ok": true,
+      "detail": "Blockmetric USDT: on-chain proof-of-reserves inflow/outflow có identity amount/USD, coverage và hash payload."
+    },
+    {
+      "id": "blockmetric_usdc_exchange_flow_identity",
+      "ok": true,
+      "detail": "Blockmetric USDC: on-chain proof-of-reserves inflow/outflow có identity amount/USD, coverage và hash payload."
+    },
+    {
+      "id": "stablecoin_90d_window_valid",
+      "ok": true,
+      "detail": "Stablecoin 90D dùng mốc tại/trước 90 ngày, cửa sổ thực tế=90.0 ngày."
+    },
+    {
+      "id": "stablecoin_window_baselines_auditable",
+      "ok": true,
+      "detail": "Baseline 30D 2026-11-30=280394400119.0; 90D 2026-10-01=302343520082.0; 90D→30D=-21949119963.0 USD."
+    },
+    {
+      "id": "etf_per_fund_window_sums_present",
+      "ok": true,
+      "detail": "10 phiên 2026-12-14 → 2026-12-28: tổng -747.0M USD; IBIT -254.4M; quỹ rút mạnh nhất FBTC = -286.0M"
+    },
+    {
+      "id": "funding_daily_mean_present",
+      "ok": true,
+      "detail": "Kỳ 8h mới nhất 0.006086% | trung bình ngày 2026-12-30 = 0.006086% | số kỳ âm trong 21 kỳ gần nhất = 1"
+    },
+    {
+      "id": "funding_cross_venue_simple_average_matches_venues",
+      "ok": true,
+      "detail": "Trung bình đơn giản 0.005025% | tính lại từ {'Binance': 0.006086, 'Bybit': 0.003471, 'OKX': 0.005518} = 0.005025%."
+    },
+    {
+      "id": "us_equity_snapshot_available",
+      "ok": true,
+      "detail": "S&P 500 7393.3999 (-0.3447% 1D) · Nasdaq 24936.332 (-0.615% 1D) · VIX 15.55 | as-of 2026-12-29T21:36:57+00:00"
+    },
+    {
+      "id": "open_interest_btc_change_present",
+      "ok": true,
+      "detail": "OI USD 3.506% | OI BTC 3.421% | giá cùng cửa sổ 0.402% (2026-12-23 → 2026-12-30)"
+    },
+    {
+      "id": "oi_daily_history_change_is_comparable_and_arithmetic_valid",
+      "ok": true,
+      "detail": "Daily Binance aggregate OI 118233.558 BTC → 119643.237 BTC | reported=1.1923% | recalculated=1.1923%."
+    },
+    {
+      "id": "exchange_flow_single_source_disclosed",
+      "ok": true,
+      "detail": "CoinMetrics entity-labeled aggregate exchange universe; phạm vi sàn có thể khác SwissWhale."
+    },
+    {
+      "id": "btc_cost_basis_requires_verified_source",
+      "ok": true,
+      "detail": "Cost-basis chỉ được hiển thị khi có nguồn và ngày snapshot xác minh; trạng thái hiện tại=unavailable."
+    },
+    {
+      "id": "reversal_watch_present",
+      "ok": true,
+      "detail": "3 tín hiệu: etf_net_inflow_positive_streak=PASS, stablecoin_cap_recovering=FAIL, spot_cvd_positive=FAIL → confirmed"
+    },
+    {
+      "id": "eth_futures_decision_data_available",
+      "ok": true,
+      "detail": "ETH futures decision data: available"
+    },
+    {
+      "id": "thesis_health_evaluated",
+      "ok": true,
+      "detail": "BTC: GREEN | ETH: GREEN | SOL: GREEN"
+    }
+  ]
 }
