@@ -31580,13 +31580,11 @@
     "evidence_path": "2026-12-30.evidence.json",
     "csv_path": "chuoi_ngay.csv",
     "price_history_path": "gia_lich_su.csv",
-    "attempted_at_utc": "2026-12-30T03:31:52.846841+00:00",
-    "commit_sha": "8fa4ac0b857b096131953b3dd6f403157a07f40d",
-    "pushed_at_utc": "2026-12-30T03:32:02.428043+00:00",
+    "attempted_at_utc": "2026-12-30T03:34:42.004174+00:00",
+    "commit_sha": "6441117cc1e7b727a99cede342620bc43922ea54",
+    "pushed_at_utc": "2026-12-30T03:34:48.192278+00:00",
     "error": null,
-    "report_sha256": "ef6c0fa03e0a8d7142ac066b5012d56fe6c78b5f121f75808ba78344f7a177ca",
-    "git_output": "push succeeded",
-    "evidence_sha256": "f20b93a189f9d12d0c76e1a02271c80617485669542612c9e8f31582859c43ce"
+    "report_sha256": "5bc8dd69a43ba9c40dcafee31b43bed54cb079f806516b6b6723bcf72af6a96e"
   },
   "chuoi_ngay_csv": {
     "status": "valid",
