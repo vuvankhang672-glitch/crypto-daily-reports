@@ -30,6 +30,10 @@ Không đọc từng report trước khi đọc CSV.
 | `ngay_nen` | Ngày UTC mở nến, định dạng `YYYY-MM-DD`; không phải ngày đóng nến. |
 | `btc_close`, `btc_high`, `btc_low`, `eth_close`, `eth_low` | USD, chỉ từ nến Binance spot đã đóng. |
 | `btc_rsi14` | RSI 14 trên nến đã đóng, trong khoảng 0-100. |
+| `btc_volume_usd`, `eth_volume_usd` | Quote volume USD của nến ngày đã đóng tương ứng. |
+| `*_volume_avg20_prior_closed_usd` | Trung bình quote volume của 20 nến ngày đã đóng ngay trước nến tương ứng; trống nếu chưa đủ 20 nến trước. |
+| `*_volume_ratio20_pct` | Volume nến đã đóng / trung bình 20 nến đóng trước × 100. |
+| `*_volume_depleted_50pct` | `True` khi tỷ lệ volume ≤50%, `False` khi >50%, trống nếu thiếu baseline. Đây là phép đo volume tương đối, không phải tín hiệu mua/bán. |
 | `etf_ngay_phien`, `etf_ngay`, `etf_5d`, `etf_10d`, `etf_20d` | Ngày phiên và net flow Farside BTC ETF, triệu USD. Nếu ngày D không có phiên ETF cùng ngày thì cả 5 cột trống; không lặp phiên trước và không ghi 0. |
 | `etf_trang_thai` | Suy ra hậu kiểm từ evidence nguồn của chính dòng và evidence xuất hiện sau đó: `du_quy`, `thieu_quy`, `thieu_quy_cap_nhat_sau`, `so_duoc_sua_sau`, `khong_co_phien_cung_ngay`, hoặc `khong_ro`. `so_duoc_sua_sau` chỉ khi Total hoặc một quỹ đổi quá 1M USD; đổi nhãn/cấu trúc và 0 so với ô trống không tính. |
 | `stablecoin_7d_pct` | Phần trăm thay đổi 7 ngày, được phép âm. |
