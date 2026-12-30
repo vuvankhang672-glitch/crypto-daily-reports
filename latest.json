@@ -1,13 +1,13 @@
 {
   "schema": "crypto_daily_latest_v2",
-  "updated_at_utc": "2026-12-30T02:41:40.199658+00:00",
+  "updated_at_utc": "2026-12-30T02:52:08.690687+00:00",
   "latest": {
-    "date": "2026-12-29",
-    "report_url": "https://github.com/vuvankhang672-glitch/crypto-daily-reports/raw/refs/heads/main/2026-12-29.report.md",
-    "evidence_url": "https://github.com/vuvankhang672-glitch/crypto-daily-reports/raw/refs/heads/main/2026-12-29.evidence.json",
-    "raw_report_url": "https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/2026-12-29.report.md",
-    "raw_evidence_url": "https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/2026-12-29.evidence.json",
-    "report_git_blob_sha1": "fda6a46e421421d89d6fe4d65c00b7bdc2e2743e",
-    "evidence_git_blob_sha1": "2576cd12757a649f01b4bdb1d517fe718a6ab698"
+    "date": "2026-12-30",
+    "report_url": "https://github.com/vuvankhang672-glitch/crypto-daily-reports/raw/refs/heads/main/2026-12-30.report.md",
+    "evidence_url": "https://github.com/vuvankhang672-glitch/crypto-daily-reports/raw/refs/heads/main/2026-12-30.evidence.json",
+    "raw_report_url": "https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/2026-12-30.report.md",
+    "raw_evidence_url": "https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/2026-12-30.evidence.json",
+    "report_git_blob_sha1": "67da3ff406ecdf220fa44fa1e039d7fc1edfe997",
+    "evidence_git_blob_sha1": "46a44ae7ec30310782bfc8c2f8ebe421db82b072"
   }
 }
