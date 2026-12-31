@@ -4,10 +4,13 @@ Repo cong khai chứa báo cáo crypto hằng ngày và evidence JSON có thể 
 
 ## Raw Links
 
-- [Bảng dữ liệu HTML (GitHub Pages)](https://vuvankhang672-glitch.github.io/crypto-daily-reports/)
-- [Chuỗi số liệu CSV](https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/chuoi_ngay.csv)
+- GitHub Pages (bảng HTML tĩnh, toàn bộ dữ liệu): https://vuvankhang672-glitch.github.io/crypto-daily-reports/
+- HTML trên GitHub: https://github.com/vuvankhang672-glitch/crypto-daily-reports/blob/main/index.html
+- CSV qua GitHub: https://github.com/vuvankhang672-glitch/crypto-daily-reports/blob/main/chuoi_ngay.csv
+- CSV raw: https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/chuoi_ngay.csv
 - [Lịch sử giá Binance đã đóng](https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/gia_lich_su.csv)
-- [Danh sách ngày có báo cáo](https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/index.json)
+- JSON index qua GitHub: https://github.com/vuvankhang672-glitch/crypto-daily-reports/blob/main/index.json
+- JSON index raw: https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/index.json
 - [Bản mới nhất](https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/latest.json)
 - Báo cáo ngày D: `https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/YYYY-MM-DD.report.md`
 - Evidence ngày D: `https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/YYYY-MM-DD.evidence.json`
