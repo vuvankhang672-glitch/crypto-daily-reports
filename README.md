@@ -6,8 +6,8 @@ Repo cong khai chứa báo cáo crypto hằng ngày và evidence JSON có thể 
 
 - GitHub Pages (bảng HTML tĩnh, toàn bộ dữ liệu): https://vuvankhang672-glitch.github.io/crypto-daily-reports/
 - HTML trên GitHub: https://github.com/vuvankhang672-glitch/crypto-daily-reports/blob/main/index.html
-- CSV qua GitHub: https://github.com/vuvankhang672-glitch/crypto-daily-reports/blob/main/chuoi_ngay.csv
-- CSV raw: https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/chuoi_ngay.csv
+- CSV qua GitHub: https://github.com/vuvankhang672-glitch/crypto-daily-reports/blob/main/data/chuoi_ngay.csv
+- CSV raw: https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/data/chuoi_ngay.csv
 - [Lịch sử giá Binance đã đóng](https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/gia_lich_su.csv)
 - JSON index qua GitHub: https://github.com/vuvankhang672-glitch/crypto-daily-reports/blob/main/index.json
 - JSON index raw: https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/index.json
@@ -21,7 +21,7 @@ Các ngày thiếu report/evidence là `2026-11-03`, `2026-11-04`, `2026-11-30`,
 
 ## Thứ Tự Đọc Cho AI
 
-1. Đọc `chuoi_ngay.csv` để có chuỗi số liệu của toàn bộ các ngày.
+1. Đọc `data/chuoi_ngay.csv` để có chuỗi số liệu của toàn bộ các ngày.
 2. Đọc `index.json` để biết ngày nào có báo cáo/evidence.
 3. Chỉ mở `YYYY-MM-DD.report.md` và `YYYY-MM-DD.evidence.json` cho ngày cần phân tích chi tiết hoặc kiểm chứng.
 
@@ -86,7 +86,7 @@ Không đọc từng report trước khi đọc CSV.
 
 ## Ví Dụ Raw URL: 2026-12-24
 
-- https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/chuoi_ngay.csv
+- https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/data/chuoi_ngay.csv
 - https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/index.json
 - https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/2026-12-24.report.md
 - https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/2026-12-24.evidence.json
