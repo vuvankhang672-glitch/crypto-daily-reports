@@ -60,6 +60,7 @@ Không đọc từng report trước khi đọc CSV.
 - Không nhìn trước dữ liệu tương lai.
 - Thiếu dữ liệu để trống hoàn toàn: không ghi `N/A`, `null`, `0`, hoặc `-`.
 - Không chép số ngày trước cho ngày thiếu.
+- BTC ETF và ETH ETF là hai tập dữ liệu độc lập. Không dùng BTC ETF để đại diện ETH; ETH ETF thiếu/partial thì giữ flow trống, không suy ra từ giá ETH.
 - Số âm hợp lệ ở `etf_*`, `stablecoin_7d_pct`, và `funding_7d_pct_8h`.
 - Các ngày ETF lệch giữ nguyên số trong evidence nguồn: `2026-11-12`, `2026-11-16`, `2026-11-20` có `so_duoc_sua_sau` vì snapshot về sau đổi số IBIT quá 1M USD; `2026-12-14`, `2026-12-15`, `2026-12-16` có `thieu_quy_cap_nhat_sau` vì evidence nguồn ghi thiếu ARKB và evidence sau đã có ô tương ứng. Đây là trạng thái audit, không sửa ngầm số lịch sử.
 - `etf_trang_thai` là hậu kiểm, dùng công bố xuất hiện sau evidence nguồn. Nó không được dùng làm tín hiệu backtest, không được đưa vào feature, và không được dùng để thay thế số ETF lịch sử trong các cột `etf_*`.
