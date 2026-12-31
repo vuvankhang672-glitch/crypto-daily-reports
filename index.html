@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Bảng dữ liệu crypto hằng ngày và ETF BTC/ETH, đọc trực tiếp từ CSV trong repository.">
+  <title>Crypto Daily Reports | Data</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17221f;
+      --muted: #64736d;
+      --line: #d9e2dd;
+      --paper: #f5f8f6;
+      --surface: #fff;
+      --green: #176b52;
+      --green-soft: #e7f3ed;
+      --red: #a23e38;
+      --red-soft: #faece9;
+      --gold: #8a641a;
+      --gold-soft: #faf2df;
+      --focus: #2e8065;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 14px/1.5 "Segoe UI", "Aptos", sans-serif;
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .topline, main { width: min(100% - 32px, 1440px); margin: 0 auto; }
+    .topline { padding: 26px 0 20px; }
+    h1 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(26px, 4vw, 38px);
+      font-weight: 500;
+      line-height: 1.12;
+    }
+    .dek { margin: 8px 0 0; color: var(--muted); }
+    main { padding: 20px 0 48px; }
+    .toolbar {
+      display: flex;
+      align-items: end;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 14px;
+    }
+    label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; }
+    input, select, button, a.action {
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+    }
+    input, select { padding: 7px 10px; }
+    input { width: min(340px, 70vw); }
+    button, a.action { display: inline-flex; align-items: center; padding: 7px 12px; text-decoration: none; cursor: pointer; }
+    button:hover, a.action:hover { border-color: var(--focus); }
+    :focus-visible { outline: 3px solid #8fc8ae; outline-offset: 2px; }
+    #status { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .table-wrap {
+      overflow: auto;
+      max-height: calc(100vh - 205px);
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--surface);
+    }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid #e8eeea; text-align: right; }
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #edf3ef;
+      color: #33463e;
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    th:first-child, td:first-child { position: sticky; left: 0; text-align: left; }
+    th:first-child { z-index: 2; background: #e5eee8; }
+    td:first-child { background: var(--surface); font-weight: 600; }
+    tbody tr:hover td { background: #f4f9f5; }
+    tbody tr:hover td:first-child { background: #f4f9f5; }
+    td.positive { color: var(--green); }
+    td.negative { color: var(--red); }
+    td.partial { color: var(--gold); background: var(--gold-soft); }
+    .foot { color: var(--muted); font-size: 12px; margin: 12px 0 0; }
+    .error { padding: 20px; color: var(--red); }
+    @media (max-width: 620px) {
+      .topline, main { width: min(100% - 20px, 1440px); }
+      .topline { padding-top: 20px; }
+      #status { width: 100%; margin-left: 0; }
+      .table-wrap { max-height: calc(100vh - 235px); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="topline">
+      <h1>Crypto Daily Reports</h1>
+      <p class="dek">Chuỗi dữ liệu hằng ngày · BTC và ETH ETF · nguồn trực tiếp từ CSV repository</p>
+    </div>
+  </header>
+  <main>
+    <section class="toolbar" aria-label="Table controls">
+      <label for="search">Tìm trong dữ liệu
+        <input id="search" type="search" placeholder="Ngày, giá, ETF, trạng thái..." autocomplete="off">
+      </label>
+      <label for="limit">Số dòng
+        <select id="limit"><option value="all">Tất cả</option><option value="20">20 mới nhất</option><option value="50">50 mới nhất</option></select>
+      </label>
+      <button id="reload" type="button">Tải lại CSV</button>
+      <a class="action" href="chuoi_ngay.csv">CSV gốc</a>
+      <span id="status" role="status" aria-live="polite">Đang tải...</span>
+    </section>
+    <div class="table-wrap" id="table-wrap">
+      <table id="data-table"><thead></thead><tbody></tbody></table>
+    </div>
+    <p class="foot">Tiêu đề cột có thể bấm để sắp xếp. Ô trống trong CSV được giữ trống; không được hiểu là 0. Các phiên ETF PARTIAL không có flow hoàn chỉnh.</p>
+  </main>
+  <script>
+    const csvUrl = new URL("chuoi_ngay.csv", window.location.href);
+    const table = document.querySelector("#data-table");
+    const search = document.querySelector("#search");
+    const limit = document.querySelector("#limit");
+    const status = document.querySelector("#status");
+    let columns = [];
+    let records = [];
+    let sort = { column: "ngay_nen", direction: "desc" };
+
+    function parseCsv(text) {
+      const rows = [];
+      let row = [], cell = "", quoted = false;
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        if (quoted) {
+          if (char === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+          else if (char === '"') quoted = false;
+          else cell += char;
+        } else if (char === '"') quoted = true;
+        else if (char === ",") { row.push(cell); cell = ""; }
+        else if (char === "\n") { row.push(cell.replace(/\r$/, "")); rows.push(row); row = []; cell = ""; }
+        else cell += char;
+      }
+      if (cell.length || row.length) { row.push(cell.replace(/\r$/, "")); rows.push(row); }
+      if (!rows.length) return { columns: [], records: [] };
+      const headers = rows.shift();
+      return { columns: headers, records: rows.filter(r => r.some(v => v !== "")).map(r => Object.fromEntries(headers.map((h, i) => [h, r[i] ?? ""]))) };
+    }
+
+    function render() {
+      const query = search.value.trim().toLowerCase();
+      let visible = records.filter(record => !query || columns.some(column => String(record[column] ?? "").toLowerCase().includes(query)));
+      visible.sort((a, b) => {
+        const av = a[sort.column] ?? "", bv = b[sort.column] ?? "";
+        const an = Number(av), bn = Number(bv);
+        const cmp = av !== "" && bv !== "" && Number.isFinite(an) && Number.isFinite(bn) ? an - bn : String(av).localeCompare(String(bv));
+        return cmp * (sort.direction === "asc" ? 1 : -1);
+      });
+      if (limit.value !== "all") visible = visible.slice(0, Number(limit.value));
+      const head = table.tHead || table.createTHead();
+      head.replaceChildren();
+      const headerRow = head.insertRow();
+      for (const column of columns) {
+        const th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = column;
+        th.title = "Sắp xếp theo " + column;
+        th.addEventListener("click", () => { sort = { column, direction: sort.column === column && sort.direction === "asc" ? "desc" : "asc" }; render(); });
+        headerRow.append(th);
+      }
+      const body = table.tBodies[0] || table.createTBody();
+      body.replaceChildren();
+      const fragment = document.createDocumentFragment();
+      for (const record of visible) {
+        const tr = document.createElement("tr");
+        for (const column of columns) {
+          const td = document.createElement("td");
+          const value = record[column] ?? "";
+          td.textContent = value;
+          if (value !== "" && Number(value) > 0) td.classList.add("positive");
+          if (value !== "" && Number(value) < 0) td.classList.add("negative");
+          if ((column === "etf_trang_thai" && value.includes("thieu")) || ((column === "eth_etf_status" || column === "etf_trang_thai") && value.toLowerCase().includes("partial"))) td.classList.add("partial");
+          tr.append(td);
+        }
+        fragment.append(tr);
+      }
+      body.append(fragment);
+      status.textContent = `${visible.length} / ${records.length} dòng · cập nhật ${new Date().toLocaleString("vi-VN")}`;
+    }
+
+    async function loadCsv() {
+      status.textContent = "Đang tải CSV...";
+      try {
+        const response = await fetch(`${csvUrl.href}?v=${Date.now()}`, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        ({ columns, records } = parseCsv(await response.text()));
+        if (!columns.length) throw new Error("CSV không có header");
+        render();
+      } catch (error) {
+        status.textContent = "Không tải được CSV";
+        const body = table.tBodies[0] || table.createTBody();
+        body.replaceChildren();
+        const tr = body.insertRow();
+        const td = tr.insertCell();
+        td.colSpan = Math.max(columns.length, 1);
+        td.className = "error";
+        td.textContent = `Lỗi đọc chuỗi_ngay.csv: ${error.message}. Mở liên kết CSV gốc để kiểm tra.`;
+      }
+    }
+
+    search.addEventListener("input", render);
+    limit.addEventListener("change", render);
+    document.querySelector("#reload").addEventListener("click", loadCsv);
+    loadCsv();
+  </script>
+</body>
+</html>
