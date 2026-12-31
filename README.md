@@ -34,6 +34,8 @@ Không đọc từng report trước khi đọc CSV.
 | `*_volume_avg20_prior_closed_usd` | Trung bình quote volume của 20 nến ngày đã đóng ngay trước nến tương ứng; trống nếu chưa đủ 20 nến trước. |
 | `*_volume_ratio20_pct` | Volume nến đã đóng / trung bình 20 nến đóng trước × 100. |
 | `*_volume_depleted_50pct` | `True` khi tỷ lệ volume ≤50%, `False` khi >50%, trống nếu thiếu baseline. Đây là phép đo volume tương đối, không phải tín hiệu mua/bán. |
+| `eth_etf_date`, `eth_etf_daily`, `eth_etf_5d`, `eth_etf_10d`, `eth_etf_20d` | Farside U.S. spot ETH ETF, USD millions; rolling chỉ cộng các phiên `FULL`, chỉ ghi tại ngày nến có phiên ETH ETF cùng ngày. |
+| `eth_etf_status`, `eth_etf_source`, `eth_etf_crosscheck` | `FULL`, `PARTIAL`, hoặc `NO_SESSION`; nguồn Farside và trạng thái cross-check. Phiên `PARTIAL` giữ status nhưng số daily/window để trống. |
 | `etf_ngay_phien`, `etf_ngay`, `etf_5d`, `etf_10d`, `etf_20d` | Ngày phiên và net flow Farside BTC ETF, triệu USD. Nếu ngày D không có phiên ETF cùng ngày thì cả 5 cột trống; không lặp phiên trước và không ghi 0. |
 | `etf_trang_thai` | Suy ra hậu kiểm từ evidence nguồn của chính dòng và evidence xuất hiện sau đó: `du_quy`, `thieu_quy`, `thieu_quy_cap_nhat_sau`, `so_duoc_sua_sau`, `khong_co_phien_cung_ngay`, hoặc `khong_ro`. `so_duoc_sua_sau` chỉ khi Total hoặc một quỹ đổi quá 1M USD; đổi nhãn/cấu trúc và 0 so với ô trống không tính. |
 | `stablecoin_7d_pct` | Phần trăm thay đổi 7 ngày, được phép âm. |
