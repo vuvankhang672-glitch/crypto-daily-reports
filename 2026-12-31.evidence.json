@@ -44680,10 +44680,18 @@
   "generated_at_vn": "2026-12-31 16:34:20",
   "github_publish": {
     "enabled": true,
-    "status": "pending",
+    "status": "uploaded",
     "repo": "vuvankhang672-glitch/crypto-daily-reports",
+    "remote_url": "https://github.com/vuvankhang672-glitch/crypto-daily-reports.git",
     "branch": "main",
     "report_path": "2026-12-31.report.md",
-    "evidence_path": "2026-12-31.evidence.json"
+    "evidence_path": "2026-12-31.evidence.json",
+    "csv_path": "chuoi_ngay.csv",
+    "price_history_path": "gia_lich_su.csv",
+    "attempted_at_utc": "2026-12-31T09:34:30.042457+00:00",
+    "commit_sha": "ba7fd94189f8e6a3a3c45df68ec3569246b47c19",
+    "pushed_at_utc": "2026-12-31T09:34:36.500616+00:00",
+    "error": null,
+    "report_sha256": "a06661c977288644268d626fb3810c4a60b99163ec14df25f82d98bc86c6e6c5"
   }
 }
