@@ -1,6 +1,6 @@
-# Crypto/Daily/Reports
+# Crypto Daily Reports
 
-Repo cong khai chứa báo cáo crypt0 hằng ngày và evidence JSON có thể kiểm tra lại.
+Repo cong khai chứa báo cáo crypto hằng ngày và evidence JSON có thể kiểm tra lại.
 
 ## Raw Links
 
