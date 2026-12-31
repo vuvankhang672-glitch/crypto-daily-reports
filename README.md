@@ -86,7 +86,7 @@ Không đọc từng report trước khi đọc CSV.
 
 ## Ví Dụ Raw URL: 2026-12-24
 
-- https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/data/chuoi_ngay.csv
+- https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/chuoi_ngay.csv
 - https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/index.json
 - https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/2026-12-24.report.md
 - https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/2026-12-24.evidence.json
