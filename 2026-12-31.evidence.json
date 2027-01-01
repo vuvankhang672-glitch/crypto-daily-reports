@@ -44768,7 +44768,7 @@
   "generated_at_vn": "2026-12-31 16:48:24",
   "github_publish": {
     "enabled": true,
-    "status": "uploaded",
+    "status": "unavailable",
     "repo": "vuvankhang672-glitch/crypto-daily-reports",
     "remote_url": "https://github.com/vuvankhang672-glitch/crypto-daily-reports.git",
     "branch": "main",
@@ -44776,11 +44776,10 @@
     "evidence_path": "2026-12-31.evidence.json",
     "csv_path": "chuoi_ngay.csv",
     "price_history_path": "gia_lich_su.csv",
-    "attempted_at_utc": "2026-12-31T09:50:05.372710+00:00",
-    "commit_sha": "2737d48c0b8c70045046fbf423327c58e4a4288d",
-    "pushed_at_utc": "2026-12-31T09:50:12.791630+00:00",
-    "error": null,
-    "report_sha256": "1921e0c45118479dc560d566c45cab6c9e1de8bb7568a95a60288df84c87181d"
+    "attempted_at_utc": "2026-12-31T09:48:38.818755+00:00",
+    "commit_sha": null,
+    "pushed_at_utc": null,
+    "error": "git add failed: fatal: pathspec 'chuoi_ngay.csv' did not match any files"
   },
   "chuoi_ngay_csv": {
     "status": "valid",

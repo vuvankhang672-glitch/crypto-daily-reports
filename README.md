@@ -8,6 +8,8 @@ Repo cong khai chứa báo cáo crypto hằng ngày và evidence JSON có thể 
 - HTML trên GitHub: https://github.com/vuvankhang672-glitch/crypto-daily-reports/blob/main/index.html
 - CSV qua GitHub: https://github.com/vuvankhang672-glitch/crypto-daily-reports/blob/main/chuoi_ngay.csv
 - CSV raw: https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/chuoi_ngay.csv
+- Lịch sử dòng tiền ETF BTC/ETH từ phiên đầu tiên có dữ liệu: https://github.com/vuvankhang672-glitch/crypto-daily-reports/blob/main/etf_flows_history.csv
+- ETF flows raw: https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/etf_flows_history.csv
 - [Lịch sử giá Binance đã đóng](https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/gia_lich_su.csv)
 - JSON index qua GitHub: https://github.com/vuvankhang672-glitch/crypto-daily-reports/blob/main/index.json
 - JSON index raw: https://raw.githubusercontent.com/vuvankhang672-glitch/crypto-daily-reports/main/index.json
